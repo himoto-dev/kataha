@@ -7,7 +7,11 @@ import json
 
 from kataha.cli._platform import build_platform
 from kataha.core.errors import AdapterError, ConfigError
-from kataha.services.surface import measure, report
+import time
+
+from kataha.services.surface import collect, measure, report
+from kataha.services.survey import AssetSurvey, summarise, survey_asset
+from kataha.services.policyparse import facts
 
 PLATFORMS = ("hackerone", "bugcrowd", "intigriti", "yeswehack")
 
@@ -23,6 +27,17 @@ def add_parser(sub) -> None:
     m.add_argument("--config", default="config.toml")
     m.add_argument("--json", action="store_true", help="emit the raw report")
     m.set_defaults(func=cmd_measure)
+
+    s = pp.add_parser("survey", help="resolve and knock once on each asset")
+    s.add_argument("--platforms", nargs="+", default=list(PLATFORMS))
+    s.add_argument("--limit", type=int, default=10,
+                   help="programmes to open per platform")
+    s.add_argument("--max-assets", type=int, default=60)
+    s.add_argument("--rate", type=float, default=1.0,
+                   help="requests per second, never above the programme cap")
+    s.add_argument("--config", default="config.toml")
+    s.add_argument("--out", default="runs/surface/survey.json")
+    s.set_defaults(func=cmd_survey)
 
 
 def cmd_measure(args: argparse.Namespace) -> int:
@@ -62,3 +77,56 @@ def _pct(part: int, whole: int) -> str:
     if not whole:
         return "0%"
     return str(round(100.0 * part / whole)) + "%"
+
+def cmd_survey(args: argparse.Namespace) -> int:
+    """Resolve and knock once on every probeable asset, within the programme rules."""
+    import pathlib
+
+    surveys: list[AssetSurvey] = []
+    refused = 0
+    for name in args.platforms:
+        try:
+            platform = build_platform(name, config=args.config)
+        except (ConfigError, AdapterError) as exc:
+            print(f"{name}: {exc}")
+            continue
+        for item in collect(platform, limit=args.limit):
+            if len(surveys) >= args.max_assets:
+                break
+            # A programme that forbids automated work is not a target, however
+            # convenient its asset list looks.
+            if not facts(item.policy).allowed:
+                refused += 1
+                continue
+            surveys.append(
+                AssetSurvey(platform=item.platform, program=item.program,
+                            identifier=item.identifier)
+            )
+
+    print(f"assets to survey: {len(surveys)} (refused by policy: {refused})")
+    interval = 1.0 / max(args.rate, 0.01)
+    for i, survey in enumerate(surveys, 1):
+        survey_asset(survey)
+        print(f"  [{i}/{len(surveys)}] {survey.verdict:<8} "
+              f"{(survey.host or survey.identifier)[:52]:<54} {survey.status or ''}")
+        if i < len(surveys):
+            time.sleep(interval)
+
+    data = summarise(surveys)
+    path = pathlib.Path(args.out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {"summary": data,
+             "assets": [s.__dict__ for s in surveys]},
+            ensure_ascii=False, indent=2,
+        ),
+        encoding="utf-8",
+    )
+    print("")
+    print(f"alive: {data['alive']} / {data['assets']}")
+    print(f"verdicts: {data['verdicts']}")
+    if data["servers"]:
+        print(f"servers: {data['servers']}")
+    print(f"written: {path}")
+    return 0

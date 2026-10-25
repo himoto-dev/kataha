@@ -17,6 +17,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from kataha.core.errors import AdapterError, ConfigError
+from kataha.services.survey import host_of
 
 # Reachable by the HTTP/DNS engine.
 PROBEABLE = frozenset({"url", "wildcard", "api", "cidr"})
@@ -140,3 +141,62 @@ def report(surfaces: list[PlatformSurface]) -> dict:
             "with_policy": total.with_policy,
         },
     }
+
+
+@dataclass
+class Collected:
+    platform: str
+    program: str
+    identifier: str
+    asset_type: str
+    bounty_eligible: bool
+    policy: str
+
+
+def collect(platform, limit: int = 40, bounty_only: bool = True) -> list[Collected]:
+    """Every probeable asset a platform exposes, with its programme policy.
+
+    Kept separate from measure() so the survey can act on the same inventory the
+    counts came from, instead of walking the platform a second time and possibly
+    getting a different answer.
+    """
+    out: list[Collected] = []
+    try:
+        programs = []
+        for kwargs in ({"page_size": 100}, {"limit": 500}, {}):
+            try:
+                programs = list(platform.iter_programs(**kwargs))
+                break
+            except TypeError:
+                continue
+    except Exception:
+        return out
+
+    paying = [p for p in programs if p.offers_bounty] if bounty_only else programs
+    for program in paying[:limit]:
+        try:
+            detail = platform.program_detail(program.handle)
+        except Exception:
+            continue
+        policy = detail.program.policy or ""
+        for asset in detail.assets:
+            kind = (asset.asset_type or "other").lower()
+            if kind not in PROBEABLE:
+                continue
+            # The type label is the programme's opinion; the identifier is the fact.
+            # Programmes list hardware and firmware as if they were web assets, and
+            # an adapter that defaults unknown types to "url" lets "Firmware: Mali
+            # Command Stream Frontend" into a list of things to send HTTP to.
+            if not host_of(asset.identifier):
+                continue
+            out.append(
+                Collected(
+                    platform=platform.name,
+                    program=program.handle,
+                    identifier=asset.identifier,
+                    asset_type=kind,
+                    bounty_eligible=bool(asset.bounty_eligible),
+                    policy=policy,
+                )
+            )
+    return out
