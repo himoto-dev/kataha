@@ -26,6 +26,13 @@ from kataha.core.errors import AdapterError
 
 UA = "kataha/0.1 (+advisory verification)"
 MAX_MEMBER_BYTES = 3_000_000
+# A sweep of 75 advisories twice each pulled 175 MB before the first verdict
+# because next.js and Pillow ship enormous tarballs. Above this size the
+# comparison is skipped and reported as unknown rather than silently slow.
+MAX_ARCHIVE_BYTES = 25_000_000
+# Members scanned per archive; a bundle with thousands of files rarely needs
+# all of them to answer one question.
+MAX_MEMBERS = 400
 
 _IDENT = re.compile(r"\b([A-Za-z_$][\w$]{5,})\b")
 _STOP = {
@@ -170,6 +177,8 @@ def search_archive(path: Path, needles: list[str]) -> tuple[int, int, list[str]]
     matching = 0
     seen: list[str] = []
     for data in _iter_members(path):
+        if scanned >= MAX_MEMBERS:
+            break
         scanned += 1
         hit = False
         for needle in needles:
@@ -192,7 +201,19 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
         url = tarball_url(ecosystem, package, version)
         suffix = ".zip" if url.endswith(".zip") else ".tgz"
         dest = workdir / (package.replace("/", "__").replace("@", "") + "-" + version + suffix)
+        if dest.exists() and dest.stat().st_size > MAX_ARCHIVE_BYTES:
+            result.error = (
+                "archive is " + str(dest.stat().st_size // 1_000_000) + " MB, above the "
+                + str(MAX_ARCHIVE_BYTES // 1_000_000) + " MB cap; comparison skipped"
+            )
+            return result
         download(url, dest)
+        if dest.stat().st_size > MAX_ARCHIVE_BYTES:
+            result.error = (
+                "archive is " + str(dest.stat().st_size // 1_000_000) + " MB, above the "
+                + str(MAX_ARCHIVE_BYTES // 1_000_000) + " MB cap; comparison skipped"
+            )
+            return result
         scanned, matching, seen = search_archive(dest, needles)
     except AdapterError as exc:
         result.error = str(exc)
