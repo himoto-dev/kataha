@@ -1,0 +1,42 @@
+# ---- secrets: never commit ----
+config.toml
+.webhook
+accounts/
+.env
+*.pem
+*.key
+
+# ---- runtime state (rebuildable or sensitive) ----
+state/
+runs/
+*.db
+*.sqlite3
+*.png
+
+# ---- deliverables holding unreported findings ----
+# Kept out until the repository is confirmed private.
+drafts/
+reports/
+targets/
+vpn-hunt/
+
+# ---- legacy probes: disposable, never imported ----
+/*.py
+/*.ps1
+/*.sh
+/*.json
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# ---- editor / OS ----
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# ---- stray probe artifacts ----
+/*.html
+/*.js
+/*.txt
+/*.log

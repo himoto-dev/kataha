@@ -1,0 +1,140 @@
+"""kataha cve -- advisory corpus commands.
+
+Thin layer: parse arguments, call one service, print the result. No logic lives
+here beyond wiring, per ARCHITECTURE.md section 1.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from kataha.adapters.feeds.ghsa import GhsaFeed
+from kataha.adapters.feeds.nvd import NvdFeed
+from kataha.adapters.store.sqlite_cve import SqliteCveStore
+from kataha.services.analog import build_targets
+from kataha.services.triage import ingest
+
+
+def add_parser(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser("cve", help="advisory corpus: ingest, inspect, analog")
+    sp = p.add_subparsers(dest="cve_cmd", required=True)
+
+    pi = sp.add_parser("ingest", help="pull advisories and classify them")
+    pi.add_argument("--source", choices=["nvd", "ghsa"], default="nvd")
+    pi.add_argument("--keyword")
+    pi.add_argument("--cpe")
+    pi.add_argument("--ecosystem")
+    pi.add_argument("--severity")
+    pi.add_argument("--limit", type=int, default=200)
+    pi.add_argument("--db", default="state/cve.db")
+    pi.add_argument("--offline", action="store_true")
+    pi.add_argument("--verbose", action="store_true")
+    pi.set_defaults(func=cmd_ingest)
+
+    ps = sp.add_parser("show", help="show one advisory")
+    ps.add_argument("ident")
+    ps.add_argument("--db", default="state/cve.db")
+    ps.set_defaults(func=cmd_show)
+
+    pp = sp.add_parser("patterns", help="corpus pattern census")
+    pp.add_argument("--db", default="state/cve.db")
+    pp.set_defaults(func=cmd_patterns)
+
+    pa = sp.add_parser("analog", help="generate analog targets for a repo")
+    pa.add_argument("--repo", required=True, help="owner/name")
+    pa.add_argument("--pattern", action="append", help="limit to these patterns")
+    pa.add_argument("--db", default="state/cve.db")
+    pa.add_argument("--min-score", type=float, default=1.0)
+    pa.add_argument("--json", action="store_true")
+    pa.set_defaults(func=cmd_analog)
+
+
+def cmd_ingest(args: argparse.Namespace) -> int:
+    store = SqliteCveStore(args.db)
+    try:
+        if args.source == "nvd":
+            feed = NvdFeed()
+            stream = feed.iter_advisories(
+                keyword=args.keyword,
+                cpe=args.cpe,
+                limit=args.limit,
+                offline=args.offline,
+            )
+        else:
+            feed = GhsaFeed()
+            stream = feed.iter_advisories(
+                keyword=args.keyword,
+                limit=args.limit,
+                offline=args.offline,
+                ecosystem=args.ecosystem,
+                severity=args.severity,
+            )
+        stats = ingest(stream, store, verbose=args.verbose)
+        print(f"{args.source}: {stats.summary()}")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_show(args: argparse.Namespace) -> int:
+    store = SqliteCveStore(args.db)
+    try:
+        adv = store.get(args.ident)
+        if adv is None:
+            print("not found: " + args.ident, file=sys.stderr)
+            return 1
+        print(f"{adv.ident}  [{adv.source}]  {adv.severity.value}  cvss={adv.cvss}")
+        print("cwes: " + (", ".join(adv.cwes) or "-"))
+        rendered = ", ".join(k + ":" + str(s) for k, s in adv.patterns)
+        print("patterns: " + (rendered or "-"))
+        print("summary: " + adv.summary)
+        for c in adv.fix_commits:
+            print(f"fix: {c.repo}@{c.sha} tagged={c.tagged}")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_patterns(args: argparse.Namespace) -> int:
+    store = SqliteCveStore(args.db)
+    try:
+        counts = store.pattern_counts()
+        if not counts:
+            print("corpus empty -- run: kataha cve ingest --keyword <term>")
+            return 0
+        width = max(len(k) for k in counts)
+        for key, n in counts.items():
+            print(f"{key:<{width}}  {n}")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_analog(args: argparse.Namespace) -> int:
+    store = SqliteCveStore(args.db)
+    try:
+        patterns = args.pattern or list(store.pattern_counts())
+        corpus = []
+        for key in patterns:
+            corpus.extend(store.iter_by_pattern(key))
+        if not corpus:
+            print("corpus empty -- ingest advisories first", file=sys.stderr)
+            return 1
+        targets, stats = build_targets(corpus, args.repo, min_score=args.min_score)
+        if args.json:
+            print(json.dumps([t.__dict__ for t in targets], indent=2, ensure_ascii=False))
+            return 0
+        print(f"{stats.advisories_scanned} advisories -> {stats.targets_created} targets")
+        for t in targets[:25]:
+            loc = t.path or "(repo-wide)"
+            print("")
+            print(f"[{t.score:5.2f}] {t.pattern}  {loc}")
+            print("  " + t.hypothesis)
+            print("  from: " + ", ".join(t.source_cves[:4]))
+        for t in targets:
+            store.add_target(t)
+        return 0
+    finally:
+        store.close()

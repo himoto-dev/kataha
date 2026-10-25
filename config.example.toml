@@ -1,0 +1,36 @@
+# h1-ops configuration. Copy to config.toml and fill in.
+# Environment overrides: H1_USERNAME, H1_TOKEN, H1_BASE_URL, H1_DB, H1_DRY_RUN
+
+username = "YOUR_H1_USERNAME"
+token = "YOUR_H1_API_TOKEN"          # https://hackerone.com/settings/api_token/edit
+base_url = "https://api.hackerone.com/v1"
+db_path = "h1ops.db"
+capsolver_key = ""                    # https://dashboard.capsolver.com - leave empty to use CAPSOLVER_KEY
+
+[rate]
+requests_per_second = 2.0             # client-side ceiling; stays under H1 published limits
+burst = 4
+
+[safety]
+dry_run = true                        # every mutating call becomes a plan unless disabled
+require_confirm = true
+max_submissions_per_day = 10
+
+[recon]
+workdir = "runs"
+subfinder = "subfinder"
+httpx = "httpx"
+nuclei = "nuclei"
+gau = "gau"
+threads = 20
+rate_limit = 30                       # requests/sec handed to httpx and nuclei
+
+# Per-program overrides. Anything not listed inherits the globals above.
+[programs.toyota]
+requests_per_second = 1.0
+max_submissions_per_day = 3
+notes = "Read policy before scanning. No automated exploitation on production."
+
+[programs.line]
+requests_per_second = 1.0
+max_submissions_per_day = 5
