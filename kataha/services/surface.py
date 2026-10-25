@@ -17,7 +17,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from kataha.core.errors import AdapterError, ConfigError
-from kataha.services.survey import host_of
+from kataha.services.survey import hosts_of
 
 # Reachable by the HTTP/DNS engine.
 PROBEABLE = frozenset({"url", "wildcard", "api", "cidr"})
@@ -187,16 +187,21 @@ def collect(platform, limit: int = 40, bounty_only: bool = True) -> list[Collect
             # Programmes list hardware and firmware as if they were web assets, and
             # an adapter that defaults unknown types to "url" lets "Firmware: Mali
             # Command Stream Frontend" into a list of things to send HTTP to.
-            if not host_of(asset.identifier):
+            hosts = hosts_of(asset.identifier)
+            if not hosts:
                 continue
-            out.append(
-                Collected(
-                    platform=platform.name,
-                    program=program.handle,
-                    identifier=asset.identifier,
-                    asset_type=kind,
-                    bounty_eligible=bool(asset.bounty_eligible),
-                    policy=policy,
+            # One row can name several hosts. Expanding here keeps every later count
+            # per-host, so "3 hosts" is three rows rather than one unresolvable
+            # string that a DNS failure would report as a dead asset.
+            for one in hosts:
+                out.append(
+                    Collected(
+                        platform=platform.name,
+                        program=program.handle,
+                        identifier=one,
+                        asset_type=kind,
+                        bounty_eligible=bool(asset.bounty_eligible),
+                        policy=policy,
+                    )
                 )
-            )
     return out

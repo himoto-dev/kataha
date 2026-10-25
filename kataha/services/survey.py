@@ -30,6 +30,11 @@ class AssetSurvey:
     host: str = ""
     resolves: bool | None = None
     addresses: list[str] = field(default_factory=list)
+    # Whether a TCP handshake completed at all. A host that resolves and then times
+    # out on 80 and 443 is filtered from this vantage point, not absent: the two
+    # facts lead to different conclusions and only one of them is about the target.
+    tcp_open: bool | None = None
+    tcp_note: str = ""
     status: int | None = None
     title: str = ""
     server: str = ""
@@ -46,6 +51,8 @@ class AssetSurvey:
         # different facts and only one of them is about the target.
         if self.resolves is False:
             return "no_dns"
+        if self.tcp_open is False:
+            return "filtered"
         if self.error:
             return "error"
         if self.status is None:
@@ -53,28 +60,52 @@ class AssetSurvey:
         return "alive"
 
 
-def host_of(identifier: str) -> str:
-    """The name a survey can resolve, from whatever shape the programme used.
+def hosts_of(identifier: str, limit: int = 6) -> list[str]:
+    """Every host a scope entry names, from whatever shape the programme used.
 
-    Programmes list assets as bare hosts, as URLs with a path, as "*.example.com",
-    and occasionally as CIDR blocks. Only the first three can be probed with one
-    request; a CIDR is returned empty and left to a later expansion step.
+    Entries are not always one host. HackerOne lists
+    "*.buddypress.org,bbpress.org,profiles.wordpress.org" as a single asset, and
+    Intigriti writes "www.fing.com*" with a trailing star. Treating either as one
+    name produced a DNS failure and the failure was recorded as "this asset does
+    not exist" -- true of the string, false of the three hosts inside it.
     """
     text = (identifier or "").strip()
     if not text:
-        return ""
-    if "*." in text:
-        text = text.split("*.")[-1]
-    if "://" in text:
-        text = urlsplit(text).hostname or ""
-    text = text.split("/")[0]
-    text = text.split(":")[0]
-    if not text or text.count(".") < 1:
-        return ""
-    # A bare IP or a CIDR block is not a name to resolve.
-    if text.replace(".", "").isdigit():
-        return ""
-    return text.lower()
+        return []
+
+    # A written-out list is several assets that share a row.
+    parts: list[str] = []
+    for chunk in text.replace(";", ",").replace("\n", ",").split(","):
+        chunk = chunk.strip()
+        if chunk:
+            parts.append(chunk)
+    if not parts:
+        parts = [text]
+
+    out: list[str] = []
+    for chunk in parts:
+        if "*." in chunk:
+            chunk = chunk.split("*.")[-1]
+        chunk = chunk.rstrip("*").strip()
+        if "://" in chunk:
+            chunk = urlsplit(chunk).hostname or ""
+        chunk = chunk.split("/")[0].split(":")[0].strip().strip(".")
+        if not chunk or chunk.count(".") < 1 or any(c.isspace() for c in chunk):
+            continue
+        if chunk.replace(".", "").isdigit():
+            continue
+        low = chunk.lower()
+        if low not in out:
+            out.append(low)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def host_of(identifier: str) -> str:
+    """The first host in an entry, or empty when it names none."""
+    hosts = hosts_of(identifier, limit=1)
+    return hosts[0] if hosts else ""
 
 
 def survey_asset(survey: AssetSurvey) -> AssetSurvey:
@@ -90,6 +121,13 @@ def survey_asset(survey: AssetSurvey) -> AssetSurvey:
         survey.error = (answer.error or "does not resolve")[:80]
         return survey
 
+    # Establish whether anything is listening before blaming the HTTP layer.
+    opened, note = _tcp_probe(host)
+    survey.tcp_open = opened
+    survey.tcp_note = note
+    if not opened:
+        return survey
+
     # One request, https first because a wildcard usually serves it, falling back
     # to http only when the handshake fails outright.
     for scheme in ("https", "http"):
@@ -99,6 +137,24 @@ def survey_asset(survey: AssetSurvey) -> AssetSurvey:
             return survey
     survey.error = "no response on https or http"
     return survey
+
+
+def _tcp_probe(host: str, timeout: float = 6.0) -> tuple[bool, str]:
+    """Whether a TCP handshake completes on 443 or 80, and why not if it does not."""
+    import socket
+
+    notes = []
+    for port in (443, 80):
+        try:
+            with socket.create_connection((host, port), timeout=timeout):
+                return True, "port " + str(port) + " open"
+        except socket.timeout:
+            notes.append(str(port) + " timed out")
+        except ConnectionRefusedError:
+            notes.append(str(port) + " refused")
+        except OSError as exc:
+            notes.append(str(port) + " " + type(exc).__name__)
+    return False, ", ".join(notes)
 
 
 def _fetch(url: str, timeout: float = 12.0):
