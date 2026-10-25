@@ -48,6 +48,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     sp.choices["run"].add_argument("--timeout", type=float, default=15.0)
     sp.choices["run"].add_argument("--js-assets", type=int, default=2,
                                    help="same-origin scripts to scan per page (0 disables)")
+    sp.choices["run"].add_argument("--controls", action="store_true",
+                                   help="print the positive-control report")
     sp.choices["run"].add_argument("--verify", action="store_true",
                                    help="re-probe candidates to confirm them")
     sp.choices["run"].add_argument("--commit", action="store_true",
@@ -159,6 +161,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"cannot read scope: {exc}", file=sys.stderr)
         return 1
     plan = hunt.plan(detail.program.handle, detail.assets, detail.exclusions)
+    from kataha.services import selftest
+
+    controls = selftest.run_controls()
+    if getattr(args, "controls", False):
+        print(selftest.report(controls))
+    if selftest.broken(controls):
+        print(selftest.report(controls))
+        print("  refusing to report a result from a broken harness")
+        return 2
+
     print(f"{plan.handle}: probing {min(len(plan.allowed), args.max_targets)} "
           f"of {len(plan.allowed)} in-scope assets")
     prints = hunt.run(plan, max_targets=args.max_targets, timeout=args.timeout)
