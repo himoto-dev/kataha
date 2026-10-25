@@ -49,6 +49,18 @@ class AssetSurvey:
         return self.status is not None and 100 <= self.status < 600
 
     @property
+    def assessed(self) -> bool:
+        """True when the survey learned something about the asset itself.
+
+        A blocked or denied request says something about the request, not the
+        host. Eight of forty-seven "alive" assets in the first classified sweep
+        were Cloudflare 403s, and retrying them with full browser headers changed
+        none of them -- the block is about the vantage point, not the request
+        shape. Counting those as assessed inflates coverage with non-observations.
+        """
+        return self.response_class in ("answer", "missing")
+
+    @property
     def verdict(self) -> str:
         # A name that does not resolve is a DNS answer, not a scanner failure, so
         # it is reported before the error field: "no_dns" and "the probe broke" are
@@ -263,7 +275,8 @@ def summarise(surveys: list[AssetSurvey]) -> dict:
         "verdicts": dict(verdicts.most_common()),
         "alive": verdicts.get("alive", 0),
         "classes": dict(Counter(s.response_class for s in surveys if s.response_class).most_common()),
-        "unassessed": sum(1 for s in surveys if s.response_class in ("blocked", "denied", "fault")),
+        "assessed": sum(1 for s in surveys if s.assessed),
+        "unassessed": sum(1 for s in surveys if s.response_class and not s.assessed),
         "servers": dict(servers.most_common(15)),
         "titles": dict(titles.most_common(15)),
     }
