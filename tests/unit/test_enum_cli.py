@@ -7,7 +7,12 @@ from kataha.ports.platform import Asset
 
 
 def _asset(identifier, kind):
-    return Asset(identifier=identifier, asset_type=kind)
+    return Asset(
+        platform="hackerone",
+        handle="prog",
+        identifier=identifier,
+        asset_type=kind,
+    )
 
 
 def test_a_wildcard_yields_its_apex():
@@ -33,3 +38,7 @@ def test_a_bare_hostname_without_a_dot_yields_nothing():
 
 def test_a_url_without_a_scheme_is_handled():
     assert apex_of(_asset("example.com/path", "website")) == "example.com"
+
+
+def test_a_star_prefix_is_stripped():
+    assert apex_of(_asset("*.sub.example.com", "wildcard")) == "example.com"
