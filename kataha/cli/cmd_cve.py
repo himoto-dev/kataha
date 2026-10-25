@@ -103,7 +103,11 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
         if key in seen:
             continue
         seen.add(key)
-        print(f"  [{p.severity:<8}] {p.ecosystem:<10} {p.package:<28} {p.range_text[:34]:<36} {p.advisory_id}")
+        note = p.latest_note or "unverified"
+        latest = p.latest or "-"
+        flag = "backport gap" if p.backport_gap else "no patched release"
+        print(f"  [{p.severity:<8}] {p.ecosystem:<9} {p.package:<26} {p.range_text[:30]:<32} {p.advisory_id}")
+        print(f"      {flag}; latest={latest}; {note[:70]}")
         shown += 1
         if shown >= args.top:
             break

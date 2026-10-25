@@ -72,6 +72,38 @@ class SqliteCveStore:
     # -- advisory ----------------------------------------------------------
 
     def upsert(self, adv: Advisory) -> None:
+        """Store an advisory, merging products with whatever is already there.
+
+        NVD and GHSA describe the same CVE differently: NVD lists affected CPEs,
+        GHSA lists package ranges *and* the first patched version. Keyed on the
+        CVE identifier they collide, and replacing wholesale meant the richer
+        record was overwritten by the poorer one -- every first_patched value
+        disappeared as soon as an NVD ingest touched the same identifier.
+        """
+        existing = self.conn.execute(
+            "SELECT products, fix_commits, refs FROM advisories WHERE ident=?",
+            (adv.ident,),
+        ).fetchone()
+        products = json.dumps(
+            _merge_products(
+                json.loads(existing["products"]) if existing else [],
+                adv.products,
+            )
+        )
+        fix_commits = json.dumps(
+            _merge_by(
+                json.loads(existing["fix_commits"]) if existing else [],
+                [c.__dict__ for c in adv.fix_commits],
+                key="url",
+            )
+        )
+        refs = json.dumps(
+            _merge_by(
+                json.loads(existing["refs"]) if existing else [],
+                adv.refs,
+                key="url",
+            )
+        )
         self.conn.execute(
             """
             INSERT INTO advisories
@@ -95,9 +127,9 @@ class SqliteCveStore:
                 adv.modified,
                 adv.cvss,
                 adv.severity.value,
-                json.dumps(adv.products),
-                json.dumps(adv.refs),
-                json.dumps([c.__dict__ for c in adv.fix_commits]),
+                products,
+                refs,
+                fix_commits,
                 time.time(),
             ),
         )
@@ -272,3 +304,48 @@ def _to_target(row: sqlite3.Row) -> AnalogTarget:
         status=row["status"],
         id=row["id"],
     )
+
+
+def _merge_by(existing: list[dict], incoming: list[dict], key: str) -> list[dict]:
+    """Union of two record lists, existing first, deduplicated on one field."""
+    out: list[dict] = []
+    seen: set[str] = set()
+    for item in list(existing or []) + list(incoming or []):
+        if not isinstance(item, dict):
+            continue
+        marker = str(item.get(key) or "")
+        if marker and marker in seen:
+            continue
+        if marker:
+            seen.add(marker)
+        out.append(item)
+    return out
+
+
+def _merge_products(existing: list[dict], incoming: list[dict]) -> list[dict]:
+    """Union of product rows, keeping the entry that carries a patched version.
+
+    The same (ecosystem, package, range) can appear from both feeds. The one that
+    answers "is there a fix" is the one to keep, regardless of arrival order.
+    """
+    out: list[dict] = []
+    index: dict[tuple[str, str, str], int] = {}
+    for item in list(existing or []) + list(incoming or []):
+        if not isinstance(item, dict):
+            continue
+        key = (
+            str(item.get("vendor") or ""),
+            str(item.get("product") or ""),
+            str(item.get("version") or ""),
+        )
+        if key not in index:
+            index[key] = len(out)
+            out.append(dict(item))
+            continue
+        slot = index[key]
+        current = out[slot]
+        richer = "first_patched" in item and "first_patched" not in current
+        more_specific = bool(item.get("first_patched")) and not current.get("first_patched")
+        if richer or more_specific:
+            out[slot] = dict(item)
+    return out

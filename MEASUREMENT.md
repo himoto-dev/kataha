@@ -105,3 +105,49 @@ checks do not reach the defects that pay. Those live behind authentication, in
 authorization and business logic, and reaching them means creating accounts and
 sending hundreds of requests to a third party. That is a different tool with a
 different permission conversation, and it has not been built.
+
+## Advisory ranges: what the data actually supports
+
+The idea was to find products with a vulnerable range and no patched release --
+"every published version is still affected". Three attempts, each defeated by a
+different misreading of an absent field:
+
+| Attempt | Claim | What it really meant |
+|---|---|---|
+| NVD CPE rows, no `first_patched` key | 105 products unpatched | the source cannot answer that question |
+| GHSA duplicate advisory | mistune unpatched | the fix lives in the advisory it mirrors |
+| GHSA 3.x range only | nuxt unpatched | maintainers patched 4.x and declined to backport |
+
+After filtering all three, the corpus of 361 advisories (266 GHSA, 1000 ingested)
+yields **159 product rows that carry a patched-version field, of which 3 are null.**
+Those 3 were withdrawn by a registry check: the current PyPI/npm release sits
+outside the vulnerable range, so the package is patched in practice.
+
+**The measured conclusion: GHSA publishes a fix version about 98% of the time it
+publishes a range.** Hunting for "no patch exists" through this feed cannot work at
+scale, because the feed is built to record patches.
+
+## Merging two feeds for one CVE
+
+NVD and GHSA describe the same identifier differently, and keying on the identifier
+alone meant whichever ingested last erased the other. Every `first_patched` value
+disappeared as soon as an NVD run touched the same CVE. Products are now merged by
+(ecosystem, package, range) and the row carrying a patched version wins regardless
+of arrival order, so the question "is there a fix" keeps its data.
+
+## The pattern across seven failures
+
+Every silent wrongness in this project has the same shape: **an absent value read
+as a negative fact.**
+
+1. no `<script>` matched -> "no scripts on the page" (the pattern only accepted quoted attributes)
+2. host did not resolve -> "takeover" (internal names do not resolve publicly, which is normal)
+3. policy empty -> "no prohibition" (the detail endpoint nests attributes differently)
+4. `git tag` failed -> "no release contains the fix" (wrong repository path)
+5. `?id=40333169` -> a fix commit (a decimal row id is valid hex)
+6. no `first_patched` key -> "no patch exists" (the source never had the field)
+7. advisory is a duplicate -> "no patch exists" (the field belongs to the original)
+
+The countermeasure that works is not more tests. It is making the three states
+distinct in the type: **yes / no / cannot answer**, and refusing to let the third
+collapse into the second.
