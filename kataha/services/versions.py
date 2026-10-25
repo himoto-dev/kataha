@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 from kataha.core.models import Advisory
 
-_COMPARATOR = re.compile(r"^\s*(>=|<=|>|<|=|==)\s*([0-9][0-9A-Za-z.\-+]*)\s*$")
+_COMPARATOR = re.compile(r"^\s*(>=|<=|>|<|=|==)\s*[vV]?([0-9][0-9A-Za-z.\-+]*)\s*$")
 
 
 def parse_range(text: str) -> list[tuple[str, str]]:
@@ -45,16 +45,47 @@ def parse_range(text: str) -> list[tuple[str, str]]:
 def _key(version: str) -> tuple:
     """Sortable form of a version string.
 
-    Numeric segments compare as numbers, everything else as text, so 2.0.10 sorts
-    above 2.0.9 rather than below it.
+    A leading "v" is stripped first. Without that, "v1.4.7" splits into the
+    non-numeric chunk "v1", which sorts above every numeric chunk -- so every
+    v-prefixed release compared as newer than every plain one, and in_range said
+    "yes" to bounds it was nowhere near. Twenty-one of twenty-four "still
+    vulnerable" claims in the first run were that bug.
     """
+    text = (version or "").strip()
+    if text[:1] in ("v", "V"):
+        text = text[1:]
     parts: list[tuple[int, object]] = []
-    for chunk in re.split(r"[.\-+]", version or ""):
+    for chunk in re.split(r"[.\-+]", text):
+        if not chunk:
+            continue
         if chunk.isdigit():
             parts.append((0, int(chunk)))
-        elif chunk:
-            parts.append((1, chunk))
+        else:
+            # A pre-release marker sorts below the release it precedes.
+            parts.append((1, chunk.lower()))
     return tuple(parts)
+
+
+def _compare(a: tuple, b: tuple) -> int:
+    """Compare two version keys, treating a prerelease as older than its release.
+
+    Plain tuple comparison gets this backwards: (1,2,0,'rc') sorts above (1,2,0)
+    because it is longer, while semver says 1.2.0-rc.1 precedes 1.2.0. When one key
+    is a prefix of the other, the longer key is older if its next chunk is a text
+    marker and newer otherwise.
+    """
+    for left, right in zip(a, b):
+        if left == right:
+            continue
+        return -1 if left < right else 1
+    if len(a) == len(b):
+        return 0
+    longer = a if len(a) > len(b) else b
+    tail = longer[min(len(a), len(b))]
+    longer_is_older = tail[0] == 1
+    if len(a) > len(b):
+        return -1 if longer_is_older else 1
+    return 1 if longer_is_older else -1
 
 
 def in_range(version: str, comparators: list[tuple[str, str]]) -> bool:
@@ -63,16 +94,16 @@ def in_range(version: str, comparators: list[tuple[str, str]]) -> bool:
         return False
     key = _key(version)
     for op, bound in comparators:
-        target = _key(bound)
-        if op in (">=",) and not key >= target:
+        order = _compare(key, _key(bound))
+        if op == ">=" and order < 0:
             return False
-        if op in ("<=",) and not key <= target:
+        if op == "<=" and order > 0:
             return False
-        if op == ">" and not key > target:
+        if op == ">" and order <= 0:
             return False
-        if op == "<" and not key < target:
+        if op == "<" and order >= 0:
             return False
-        if op in ("=", "==") and key != target:
+        if op in ("=", "==") and order != 0:
             return False
     return True
 
