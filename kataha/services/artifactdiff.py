@@ -103,13 +103,23 @@ def compare(ecosystem, package, version, previous, needles, workdir, paths=None,
 
 
 def previous_version(versions, version):
-    """The release immediately before version in a sorted version list."""
+    """The release immediately before version in a sorted version list.
+
+    Matching is on the normalised form, because registries disagree about the
+    prefix: the Go proxy reports v4.16.1 while an advisory writes 4.16.1, and an
+    exact match found nothing, which looked like "no previous release exists".
+    """
     ordered = sorted(versions, key=_key)
-    try:
-        idx = ordered.index(version)
-    except ValueError:
-        return None
-    return ordered[idx - 1] if idx > 0 else None
+    wanted = _normalise(version)
+    for idx, candidate in enumerate(ordered):
+        if _normalise(candidate) == wanted:
+            return ordered[idx - 1] if idx > 0 else None
+    return None
+
+
+def _normalise(version):
+    text = (version or "").strip()
+    return text[1:] if text[:1] in ("v", "V") else text
 
 
 def _key(version):

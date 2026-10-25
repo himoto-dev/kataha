@@ -234,7 +234,7 @@ def cmd_artifact(args: argparse.Namespace) -> int:
         store.close()
 
     forge = GitHubForge(offline=getattr(args, "offline", False))
-    registry = JsonRegistry()
+    registry = JsonRegistry(offline=getattr(args, "offline", False))
     workdir = _Path(args.cache)
     counts: dict[str, int] = {}
     checked = 0

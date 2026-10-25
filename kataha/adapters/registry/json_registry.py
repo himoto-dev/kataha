@@ -62,8 +62,12 @@ def parse_maven(xml: str) -> str:
 
 
 class JsonRegistry:
-    def __init__(self, timeout: float = 20.0, cache=None) -> None:
+    def __init__(self, timeout: float = 20.0, cache=None, offline: bool = False) -> None:
         self.timeout = timeout
+        # Offline must reach the registry too. Otherwise --offline still spends
+        # network calls looking up version lists, and a sweep that was supposed to
+        # work from disk quietly waits on the network instead.
+        self.offline = offline
         # Version lists change rarely and every comparison needs one, so caching
         # them turns a corpus sweep from hundreds of requests into dozens.
         if cache is None:
@@ -77,10 +81,10 @@ class JsonRegistry:
         eco = (ecosystem or "").lower()
         try:
             if eco in ("pip", "pypi", "python"):
-                payload = self.cache.get_json(self._pypi_url(package))
+                payload = self.cache.get_json(self._pypi_url(package), offline=self.offline)
                 return list(((payload or {}).get("releases") or {}).keys())
             if eco in ("npm", "node", "javascript"):
-                payload = self.cache.get_json(self._npm_url(package))
+                payload = self.cache.get_json(self._npm_url(package), offline=self.offline)
                 return list(((payload or {}).get("versions") or {}).keys())
             if eco == "go":
                 text = self._get_text(self._go_url(package))
@@ -96,7 +100,8 @@ class JsonRegistry:
                 return _XML_VERSION.findall(text)
             if eco in ("crates", "cargo"):
                 payload = self.cache.get_json(
-                    "https://crates.io/api/v1/crates/" + package
+                    "https://crates.io/api/v1/crates/" + package,
+                    offline=self.offline,
                 )
                 versions = ((payload or {}).get("versions") or [])
                 return [str((v or {}).get("num") or "") for v in versions]
