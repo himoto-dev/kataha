@@ -64,7 +64,8 @@ def test_a_fix_on_no_tag_is_measured_as_unreleased(repo):
     findings, stats = measure([_adv(sha=sha)], {"*": Repo(str(repo))})
     assert stats.unreleased == 1
     assert findings[0].unreleased is True
-    assert "still carries the defect" in findings[0].evidence
+    assert findings[0].unknown is False
+    assert "lead, not a conclusion" in findings[0].evidence
 
 
 def test_a_missing_checkout_is_counted_not_crashed():

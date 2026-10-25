@@ -47,7 +47,8 @@ def test_range_for_fix_reports_unreleased_when_no_tag_contains_it(repo):
     verdict = range_for_fix(Repo(str(repo)), sha)
     assert verdict.fixed_in is None
     assert verdict.unreleased is True
-    assert "no release tag" in verdict.evidence
+    assert verdict.needs_content_check is True
+    assert "lead, not a conclusion" in verdict.evidence
 
 
 def test_range_for_fix_reports_the_first_release(repo):
