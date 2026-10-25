@@ -19,8 +19,16 @@ from kataha.util.cache import HttpCache
 BASE = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 MAX_PER_PAGE = 2000
 
+# Commit URLs, not just GitHub ones. OpenSSL publishes fixes through
+# git.openssl.org and GitLab through /-/commit/, and restricting this to GitHub
+# meant 60 OpenSSL advisories contributed zero fix commits -- the range measurement
+# then had nothing to measure.
 _COMMIT_RX = re.compile(
-    r"https?://(?:www\.)?github\.com/([\w.-]+/[\w.-]+)/commit/([0-9a-f]{7,40})"
+    r"https?://(?:www\.)?(?:"
+    r"github\.com/([\w.-]+/[\w.-]+)/commit/([0-9a-f]{7,40})"
+    r"|gitlab\.com/([\w.-]+(?:/[\w.-]+)+)/-/commit/([0-9a-f]{7,40})"
+    r"|(?:[\w.-]+)/?(?:[\w./?=;&-]*?)(?:;h=|/commit/|[?&]id=)([0-9a-f]{12,40})"
+    r")"
 )
 _PATCH_TAGS = {"patch", "vendor advisory", "third party advisory", "mitigation"}
 
@@ -150,7 +158,23 @@ def _fix_commits(cve: dict) -> list[FixCommit]:
         m = _COMMIT_RX.search(url)
         if not m:
             continue
-        repo, sha = m.group(1), m.group(2)
+        groups = m.groups()
+        # github -> (repo, sha), gitlab -> (repo, sha), generic -> (sha,)
+        pairs = [(groups[0], groups[1]), (groups[2], groups[3])]
+        repo, sha = "", ""
+        for maybe_repo, maybe_sha in pairs:
+            if maybe_repo and maybe_sha:
+                repo, sha = maybe_repo, maybe_sha
+                break
+        if not sha:
+            sha = groups[4] or ""
+            repo = _repo_from_url(url)
+        if not sha:
+            continue
+        # A decimal row id is valid hex, so "?id=40333169" parsed as a commit. A
+        # real abbreviated sha of this length contains at least one letter.
+        if len(sha) < 40 and not any(c in "abcdef" for c in sha):
+            continue
         key = f"{repo}@{sha}"
         if key in seen:
             continue
@@ -158,6 +182,24 @@ def _fix_commits(cve: dict) -> list[FixCommit]:
         tags = {t.lower() for t in (ref.get("tags") or [])}
         out.append(FixCommit(repo=repo, sha=sha, url=url, tagged=bool(_PATCH_TAGS & tags)))
     return out
+
+
+def _repo_from_url(url: str) -> str:
+    """Best-effort owner/name for a non-GitHub commit URL.
+
+    The measurement only needs something stable to group by; the checkout is
+    supplied by the operator, so this does not have to be canonical.
+    """
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    host = parts.netloc.replace("www.", "")
+    path = parts.path.strip("/")
+    for marker in ("/commit/", "/-/commit/"):
+        if marker in path:
+            path = path.split(marker)[0]
+            break
+    return (host + "/" + path.strip("/")) if path else host
 
 
 def _epoch(ts: str | None) -> float | None:
