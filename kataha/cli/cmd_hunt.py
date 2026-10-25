@@ -120,6 +120,28 @@ def cmd_run(args: argparse.Namespace) -> int:
         status = fp.status or "ERR"
         tech = ",".join(fp.technologies) or "-"
         print(f"  [{status}] {fp.url}  tech={tech}  {fp.error}")
+    from kataha.adapters.store.sqlite_cve import SqliteCveStore
+    from kataha.services.candidates import from_fingerprint
+
+    analog: list = []
+    try:
+        cve_store = SqliteCveStore("state/cve.db")
+        try:
+            for pattern_key in cve_store.pattern_counts():
+                analog.extend(list(cve_store.iter_by_pattern(pattern_key, limit=5)))
+        finally:
+            cve_store.close()
+    except OSError:
+        analog = []
+
+    total = 0
+    for fp in prints:
+        candidates = from_fingerprint(fp, analog)
+        total += len(candidates)
+        for c in candidates:
+            print(f"    ~ [{c.severity_hint.value:<6}] {c.pattern:<22} {c.title[:60]}")
+    print(f"  {total} candidate(s) -- candidates are not findings until measured")
+
     if plan.refused:
         print(f"  refused {len(plan.refused)} target(s) at the scope gate")
         for d in plan.refused[:5]:
