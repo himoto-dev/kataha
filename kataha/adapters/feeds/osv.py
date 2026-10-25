@@ -94,19 +94,29 @@ def normalize(item: dict) -> Advisory:
         package = affected.get("package") or {}
         introduced = ""
         fixed = ""
+        last_affected = ""
         for rng in affected.get("ranges") or []:
             for event in rng.get("events") or []:
                 if "introduced" in event and not introduced:
                     introduced = str(event["introduced"])
                 if "fixed" in event and not fixed:
                     fixed = str(event["fixed"])
-        if not introduced and not fixed:
+                if "last_affected" in event and not last_affected:
+                    last_affected = str(event["last_affected"])
+        if not introduced and not fixed and not last_affected:
             continue
+        # last_affected means "affected up to and including this version, and no fix
+        # is named". It is not the same as an open range: the advisory knows where
+        # the affected set stops, which makes the claim checkable.
+        upper = fixed or last_affected
         products.append({
             "vendor": (package.get("ecosystem") or "").lower(),
             "product": package.get("name") or "",
-            "version": (">= " + introduced if introduced else "") + (", < " + fixed if fixed else ""),
+            "version": (">= " + introduced if introduced else "")
+                       + (", <= " + last_affected if last_affected and not fixed else "")
+                       + (", < " + fixed if fixed else ""),
             "first_patched": fixed or None,
+            "last_affected": last_affected or None,
             "vulnerable": True,
         })
     for ref in item.get("references") or []:

@@ -98,6 +98,12 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
             print("ingesting from nvd alone leaves that field empty.")
         return 0
     print("")
+    verified = [x for x in products if x.verified]
+    unverified = [x for x in products if not x.verified]
+    print(f"  verified in range  : {len(verified)}")
+    print(f"  registry silent    : {len(unverified)}")
+    print("")
+    products = verified + unverified
     seen: set[tuple[str, str]] = set()
     shown = 0
     for p in products:
@@ -107,7 +113,12 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
         seen.add(key)
         note = p.latest_note or "unverified"
         latest = p.latest or "-"
-        flag = "backport gap" if p.backport_gap else "no patched release"
+        if not p.verified:
+            flag = "unverified"
+        elif p.backport_gap:
+            flag = "backport gap"
+        else:
+            flag = "no patched release, latest in range"
         print(f"  [{p.severity:<8}] {p.ecosystem:<9} {p.package:<26} {p.range_text[:30]:<32} {p.advisory_id}")
         print(f"      {flag}; latest={latest}; {note[:70]}")
         shown += 1

@@ -88,8 +88,14 @@ class UnfixedProduct:
     # That means the maintainers patched the current line and declined to backport
     # to an older one, which is a support decision rather than an open defect.
     backport_gap: bool = False
+    # True when the advisory names the last affected version. An open-ended range
+    # says "from here on, as far as we know", which is a weaker claim.
+    known_extent: bool = False
     latest: str = ""
     latest_note: str = ""
+    # True only when a registry answered AND the latest release is inside the
+    # range. A silent registry is not a verified claim.
+    verified: bool = False
 
 
 _MIRROR = re.compile(r"^\s*(?:duplicate|mirror|re-?issued)\b", re.I)
@@ -135,6 +141,7 @@ def unfixed_products(advisory: Advisory) -> list[UnfixedProduct]:
                 package=(product.get("product") or "").strip(),
                 range_text=range_text,
                 severity=getattr(advisory.severity, "value", str(advisory.severity)),
+                known_extent=bool(product.get("last_affected")),
             )
         )
     return out
@@ -163,6 +170,7 @@ def confirm_with_registry(
         release = registry.latest(product.ecosystem, product.package)
         if not release.known:
             product.latest_note = release.error or "registry did not answer"
+            product.verified = False
             kept.append(product)
             continue
         product.latest = release.version
@@ -172,6 +180,7 @@ def confirm_with_registry(
             # is patched in practice whatever the advisory bookkeeping says.
             continue
         product.latest_note = "latest release is still inside the vulnerable range"
+        product.verified = True
         kept.append(product)
     return kept
 
