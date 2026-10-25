@@ -71,10 +71,26 @@ def compare(ecosystem, package, version, previous, needles, workdir, paths=None,
         result.removal_style = bool(removed_landed and not added_landed)
         return result
 
+
     shared = [n for n in result.in_new if n in result.in_old]
     if shared:
         result.verdict = "generic"
         return result
+
+    # A diff says "the old release had these lines and the new one has those". If
+    # the lines it claims to remove are not in the old artifact either, then the
+    # diff and the artifact are not describing the same code -- the module may have
+    # moved to a shared library, or the sources jar may ship a different revision.
+    # Concluding "the fix is missing" from that is a claim the evidence cannot carry.
+    if added_needles and removed_needles:
+        removed_in_old = [n for n in removed_needles if n in result.in_old]
+        if not removed_in_old:
+            result.verdict = "unknown"
+            result.error = (
+                "neither the added nor the removed lines appear in the previous "
+                "release, so this artifact is not the code the diff describes"
+            )
+            return result
 
     if removed_needles and all(n not in result.in_old for n in removed_needles) and not added_needles:
         # The lines the fix deleted were never in the old release either, so this

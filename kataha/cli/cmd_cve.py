@@ -257,7 +257,9 @@ def cmd_artifact(args: argparse.Namespace) -> int:
         needles = added_identifiers(patch) + added_snippets(patch)
         # Deletion-style fixes carry no added line worth searching for, so the
         # removed lines are the evidence instead.
-        removed = removed_snippets(patch) if is_removal_style(patch) else []
+        # Always extracted: a substitution needs its removed half to prove the
+        # diff and the artifact describe the same code.
+        removed = removed_snippets(patch)
         suffixes = path_suffixes(changed_paths(patch))
         if not needles:
             counts["no_needles"] = counts.get("no_needles", 0) + 1
