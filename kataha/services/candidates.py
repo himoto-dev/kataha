@@ -33,14 +33,19 @@ class Candidate:
 # Which fingerprint tokens can plausibly be affected by which pattern. This is
 # deliberately conservative: a list that fires on everything is the same as no
 # list, because someone then has to read all of it.
+# An edge provider says nothing about the application behind it. Listing
+# cloudflare here produced spec_divergence candidates against a CDN we cannot
+# see through, which is the same as having no candidate at all.
+_EDGE_ONLY = {"cloudflare", "akamai", "fastly", "cloudfront", "sucuri", "imperva"}
+
 _PATTERN_AFFINITY: dict[str, set[str]] = {
     "sibling_omission": {"nginx", "apache", "openresty", "gunicorn", "jetty", "tomcat"},
     "send_recv_asymmetry": {"nginx", "apache", "express", "gunicorn"},
     "boundary_missing": {"nginx", "apache", "openresty", "tomcat", "jetty"},
     "default_danger": {"wordpress", "drupal", "joomla", "nextjs", "react"},
     "authz_gap": {"wordpress", "drupal", "nextjs", "express", "java"},
-    "spec_divergence": {"nginx", "apache", "cloudflare", "iis"},
-    "state_desync": {"nginx", "apache", "iis", "cloudflare"},
+    "spec_divergence": {"nginx", "apache", "iis"},
+    "state_desync": {"nginx", "apache", "iis"},
     "error_swallowed": {"php", "java", "aspnet"},
     "null_unchecked": {"php", "java", "express", "nextjs"},
     "verify_consume_mismatch": {"java", "php", "nextjs"},
@@ -63,7 +68,9 @@ def from_fingerprint(
     the asset is not worth a round.
     """
     out: list[Candidate] = []
-    tech = set(fingerprint.technologies)
+    # Edge providers are dropped before matching: they say nothing about the
+    # origin application.
+    tech = set(fingerprint.technologies) - _EDGE_ONLY
     if not tech:
         return out
 

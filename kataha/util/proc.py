@@ -57,6 +57,11 @@ def run(
             input=stdin_text,
             capture_output=True,
             text=True,
+            # Never inherit the console codec. On a Japanese Windows box the
+            # default is cp932, which raises on any byte git emits outside it --
+            # and the exception left an empty log that read as "no commits".
+            encoding="utf-8",
+            errors="replace",
             timeout=timeout,
             cwd=cwd,
             env=env,

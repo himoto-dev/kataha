@@ -78,15 +78,6 @@ class HackerOne:
     def program_detail(self, handle: str, offline: bool = False) -> ProgramDetail:
         prog_payload = self._get(f"/hackers/programs/{handle}", offline=offline)
         attrs = (prog_payload.get("data") or {}).get("attributes") or {}
-        program = Program(
-            platform=self.name,
-            handle=handle,
-            name=attrs.get("name") or handle,
-            currency=(attrs.get("currency") or "usd").upper(),
-            offers_bounty=bool(attrs.get("offers_bounties")),
-            max_severity=_severity(attrs.get("severity")),
-            url=f"https://hackerone.com/{handle}",
-        )
         assets: list[Asset] = []
         exclusions: list[str] = []
         page = 1
@@ -123,11 +114,37 @@ class HackerOne:
             page += 1
             if page > 50:
                 break
+        # Program-level "offers_bounties" is not authoritative: programmes such
+        # as wordpress and gitlab return False there while every asset is marked
+        # bounty-eligible. Deriving it from the assets is the accurate reading and
+        # it is what decides whether a hunt is worth a round at all.
+        pays = any(a.bounty_eligible for a in assets)
+        best = max(
+            (a.max_severity for a in assets),
+            key=lambda s: s.rank,
+            default=_severity(attrs.get("severity")),
+        )
+        program = Program(
+            platform=self.name,
+            handle=handle,
+            name=attrs.get("name") or handle,
+            currency=(attrs.get("currency") or "usd").upper(),
+            offers_bounty=pays or bool(attrs.get("offers_bounties")),
+            max_severity=best,
+            url=f"https://hackerone.com/{handle}",
+        )
         return ProgramDetail(program=program, assets=assets, exclusions=exclusions)
 
 
-def _severity(value: str | None) -> Severity:
-    v = (value or "").strip().lower()
+def _severity(value) -> Severity:
+    """Accept the several shapes H1 uses for severity.
+
+    The API returns a plain string on some endpoints and {"rating": ...} on
+    others, so normalising here keeps callers free of that detail.
+    """
+    if isinstance(value, dict):
+        value = value.get("rating") or value.get("severity") or ""
+    v = str(value or "").strip().lower()
     if v.startswith("critical"):
         return Severity.CRITICAL
     if v.startswith("high"):

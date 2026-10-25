@@ -36,6 +36,14 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
         q.add_argument("--json", action="store_true")
         q.set_defaults(func=cmd_plan if verb == "plan" else cmd_run, verb=verb)
 
+    q = sp.add_parser("source", help="audit a source tree that is in scope")
+    q.add_argument("--path", required=True, help="local checkout of the in-scope project")
+    q.add_argument("--max-files", type=int, default=4000)
+    q.add_argument("--pattern", action="append", help="limit to these patterns")
+    q.add_argument("--top", type=int, default=25)
+    q.add_argument("--json", action="store_true")
+    q.set_defaults(func=cmd_source)
+
     sp.choices["run"].add_argument("--max-targets", type=int, default=20)
     sp.choices["run"].add_argument("--timeout", type=float, default=15.0)
     sp.choices["run"].add_argument("--commit", action="store_true",
@@ -105,6 +113,40 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_source(args: argparse.Namespace) -> int:
+    """Audit an in-scope source tree. No network: this reads code only."""
+    from kataha.services.sourceaudit import audit
+
+    candidates, stats = audit(args.path, max_files=args.max_files)
+    if args.pattern:
+        wanted = set(args.pattern)
+        candidates = [c for c in candidates if c.pattern in wanted]
+    if args.json:
+        print(json.dumps({
+            "files_scanned": stats.files_scanned,
+            "candidates": [c.__dict__ | {"severity_hint": c.severity_hint.value}
+                           for c in candidates],
+        }, indent=2, ensure_ascii=False, default=str))
+        return 0
+    print(f"scanned {stats.files_scanned} files "
+          f"(skipped {stats.skipped_large} large) -> {len(candidates)} candidate(s)")
+    if not candidates:
+        print("no candidate. This is a statement about the checks, not about the code:")
+        print("  a check that never fires on a known-bad input proves nothing.")
+        return 0
+    by_pattern: dict[str, int] = {}
+    for c in candidates:
+        by_pattern[c.pattern] = by_pattern.get(c.pattern, 0) + 1
+    for key, n in sorted(by_pattern.items(), key=lambda kv: -kv[1]):
+        print(f"  {key:<22} {n}")
+    print("")
+    for c in candidates[: args.top]:
+        print(f"[{c.severity_hint.value:<6}] {c.pattern:<20} {c.path}:{c.line}")
+        print(f"        {c.snippet}")
+        print(f"        -> {c.rationale}")
+    return 0
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     adapter = _platform(args)
     try:
@@ -123,12 +165,32 @@ def cmd_run(args: argparse.Namespace) -> int:
     from kataha.adapters.store.sqlite_cve import SqliteCveStore
     from kataha.services.candidates import from_fingerprint
 
-    analog: list = []
+    # The corpus holds Advisories; candidate generation wants AnalogTargets.
+    # Handing one where the other is expected crashed here the first time this
+    # path ran against a live programme.
+    from kataha.core.models import AnalogTarget
+
+    analog: list[AnalogTarget] = []
     try:
         cve_store = SqliteCveStore("state/cve.db")
         try:
+            seen_keys: set[tuple[str, str]] = set()
             for pattern_key in cve_store.pattern_counts():
-                analog.extend(list(cve_store.iter_by_pattern(pattern_key, limit=5)))
+                for adv in cve_store.iter_by_pattern(pattern_key, limit=5):
+                    for key, score in adv.patterns:
+                        dedup = (key, adv.ident)
+                        if dedup in seen_keys:
+                            continue
+                        seen_keys.add(dedup)
+                        analog.append(
+                            AnalogTarget(
+                                pattern=key,
+                                repo="",
+                                hypothesis=(adv.summary or "")[:200],
+                                source_cves=[adv.ident],
+                                score=score,
+                            )
+                        )
         finally:
             cve_store.close()
     except OSError:
