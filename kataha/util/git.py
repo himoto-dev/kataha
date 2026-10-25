@@ -46,6 +46,17 @@ class Repo:
             return None
         return [t.strip() for t in result.stdout.splitlines() if t.strip()]
 
+    def tags(self) -> list[str] | None:
+        """Every tag, or None when git could not answer."""
+        result = self._git("tag", "--list")
+        if not result.ok:
+            return None
+        return [t.strip() for t in result.stdout.splitlines() if t.strip()]
+
+    def has_commit(self, sha: str) -> bool:
+        """Whether the object exists locally, so a failure is not read as absence."""
+        return self._git("cat-file", "-e", sha + "^{commit}").ok
+
     def is_ancestor(self, sha: str, ref: str) -> bool:
         return self._git("merge-base", "--is-ancestor", sha, ref).ok
 
