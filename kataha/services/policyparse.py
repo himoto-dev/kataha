@@ -1,0 +1,120 @@
+"""Read a programme's policy and obey what it says.
+
+Programme policies almost never announce permission. They enumerate what is
+forbidden and sometimes cap the rate. A tool that only looks for the word
+"allowed" concludes nothing, which is how the first version of this reported zero
+programmes permitting automation across 289 paying programmes -- a result that said
+more about the parser than about the programmes.
+
+So this reads the policy the way it is written:
+
+* prohibitions, including the ones phrased as excessive load rather than as
+  "no scanners"
+* rate caps, extracted so the scanner can honour them instead of ignoring them
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+# Prohibitions. Grouped so a report can say which clause a programme relied on.
+_PROHIBITIONS: dict[str, list[re.Pattern[str]]] = {
+    "automated_scanning": [
+        re.compile(r"no automated (?:scann|tool)", re.I),
+        re.compile(r"(?:do not|don't|must not|may not)\s+(?:run|use|perform)\s+"
+                   r"(?:any\s+)?(?:automated|scann)", re.I),
+        re.compile(r"automated (?:scanner|scanning|tools?)\s+(?:is|are)\s+"
+                   r"(?:not|prohibited|forbidden)", re.I),
+        re.compile(r"prohibit\w*\s+(?:the\s+use\s+of\s+)?(?:automated|scanner)", re.I),
+        re.compile(r"no (?:scanners|automated testing)", re.I),
+        re.compile(r"scanners?\s+(?:are|is)\s+(?:not allowed|prohibited|forbidden)", re.I),
+    ],
+    "excessive_load": [
+        re.compile(r"automated (?:testing|scanning)[^.]{0,80}"
+                   r"(?:excessive traffic|impair service|availability)", re.I),
+        re.compile(r"(?:excessive|high)[- ]volume (?:traffic|testing|requests)", re.I),
+        re.compile(r"may impair (?:the )?(?:service|availability|performance)", re.I),
+        re.compile(r"resource exhaustion", re.I),
+    ],
+    "denial_of_service": [
+        re.compile(r"denial[- ]of[- ]service", re.I),
+        re.compile(r"\bDoS\b"),
+        re.compile(r"large[- ]payload crashes?", re.I),
+    ],
+    "social_engineering": [
+        re.compile(r"social engineering", re.I),
+        re.compile(r"phishing|vishing|pretexting", re.I),
+    ],
+    "physical": [
+        re.compile(r"physical (?:access|intrusion|testing)", re.I),
+    ],
+    "spam": [
+        re.compile(r"\bspam\b|bulk (?:email|messaging)", re.I),
+    ],
+}
+
+# Rate caps, in the forms programmes actually write.
+_RATE_PATTERNS = [
+    re.compile(r"cap(?:ped)?\s+at\s+\*{0,2}(\d+(?:\.\d+)?)\s*\*{0,2}\s*"
+               r"(?:queries|requests|reqs)\s*(?:per|/)\s*second", re.I),
+    re.compile(r"(?:no more than|maximum of|at most|limit(?:ed)? to)\s+"
+               r"(\d+(?:\.\d+)?)\s*(?:queries|requests|reqs)\s*(?:per|/)\s*second", re.I),
+    re.compile(r"(\d+(?:\.\d+)?)\s*(?:queries|requests|reqs)\s*(?:per|/)\s*second", re.I),
+    re.compile(r"(\d+(?:\.\d+)?)\s*(?:rps|qps)\b", re.I),
+]
+
+
+@dataclass
+class PolicyFacts:
+    forbids_automation: bool = False
+    clauses: list[str] = field(default_factory=list)
+    rate_limit_rps: float | None = None
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def allowed(self) -> bool:
+        return not self.forbids_automation
+
+
+def prohibitions(policy: str) -> list[str]:
+    """Which prohibition clauses the policy text contains."""
+    text = policy or ""
+    return [name for name, patterns in _PROHIBITIONS.items()
+            if any(rx.search(text) for rx in patterns)]
+
+
+def rate_limit(policy: str) -> float | None:
+    """The strictest requests-per-second cap stated, if any.
+
+    When several are stated the smallest wins: obeying the loosest reading of a
+    policy is the same as ignoring it.
+    """
+    text = policy or ""
+    found: list[float] = []
+    for rx in _RATE_PATTERNS:
+        for m in rx.finditer(text):
+            try:
+                value = float(m.group(1))
+            except (TypeError, ValueError):
+                continue
+            if 0 < value <= 1000:
+                found.append(value)
+    return min(found) if found else None
+
+
+def facts(policy: str) -> PolicyFacts:
+    """Everything the scanner needs to stay inside one programme's rules."""
+    result = PolicyFacts()
+    result.clauses = prohibitions(policy)
+    # Only an explicit ban on scanners stops automated work outright. A ban on
+    # excessive load or on DoS constrains how hard we may push, which the rate cap
+    # and the single-request design already handle.
+    result.forbids_automation = "automated_scanning" in result.clauses
+    result.rate_limit_rps = rate_limit(policy)
+    if "excessive_load" in result.clauses and result.rate_limit_rps is None:
+        result.notes.append(
+            "policy forbids excessive load but states no rate; keep to a couple of "
+            "requests per second and stop on 429"
+        )
+    return result

@@ -46,9 +46,15 @@ class HuntPlan:
     scope: Scope
     allowed: list[Asset] = field(default_factory=list)
     refused: list[Decision] = field(default_factory=list)
+    policy: str = ""
 
 
-def plan(handle: str, assets: Iterable[Asset], exclusions: Iterable[str] = ()) -> HuntPlan:
+def plan(
+    handle: str,
+    assets: Iterable[Asset],
+    exclusions: Iterable[str] = (),
+    policy: str = "",
+) -> HuntPlan:
     """Split a programme's assets into what may be touched and what may not.
 
     Refusals are kept rather than dropped: a plan that silently discards half its
@@ -71,7 +77,15 @@ def plan(handle: str, assets: Iterable[Asset], exclusions: Iterable[str] = ()) -
             allowed.append(asset)
         else:
             refused.append(decision)
-    return HuntPlan(handle=handle, scope=scope, allowed=allowed, refused=refused)
+    return HuntPlan(
+        handle=handle,
+        scope=scope,
+        allowed=allowed,
+        refused=refused,
+        # Carried so the caller can honour a stated rate cap without another
+        # API round trip.
+        policy=policy,
+    )
 
 
 def admit(plan_obj: HuntPlan, target: str) -> Decision:

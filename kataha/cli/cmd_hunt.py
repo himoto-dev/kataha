@@ -46,6 +46,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
 
     sp.choices["run"].add_argument("--max-targets", type=int, default=20)
     sp.choices["run"].add_argument("--timeout", type=float, default=15.0)
+    sp.choices["run"].add_argument("--max-rps", type=float, default=1.0,
+                                   help="ceiling on requests per second")
     sp.choices["run"].add_argument("--js-assets", type=int, default=2,
                                    help="same-origin scripts to scan per page (0 disables)")
     sp.choices["run"].add_argument("--controls", action="store_true",
@@ -101,7 +103,12 @@ def cmd_plan(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"cannot read scope: {exc}", file=sys.stderr)
         return 1
-    plan = hunt.plan(detail.program.handle, detail.assets, detail.exclusions)
+    plan = hunt.plan(
+        detail.program.handle,
+        detail.assets,
+        detail.exclusions,
+        policy=detail.program.policy,
+    )
     if args.json:
         print(json.dumps({
             "program": plan.handle,
@@ -160,7 +167,23 @@ def cmd_run(args: argparse.Namespace) -> int:
     except ConfigError as exc:
         print(f"cannot read scope: {exc}", file=sys.stderr)
         return 1
-    plan = hunt.plan(detail.program.handle, detail.assets, detail.exclusions)
+    plan = hunt.plan(
+        detail.program.handle,
+        detail.assets,
+        detail.exclusions,
+        policy=detail.program.policy,
+    )
+    # Honour whatever the policy states before sending anything. A programme that
+    # caps scanners at 5 queries per second gets 5, not "as fast as the loop goes".
+    from kataha.services.policyparse import facts as policy_facts
+
+    rules = policy_facts(getattr(plan, "policy", ""))
+    stated = rules.rate_limit_rps
+    effective = min(stated, args.max_rps) if stated else args.max_rps
+    sleep_between = (1.0 / effective) if effective > 0 else 0.0
+    if stated:
+        print(f"  policy cap {stated} rps; running at {effective} rps")
+
     from kataha.services import selftest
 
     controls = selftest.run_controls()

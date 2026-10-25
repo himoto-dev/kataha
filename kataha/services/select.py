@@ -54,12 +54,15 @@ class Assessment:
 def policy_allows_automation(policy: str) -> tuple[bool, bool, bool]:
     """(allowed, forbids, allows_explicitly).
 
-    Silence is not permission, but it is also not prohibition: a programme with no
-    mention is treated as allowed for *passive* work only, which is why the score
-    rewards an explicit statement.
+    Delegates the prohibition reading to policyparse, which knows the phrasings
+    programmes actually use. The local patterns here missed the "excessive traffic"
+    clause and concluded that 289 paying programmes all welcomed scanners.
     """
+    from kataha.services.policyparse import facts
+
     text = policy or ""
-    forbids = any(rx.search(text) for rx in _FORBIDS)
+    parsed = facts(text)
+    forbids = parsed.forbids_automation
     allows = any(rx.search(text) for rx in _ALLOWS)
     return (not forbids), forbids, allows
 

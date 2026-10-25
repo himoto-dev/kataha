@@ -86,7 +86,14 @@ class HackerOne:
 
     def program_detail(self, handle: str, offline: bool = False) -> ProgramDetail:
         prog_payload = self._get(f"/hackers/programs/{handle}", offline=offline)
-        attrs = (prog_payload.get("data") or {}).get("attributes") or {}
+        # The list endpoint wraps each programme in {"data": [...]}; the detail
+        # endpoint returns the programme object itself. Reading only the wrapped
+        # shape left every attribute empty here -- including the policy, which is
+        # the one field that must never be silently missing.
+        node = prog_payload.get("data")
+        if not isinstance(node, dict):
+            node = prog_payload if "attributes" in prog_payload else {}
+        attrs = node.get("attributes") or {}
         assets: list[Asset] = []
         exclusions: list[str] = []
         page = 1
@@ -141,6 +148,16 @@ class HackerOne:
             offers_bounty=pays or bool(attrs.get("offers_bounties")),
             max_severity=best,
             url=f"https://hackerone.com/{handle}",
+            # Carried here as well as in iter_programs. Leaving it out made the
+            # selection see an empty policy, which reads as "no prohibition" --
+            # a fail-open on the one check that must never fail open.
+            policy=attrs.get("policy") or "",
+            started_accepting_at=attrs.get("started_accepting_at") or "",
+            gold_standard_safe_harbor=bool(attrs.get("gold_standard_safe_harbor")),
+            open_scope=bool(attrs.get("open_scope")),
+            valid_reports=int(attrs.get("number_of_valid_reports_for_user") or 0),
+            state=attrs.get("state") or "",
+            submission_state=attrs.get("submission_state") or "",
         )
         return ProgramDetail(program=program, assets=assets, exclusions=exclusions)
 
