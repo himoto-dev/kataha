@@ -91,6 +91,23 @@ _SECRETS = [
 ]
 
 
+# A Maps or reCAPTCHA key has to be in the page to work: it is a browser key,
+# restricted by HTTP referrer on Google's side. Reporting one as a leaked secret is
+# the single most common false positive in this class, so a key that appears inside
+# a documented browser loader URL is not reported at all.
+_BROWSER_KEY_CONTEXT = (
+    "maps.googleapis.com/maps/api/js",
+    "maps.google.com/maps/api/js",
+    "www.google.com/recaptcha/api.js",
+    "www.gstatic.com/recaptcha/",
+)
+
+
+def _is_browser_key(text: str, start: int) -> bool:
+    window = text[max(0, start - 160) : start + 80]
+    return any(marker in window for marker in _BROWSER_KEY_CONTEXT)
+
+
 def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
     """Report credentials embedded in a served document.
 
@@ -104,6 +121,8 @@ def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
     for name, rx, severity in _SECRETS:
         for m in rx.finditer(text):
             value = m.group(0)
+            if name in ("google_api_key", "recaptcha_site_key") and _is_browser_key(text, m.start()):
+                continue
             redacted = _redact(value)
             out.append(
                 WebCandidate(

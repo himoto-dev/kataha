@@ -23,6 +23,38 @@ from kataha.core.errors import ConfigError
 from kataha.services import hunt
 
 
+def cmd_select(args: argparse.Namespace) -> int:
+    """Rank programmes by whether automated work is allowed and how fresh they are."""
+    import tomllib
+
+    from kataha.adapters.platforms import build as build_platform
+    from kataha.services.select import rank
+
+    kwargs = {}
+    if args.platform == "hackerone":
+        try:
+            cfg = tomllib.load(open(args.config, "rb"))
+        except (OSError, tomllib.TOMLDecodeError) as exc:
+            print(f"cannot read {args.config}: {exc}")
+            return 1
+        # base_url is fixed by the adapter; only credentials are passed here.
+        kwargs = {"username": cfg.get("username", ""), "token": cfg.get("token", "")}
+
+    platform = build_platform(args.platform, **kwargs)
+    progs = [p for p in platform.iter_programs(page_size=100)]
+    ranked = rank(progs, limit=args.top)
+    if not ranked:
+        print("no programme allows automated work")
+        return 0
+    print(f"{len(progs)} programmes, {len(ranked)} shown")
+    print("")
+    for a in ranked:
+        print(f"  {a.score:6.1f}  {a.program.handle:<24} {a.program.started_accepting_at[:10]}")
+        if a.reasons:
+            print(f"          {' | '.join(a.reasons)[:96]}")
+    return 0
+
+
 def add_parser(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("hunt", help="scope-driven reconnaissance")
     sp = p.add_subparsers(dest="hunt_cmd", required=True)
@@ -35,6 +67,12 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
         q.add_argument("--config", default="config.toml")
         q.add_argument("--json", action="store_true")
         q.set_defaults(func=cmd_plan if verb == "plan" else cmd_run, verb=verb)
+
+    q = sp.add_parser("select", help="rank programmes where automated work is allowed")
+    q.add_argument("--platform", default="hackerone")
+    q.add_argument("--config", default="config.toml")
+    q.add_argument("--top", type=int, default=15)
+    q.set_defaults(func=cmd_select)
 
     q = sp.add_parser("source", help="audit a source tree that is in scope")
     q.add_argument("--path", required=True, help="local checkout of the in-scope project")
