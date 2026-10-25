@@ -47,10 +47,15 @@ def tag_candidates(version: str) -> list[str]:
     if not v:
         return []
     out = [v, "v" + v]
-    # Monorepos tag as package@version or package-vversion.
+    # Monorepos tag as package@version, package-vversion, or @scope/pkg@version.
     if "/" in v:
         last = v.rsplit("/", 1)[-1]
         out.extend([last, "v" + last])
+    if "@" in v:
+        last = v.rsplit("@", 1)[-1]
+        out.extend([last, "v" + last])
+    # Release branches sometimes spell it release-1.2.3 or 1.2.3-release.
+    out.extend([v + "-release", "release-" + v])
     return list(dict.fromkeys(out))
 
 

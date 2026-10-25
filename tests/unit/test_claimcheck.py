@@ -51,8 +51,21 @@ def _adv(shas):
 # -- tag spellings ---------------------------------------------------------
 
 
-def test_both_tag_spellings_are_tried():
-    assert tag_candidates("1.2.3") == ["1.2.3", "v1.2.3"]
+def test_both_common_tag_spellings_are_tried():
+    got = tag_candidates("1.2.3")
+    assert got[0] == "1.2.3"
+    assert "v1.2.3" in got
+
+
+def test_release_branch_spellings_are_also_tried():
+    """Some projects tag release-1.2.3 or 1.2.3-release."""
+    got = tag_candidates("1.2.3")
+    assert "release-1.2.3" in got
+    assert "1.2.3-release" in got
+
+
+def test_an_at_qualified_version_yields_the_bare_version():
+    assert "1.2.3" in tag_candidates("@scope/pkg@1.2.3")
 
 
 def test_empty_version_yields_no_candidates():
