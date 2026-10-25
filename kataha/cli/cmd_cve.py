@@ -215,7 +215,12 @@ def cmd_artifact(args: argparse.Namespace) -> int:
     from pathlib import Path as _Path
 
     from kataha.adapters.forge.github import GitHubForge
-    from kataha.services.artifact import added_identifiers, added_snippets
+    from kataha.services.artifact import (
+        added_identifiers,
+        added_snippets,
+        changed_paths,
+        path_suffixes,
+    )
     from kataha.services.artifactdiff import compare, previous_version
 
     store = SqliteCveStore(args.db)
@@ -246,6 +251,7 @@ def cmd_artifact(args: argparse.Namespace) -> int:
             counts["patch_unavailable"] = counts.get("patch_unavailable", 0) + 1
             continue
         needles = added_identifiers(patch) + added_snippets(patch)
+        suffixes = path_suffixes(changed_paths(patch))
         if not needles:
             counts["no_needles"] = counts.get("no_needles", 0) + 1
             continue
@@ -254,7 +260,10 @@ def cmd_artifact(args: argparse.Namespace) -> int:
         if not prev:
             counts["no_previous"] = counts.get("no_previous", 0) + 1
             continue
-        result = compare(eco, str(product.get("product") or ""), version, prev, needles, workdir)
+        result = compare(
+            eco, str(product.get("product") or ""), version, prev, needles, workdir,
+            paths=suffixes,
+        )
         counts[result.verdict] = counts.get(result.verdict, 0) + 1
         if result.verdict in ("missing", "regressed"):
             print(f"  !! [{result.verdict}] {advisory.ident} {result.package} {prev} -> {version}")

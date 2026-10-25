@@ -10,7 +10,7 @@ from kataha.services.artifactdiff import compare, previous_version
 
 
 def _fake(new_matched, old_matched, scanned=10):
-    def _check(ecosystem, package, version, needles, workdir):
+    def _check(ecosystem, package, version, needles, workdir, paths=None):
         matched = new_matched if version == "2.0.0" else old_matched
         return ArtifactCheck(
             package=package, version=version, ecosystem=ecosystem,
@@ -47,7 +47,7 @@ def test_a_needle_lost_in_the_newer_release_is_a_regression(monkeypatch):
 
 
 def test_an_error_is_unknown_not_missing(monkeypatch):
-    def _boom(ecosystem, package, version, needles, workdir):
+    def _boom(ecosystem, package, version, needles, workdir, paths=None):
         return ArtifactCheck(package=package, version=version, ecosystem=ecosystem,
                              needles=list(needles), error="registry down")
     monkeypatch.setattr(artifactdiff, "check_package", _boom)

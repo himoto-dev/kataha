@@ -38,7 +38,7 @@ class DiffCheck:
         return self.verdict == "missing"
 
 
-def compare(ecosystem, package, version, previous, needles, workdir):
+def compare(ecosystem, package, version, previous, needles, workdir, paths=None):
     """Decide whether the change identified by needles is in version."""
     result = DiffCheck(package=package, version=version, previous=previous,
                        verdict="unknown", needles=list(needles))
@@ -46,8 +46,8 @@ def compare(ecosystem, package, version, previous, needles, workdir):
         result.error = "no identifiers supplied"
         return result
 
-    newer = check_package(ecosystem, package, version, needles, workdir)
-    older = check_package(ecosystem, package, previous, needles, workdir)
+    newer = check_package(ecosystem, package, version, needles, workdir, paths=paths)
+    older = check_package(ecosystem, package, previous, needles, workdir, paths=paths)
     if newer.error or older.error:
         result.error = newer.error or older.error
         return result

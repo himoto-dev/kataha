@@ -54,6 +54,10 @@ class ArtifactCheck:
     files_matching: int = 0
     matched: list[str] = field(default_factory=list)
     error: str = ""
+    # True when the scan was restricted to the files the fix touched. The share
+    # heuristic below exists because a needle matching half of a whole package is
+    # a common word; when the search is one file wide, one match is the signal.
+    path_filtered: bool = False
 
     # A needle that turns up in most of the archive is a word the language uses
     # everywhere, not a signature of the fix. setuptools@84.1.0 matched 258 of 519
@@ -67,7 +71,7 @@ class ArtifactCheck:
 
     @property
     def inconclusive(self) -> bool:
-        if not self.files_scanned:
+        if not self.files_scanned or self.path_filtered:
             return False
         return (self.files_matching / self.files_scanned) > self.GENERIC_SHARE
 
@@ -105,6 +109,46 @@ def added_identifiers(patch: str, limit: int = 12) -> list[str]:
 _NOISE_LINE = re.compile(r"^(?:|[{}\[\]();,]+|[A-Za-z_$][\w$]*:\s*[{}]\s*,?)$")
 
 
+def changed_paths(patch: str) -> list[str]:
+    """Paths the diff touches, from the +++ headers.
+
+    Searching a whole package for a signature is imprecise: tokio 1.54.0 already
+    contains "handle: scheduler::Handle" twice elsewhere. The diff names the file
+    the change landed in, and looking only there turns a weak signal into a strong
+    one.
+    """
+    out: list[str] = []
+    for line in (patch or "").splitlines():
+        if not line.startswith("+++ "):
+            continue
+        path = line[4:].strip()
+        if path.startswith("b/"):
+            path = path[2:]
+        if path in ("/dev/null", ""):
+            continue
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def path_suffixes(paths: list[str], keep: int = 3) -> list[str]:
+    """Progressively shorter tails of each path.
+
+    A workspace member is published without its workspace prefix: the repository
+    path tokio/src/runtime/time/entry.rs appears in the crate as
+    tokio-1.54.1/src/runtime/time/entry.rs. Matching on the tail survives that
+    rewrite, which exact-path matching does not.
+    """
+    out: list[str] = []
+    for raw in paths or []:
+        parts = [p for p in str(raw).replace("\\", "/").split("/") if p]
+        for start in range(0, max(1, len(parts) - keep + 1)):
+            tail = "/".join(parts[start:])
+            if tail and tail not in out:
+                out.append(tail)
+    return out
+
+
 def added_snippets(patch: str, limit: int = 6, min_len: int = 18) -> list[str]:
     """Added lines long enough to be fingerprints.
 
@@ -131,6 +175,40 @@ def added_snippets(patch: str, limit: int = 6, min_len: int = 18) -> list[str]:
     return seen[:limit]
 
 
+# Ecosystems whose archive URL is derivable from the coordinates alone: no registry
+# metadata round trip, just the file.
+_DIRECT = {
+    "crates": "https://crates.io/api/v1/crates/{package}/{version}/download",
+    "cargo": "https://crates.io/api/v1/crates/{package}/{version}/download",
+    "go": "https://proxy.golang.org/{package}/@v/{version}.zip",
+}
+
+
+def _direct_url(ecosystem: str, package: str, version: str) -> str | None:
+    eco = (ecosystem or "").lower()
+    if eco in _DIRECT:
+        return _DIRECT[eco].format(
+            package=urllib.parse.quote(package, safe="/"),
+            version=version,
+        )
+    if eco == "maven":
+        group, _, artifact = package.partition(":")
+        if not artifact:
+            raise AdapterError("maven needs group:artifact, got " + repr(package))
+        base = "https://repo1.maven.org/maven2/" + group.replace(".", "/") + "/" + artifact
+        # The sources jar carries the code a symbol search needs; the binary jar
+        # would match minified class names instead of the source.
+        return base + "/" + version + "/" + artifact + "-" + version + "-sources.jar"
+    if eco == "nuget":
+        lowered = package.lower()
+        upper = version
+        return (
+            "https://api.nuget.org/v3-flatcontainer/" + lowered + "/" + upper.lower()
+            + "/" + lowered + "." + upper.lower() + ".nupkg"
+        )
+    return None
+
+
 def _registry_url(ecosystem: str, package: str, version: str) -> str:
     eco = (ecosystem or "").lower()
     if eco in ("npm", "node", "javascript"):
@@ -141,6 +219,9 @@ def _registry_url(ecosystem: str, package: str, version: str) -> str:
 
 
 def tarball_url(ecosystem: str, package: str, version: str, timeout: float = 30.0) -> str:
+    direct = _direct_url(ecosystem, package, version)
+    if direct:
+        return direct
     url = _registry_url(ecosystem, package, version)
     req = urllib.request.Request(url, headers={"User-Agent": UA}, method="GET")
     try:
@@ -180,34 +261,39 @@ def download(url: str, dest: Path, timeout: float = 120.0) -> Path:
     return dest
 
 
-def _iter_members(path: Path):
+def _iter_members(path: Path, with_names: bool = False):
     name = str(path).lower()
-    if name.endswith((".tgz", ".tar.gz")):
+    if name.endswith((".tgz", ".tar.gz", ".crate", ".nupkg")):
         with tarfile.open(path, "r:gz") as tf:
             for member in tf:
                 if not member.isfile() or member.size > MAX_MEMBER_BYTES:
                     continue
                 fh = tf.extractfile(member)
                 if fh is not None:
-                    yield fh.read()
+                    payload = fh.read()
+                    yield (member.name, payload) if with_names else payload
         return
-    if name.endswith(".zip"):
+    if name.endswith((".zip", ".jar")):
         with zipfile.ZipFile(path) as zf:
             for info in zf.infolist():
                 if info.file_size > MAX_MEMBER_BYTES:
                     continue
-                yield zf.read(info)
+                payload = zf.read(info)
+                yield (info.filename, payload) if with_names else payload
         return
     raise AdapterError("unrecognised archive type: " + str(path))
 
 
-def search_archive(path: Path, needles: list[str]) -> tuple[int, int, list[str]]:
+def search_archive(path: Path, needles: list[str], paths: list[str] | None = None) -> tuple[int, int, list[str]]:
     scanned = 0
     matching = 0
     seen: list[str] = []
-    for data in _iter_members(path):
+    wanted = [p for p in (paths or []) if p]
+    for name, data in _iter_members(path, with_names=True):
         if scanned >= MAX_MEMBERS:
             break
+        if wanted and not any(name.replace("\\", "/").endswith(p) for p in wanted):
+            continue
         scanned += 1
         hit = False
         for needle in needles:
@@ -220,7 +306,8 @@ def search_archive(path: Path, needles: list[str]) -> tuple[int, int, list[str]]
     return scanned, matching, seen
 
 
-def check_package(ecosystem: str, package: str, version: str, needles: list[str], workdir: Path) -> ArtifactCheck:
+def check_package(ecosystem: str, package: str, version: str, needles: list[str], workdir: Path,
+                  paths: list[str] | None = None) -> ArtifactCheck:
     """Fetch one published release and look for the identifiers the fix added."""
     result = ArtifactCheck(package=package, version=version, ecosystem=ecosystem, needles=list(needles))
     if not needles:
@@ -228,7 +315,7 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
         return result
     try:
         url = tarball_url(ecosystem, package, version)
-        suffix = ".zip" if url.endswith(".zip") else ".tgz"
+        suffix = ".zip" if url.endswith(".zip") else (".jar" if url.endswith(".jar") else ".tgz")
         dest = workdir / (package.replace("/", "__").replace("@", "") + "-" + version + suffix)
         if dest.exists() and dest.stat().st_size > MAX_ARCHIVE_BYTES:
             result.error = (
@@ -243,7 +330,7 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
                 + str(MAX_ARCHIVE_BYTES // 1_000_000) + " MB cap; comparison skipped"
             )
             return result
-        scanned, matching, seen = search_archive(dest, needles)
+        scanned, matching, seen = search_archive(dest, needles, paths)
     except AdapterError as exc:
         result.error = str(exc)
         return result
@@ -253,4 +340,5 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
     result.files_scanned = scanned
     result.files_matching = matching
     result.matched = seen
+    result.path_filtered = bool(paths)
     return result
