@@ -64,6 +64,39 @@ def cmd_range(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_unfixed(args: argparse.Namespace) -> int:
+    """Products with an affected range and no patched release at all."""
+    from kataha.services.versions import collect
+
+    store = SqliteCveStore(args.db)
+    try:
+        advisories = list(store.iter_all(limit=args.limit))
+    finally:
+        store.close()
+
+    products = collect(advisories)
+    print(f"advisories scanned     : {len(advisories)}")
+    print(f"unfixed product entries: {len(products)}")
+    if not products:
+        print("")
+        print("nothing found. This reads first_patched_version, which the ghsa feed")
+        print("populates; ingesting from nvd alone leaves that field empty.")
+        return 0
+    print("")
+    seen: set[tuple[str, str]] = set()
+    shown = 0
+    for p in products:
+        key = (p.ecosystem, p.package)
+        if key in seen:
+            continue
+        seen.add(key)
+        print(f"  [{p.severity:<8}] {p.ecosystem:<10} {p.package:<28} {p.range_text[:34]:<36} {p.advisory_id}")
+        shown += 1
+        if shown >= args.top:
+            break
+    return 0
+
+
 def add_parser(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("cve", help="advisory corpus: ingest, inspect, analog")
     sp = p.add_subparsers(dest="cve_cmd", required=True)
@@ -88,6 +121,12 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pp = sp.add_parser("patterns", help="corpus pattern census")
     pp.add_argument("--db", default="state/cve.db")
     pp.set_defaults(func=cmd_patterns)
+
+    pu = sp.add_parser("unfixed", help="products with no patched release")
+    pu.add_argument("--db", default="state/cve.db")
+    pu.add_argument("--limit", type=int, default=500)
+    pu.add_argument("--top", type=int, default=25)
+    pu.set_defaults(func=cmd_unfixed)
 
     pr = sp.add_parser("range", help="measure affected ranges from repositories")
     pr.add_argument("--repo", help="local checkout of the fixed project")

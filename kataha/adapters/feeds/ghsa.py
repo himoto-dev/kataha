@@ -17,9 +17,9 @@ from kataha.util.cache import HttpCache
 BASE = "https://api.github.com/advisories"
 MAX_PER_PAGE = 100
 
-_COMMIT_RX = re.compile(
-    r"^https?://github\.com/([\w.-]+/[\w.-]+)/commit/([0-9a-f]{7,40})"
-)
+# Same matcher as NVD: GitHub, GitLab and gitweb, with the decimal-row-id guard in
+# _fix_commits. GHSAs link GitHub most of the time, but not exclusively.
+from kataha.adapters.feeds.nvd import _COMMIT_RX  # noqa: E402  (shared matcher)
 
 
 class GhsaFeed:
@@ -103,6 +103,14 @@ def normalize(item: dict) -> Advisory:
                 "vendor": (v.get("package") or {}).get("ecosystem"),
                 "product": (v.get("package") or {}).get("name"),
                 "version": v.get("vulnerable_version_range"),
+                # The single most useful field in this feed. Present and a version
+                # means a fix shipped; null or absent means no patched release
+                # exists, so every version in the range is still affected.
+                "first_patched": (
+                    (v.get("first_patched_version") or {}).get("identifier")
+                    if isinstance(v.get("first_patched_version"), dict)
+                    else v.get("first_patched_version")
+                ),
                 "vulnerable": True,
             }
             for v in (item.get("vulnerabilities") or [])
