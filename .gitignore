@@ -39,4 +39,5 @@ Thumbs.db
 /*.html
 /*.js
 /*.txt
-/*.log
+/*.logbugcrowd_session.json
+*_session.json

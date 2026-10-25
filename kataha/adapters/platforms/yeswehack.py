@@ -1,22 +1,30 @@
 """YesWeHack adapter.
 
-YesWeHack publishes a researcher API: `/v1/programs` for the list,
-`/v1/programs/{handle}` for detail and `/v1/programs/{handle}/scopes` for scope.
-Authentication is a bearer token and the API answers 401 without one, so the
-anonymous mode is explicit and refuses scope rather than guessing at it.
+Authentication is a Bearer token. The token comes from the web app's access_token
+and is not the same thing as any of its cookies: the cookies drive the browser
+session, the token drives api.yeswehack.com.
+
+Endpoints:
+
+    GET /programs            items[] plus pagination
+    GET /programs/{slug}     detail, including scopes[] and the rules markdown
+
+The detail payload is the richest of the four platforms: each scope carries a
+scope_type, an asset_value and a report_count, and the rules arrive as markdown,
+which is exactly what the policy gate reads.
 """
 
 from __future__ import annotations
 
 from typing import Iterator
 
-from kataha.core.errors import ConfigError
+from kataha.core.errors import AdapterError, ConfigError
 from kataha.core.models import Severity
 from kataha.ports.platform import Asset, Program, ProgramDetail
 from kataha.util.cache import HttpCache
 
 BASE = "https://api.yeswehack.com"
-PROGRAMS = BASE + "/v1/programs"
+PROGRAMS = BASE + "/programs"
 
 
 class YesWeHack:
@@ -32,7 +40,7 @@ class YesWeHack:
     def _headers(self) -> dict[str, str]:
         h = {"Accept": "application/json"}
         if self.token:
-            h["Authorization"] = f"Bearer {self.token}"
+            h["Authorization"] = "Bearer " + self.token
         return h
 
     def iter_programs(
@@ -40,98 +48,127 @@ class YesWeHack:
     ) -> Iterator[Program]:
         if self.anonymous:
             raise ConfigError(
-                "yeswehack needs a bearer token; the API serves 401 without "
-                "one. Pass token=<bearer> to enable programme ingest."
+                "yeswehack needs a Bearer access_token; its cookies only drive the "
+                "web session and api.yeswehack.com returns 401 without the token."
             )
         page = 1
         emitted = 0
-        while page <= 100:
-            payload = self.cache.get_json(
-                f"{PROGRAMS}?page={page}", offline=offline, headers=self._headers()
-            )
-            rows = payload.get("items") if isinstance(payload, dict) else payload
+        while emitted < limit:
+            url = PROGRAMS + "?page=" + str(page)
+            payload = self.cache.get_json(url, offline=offline, headers=self._headers())
+            if not isinstance(payload, dict):
+                return
+            rows = payload.get("items") or []
             if not rows:
                 return
             for row in rows:
-                handle = (row.get("slug") or row.get("title") or "").strip()
-                if not handle:
+                slug = str(row.get("slug") or "").strip()
+                if not slug:
                     continue
-                ceiling = row.get("max_bounty")
-                if bounty_only and not (row.get("bounty") or ceiling):
+                pays = bool(row.get("bounty")) and bool(row.get("bounty_reward_max"))
+                if bounty_only and not pays:
                     continue
+                if row.get("disabled") or row.get("archived"):
+                    continue
+                ceiling = row.get("bounty_reward_max")
                 yield Program(
                     platform=self.name,
-                    handle=handle,
-                    name=row.get("title") or handle,
-                    currency=(row.get("currency") or "EUR").upper(),
-                    offers_bounty=bool(row.get("bounty") or ceiling),
-                    max_severity=_severity(row.get("max_severity")),
+                    handle=slug,
+                    name=row.get("title") or slug,
+                    currency="EUR",
+                    offers_bounty=pays,
+                    max_severity=_asset_severity(None),
                     reward_ceiling=float(ceiling) if ceiling else None,
-                    url=f"https://yeswehack.com/programs/{handle}",
+                    url="https://yeswehack.com/programs/" + slug,
+                    submission_state="open" if row.get("public") else "private",
                 )
                 emitted += 1
                 if emitted >= limit:
                     return
-            pagination = payload.get("pagination") if isinstance(payload, dict) else None
-            if not pagination or not pagination.get("next"):
-                return
             page += 1
+            pagination = payload.get("pagination") or {}
+            if page > int(pagination.get("last_page") or page):
+                return
 
     def program_detail(self, handle: str, offline: bool = False) -> ProgramDetail:
         if self.anonymous:
             raise ConfigError(
-                "yeswehack scope needs a bearer token; refusing to report an "
+                "yeswehack scope needs a Bearer access_token; refusing to report an "
                 "empty scope."
             )
-        detail = self.cache.get_json(
-            f"{PROGRAMS}/{handle}", offline=offline, headers=self._headers()
-        )
-        scope_payload = self.cache.get_json(
-            f"{PROGRAMS}/{handle}/scopes", offline=offline, headers=self._headers()
-        )
-        ceiling = detail.get("max_bounty")
-        program = Program(
-            platform=self.name,
-            handle=handle,
-            name=detail.get("title") or handle,
-            currency=(detail.get("currency") or "EUR").upper(),
-            offers_bounty=bool(detail.get("bounty") or ceiling),
-            max_severity=_severity(detail.get("max_severity")),
-            reward_ceiling=float(ceiling) if ceiling else None,
-            url=f"https://yeswehack.com/programs/{handle}",
-        )
+        try:
+            payload = self.cache.get_json(
+                PROGRAMS + "/" + handle, offline=offline, headers=self._headers()
+            )
+        except AdapterError as exc:
+            raise AdapterError(
+                "yeswehack programme " + repr(handle) + " could not be read: " + str(exc)
+            ) from None
+        row = payload if isinstance(payload, dict) else {}
+
         assets: list[Asset] = []
         exclusions: list[str] = []
-        rows = scope_payload.get("items") if isinstance(scope_payload, dict) else scope_payload
-        for entry in rows or []:
-            target = (entry.get("scope") or entry.get("asset") or "").strip()
+        best = Severity.INFO
+        for entry in row.get("scopes") or []:
+            target = str(entry.get("scope") or "").strip()
             if not target:
                 continue
-            if entry.get("out_of_scope") or entry.get("outofscope"):
-                exclusions.append(target)
-                continue
+            kind = str(entry.get("scope_type") or "web-application").lower()
+            severity = _asset_severity(entry.get("asset_value"))
+            best = severity if severity.rank > best.rank else best
             assets.append(
                 Asset(
                     platform=self.name,
                     handle=handle,
                     identifier=target,
-                    asset_type=(entry.get("scope_type") or "url").lower(),
-                    bounty_eligible=bool(detail.get("bounty") or ceiling),
-                    max_severity=_severity(entry.get("max_severity")),
-                    instruction=(entry.get("description") or "").strip(),
+                    asset_type=_asset_type(kind),
+                    bounty_eligible=True,
+                    submission_eligible=True,
+                    max_severity=severity,
+                    instruction=str(entry.get("scope_type_name") or "")[:200],
                 )
             )
+
+        ceiling = row.get("bounty_reward_max")
+        program = Program(
+            platform=self.name,
+            handle=handle,
+            name=row.get("title") or handle,
+            currency="EUR",
+            offers_bounty=bool(row.get("bounty")) and bool(ceiling),
+            max_severity=best,
+            reward_ceiling=float(ceiling) if ceiling else None,
+            url="https://yeswehack.com/programs/" + handle,
+            policy=str(row.get("rules") or ""),
+            state="disabled" if row.get("disabled") else "open",
+            submission_state="public" if row.get("public") else "private",
+        )
         return ProgramDetail(program=program, assets=assets, exclusions=exclusions)
 
 
-def _severity(value: str | None) -> Severity:
-    v = (value or "").lower()
-    for key, sev in (
-        ("critical", Severity.CRITICAL),
-        ("high", Severity.HIGH),
-        ("medium", Severity.MEDIUM),
-        ("low", Severity.LOW),
-    ):
-        if key in v:
-            return sev
+def _asset_severity(value) -> Severity:
+    text = str(value or "").lower()
+    if "critical" in text:
+        return Severity.CRITICAL
+    if "high" in text:
+        return Severity.HIGH
+    if "medium" in text:
+        return Severity.MEDIUM
+    if "low" in text:
+        return Severity.LOW
     return Severity.INFO
+
+
+def _asset_type(kind: str) -> str:
+    low = (kind or "").lower()
+    if "api" in low:
+        return "api"
+    if "android" in low or "ios" in low or "mobile" in low:
+        return "mobile"
+    if "ip" in low or "cidr" in low or "range" in low:
+        return "cidr"
+    if "wildcard" in low:
+        return "wildcard"
+    if "source" in low:
+        return "source_code"
+    return "url"

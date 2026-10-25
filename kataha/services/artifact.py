@@ -328,19 +328,44 @@ def download(url: str, dest: Path, timeout: float = 120.0, max_bytes: int | None
     return dest
 
 
+def _sniff(path: Path) -> str:
+    """Decide the container from its bytes, not from the name we gave it.
+
+    The download names a file after what we expect, and that expectation is
+    sometimes wrong: a NuGet .nupkg is a zip, and a RubyGems .gem is a tar with a
+    data.tar.gz inside it. Trusting the name made every one of those comparisons
+    fail as "archive unreadable", which is why rubygems and nuget produced no
+    landed verdicts at all.
+    """
+    with open(path, "rb") as fh:
+        head = fh.read(4)
+    if head[:2] == bytes([0x1F, 0x8B]):
+        return "tgz"
+    if head[:2] == bytes([0x1F, 0x8B]):
+        return "zip"
+    return "tar"
+
+
 def _iter_members(path: Path, with_names: bool = False):
-    name = str(path).lower()
-    if name.endswith((".tgz", ".tar.gz", ".crate", ".nupkg")):
-        with tarfile.open(path, "r:gz") as tf:
+    kind = _sniff(path)
+    if kind in ("tgz", "tar"):
+        mode = "r:gz" if kind == "tgz" else "r:"
+        with tarfile.open(path, mode) as tf:
             for member in tf:
                 if not member.isfile() or member.size > MAX_MEMBER_BYTES:
                     continue
                 fh = tf.extractfile(member)
-                if fh is not None:
-                    payload = fh.read()
-                    yield (member.name, payload) if with_names else payload
+                if fh is None:
+                    continue
+                payload = fh.read()
+                # A .gem is a tar whose only real content is data.tar.gz.
+                if member.name.endswith((".tar.gz", ".tgz")) and payload[:2] == bytes([0x1F, 0x8B]):
+                    for inner_name, inner in _iter_nested(payload):
+                        yield (member.name + "!" + inner_name, inner) if with_names else inner
+                    continue
+                yield (member.name, payload) if with_names else payload
         return
-    if name.endswith((".zip", ".jar")):
+    if kind == "zip":
         with zipfile.ZipFile(path) as zf:
             for info in zf.infolist():
                 if info.file_size > MAX_MEMBER_BYTES:
@@ -348,7 +373,19 @@ def _iter_members(path: Path, with_names: bool = False):
                 payload = zf.read(info)
                 yield (info.filename, payload) if with_names else payload
         return
-    raise AdapterError("unrecognised archive type: " + str(path))
+    raise AdapterError("unrecognised archive: " + str(path))
+
+
+def _iter_nested(blob: bytes):
+    import io as _io
+
+    with tarfile.open(fileobj=_io.BytesIO(blob), mode="r:gz") as tf:
+        for member in tf:
+            if not member.isfile() or member.size > MAX_MEMBER_BYTES:
+                continue
+            fh = tf.extractfile(member)
+            if fh is not None:
+                yield member.name, fh.read()
 
 
 def search_archive(path: Path, needles: list[str], paths: list[str] | None = None) -> tuple[int, int, list[str]]:

@@ -62,10 +62,21 @@ class Bugcrowd:
                 handle = (row.get("briefUrl") or row.get("handle") or "").rstrip("/").split("/")[-1]
                 if not handle:
                     continue
-                payout = row.get("rewardRange") or row.get("payout") or ""
-                # A programme with no reward range cannot pay, so by default
-                # it is not a target at all.
-                if bounty_only and not payout:
+                # The live payload carries rewardSummary as an object with a
+                # human string like "$100 - $15,000"; there is no rewardRange
+                # field at all. Reading the wrong name dropped every engagement,
+                # which looked exactly like an account with no programmes.
+                summary = row.get("rewardSummary")
+                if isinstance(summary, dict):
+                    payout = str(summary.get("summary") or "")
+                else:
+                    payout = str(summary or "")
+                kind = row.get("productEngagementType")
+                kind_label = str((kind or {}).get("label") if isinstance(kind, dict) else kind or "")
+                # "Points - $3,000" still pays, but a pure points programme does
+                # not, and a Vulnerability Disclosure Programme never does.
+                pays = bool(payout) and not payout.strip().lower().startswith("points")
+                if bounty_only and not pays:
                     continue
                 yield Program(
                     platform=self.name,
@@ -73,9 +84,10 @@ class Bugcrowd:
                     name=row.get("name") or handle,
                     currency="USD",
                     # A programme with a reward range is the only kind we keep.
-                    offers_bounty=bool(payout),
+                    offers_bounty=pays,
                     max_severity=_severity(row.get("maxSeverity") or row.get("priority")),
-                    url=f"{BASE}/{handle}",
+                    url=BASE + (row.get("briefUrl") or "/" + handle),
+                    policy=kind_label,
                 )
             if not payload.get("pagination") or not payload["pagination"].get("next"):
                 return

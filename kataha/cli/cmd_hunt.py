@@ -25,23 +25,22 @@ from kataha.services import hunt
 
 def cmd_select(args: argparse.Namespace) -> int:
     """Rank programmes by whether automated work is allowed and how fresh they are."""
-    import tomllib
 
-    from kataha.adapters.platforms import build as build_platform
+    from kataha.cli._platform import build_platform as build_authed
+    from kataha.core.errors import ConfigError
     from kataha.services.select import rank
 
-    kwargs = {}
-    if args.platform == "hackerone":
-        try:
-            cfg = tomllib.load(open(args.config, "rb"))
-        except (OSError, tomllib.TOMLDecodeError) as exc:
-            print(f"cannot read {args.config}: {exc}")
-            return 1
-        # base_url is fixed by the adapter; only credentials are passed here.
-        kwargs = {"username": cfg.get("username", ""), "token": cfg.get("token", "")}
-
-    platform = build_platform(args.platform, **kwargs)
-    progs = [p for p in platform.iter_programs(page_size=100)]
+    try:
+        platform = build_authed(args.platform, config=args.config)
+    except ConfigError as exc:
+        print(str(exc))
+        return 1
+    # Adapters differ in what they accept: HackerOne takes a page size, Bugcrowd
+    # pages itself. Ask for everything and let the adapter decide.
+    try:
+        progs = list(platform.iter_programs(page_size=100))
+    except TypeError:
+        progs = list(platform.iter_programs())
     ranked = rank(progs, limit=args.top)
     if not ranked:
         print("no programme allows automated work")

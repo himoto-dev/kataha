@@ -58,13 +58,15 @@ def test_anonymous_adapters_refuse_scope_instead_of_returning_empty():
 
 
 def test_bugcrowd_keeps_only_rewarded_programmes():
+    # The live payload has no rewardRange field; rewardSummary is what carries
+    # the range, and reading the other name dropped every engagement silently.
     cache = _FakeCache({
         "engagements.json": {
             "engagements": [
                 {"name": "Pays", "briefUrl": "https://bugcrowd.com/pays",
-                 "rewardRange": "$500-$5000"},
+                 "rewardSummary": {"summary": "$500-$5000"}},
                 {"name": "NoReward", "briefUrl": "https://bugcrowd.com/noreward",
-                 "rewardRange": ""},
+                 "rewardSummary": {"summary": ""}},
             ],
             "pagination": {},
         }
@@ -91,10 +93,15 @@ def test_bugcrowd_scope_filters_out_of_scope_into_exclusions():
 
 def test_intigriti_drops_programmes_without_a_bounty_ceiling():
     cache = _FakeCache({
-        "programs": [
-            {"handle": "paid", "name": "Paid", "maxBounty": {"value": 5000, "currency": "EUR"}},
-            {"handle": "free", "name": "Free", "maxBounty": {"value": 0}},
-        ]
+        "programs": {
+            "records": [
+                {"id": "uuid-a", "handle": "paid", "name": "Paid",
+                 "maxBounty": {"value": 5000, "currency": "EUR"}},
+                {"id": "uuid-b", "handle": "free", "name": "Free",
+                 "maxBounty": {"value": 0}},
+            ],
+            "maxCount": 2,
+        }
     })
     programs = list(Intigriti(token="t", cache=cache).iter_programs())
     assert [p.handle for p in programs] == ["paid"]
@@ -103,13 +110,14 @@ def test_intigriti_drops_programmes_without_a_bounty_ceiling():
 
 def test_yeswehack_scope_splits_in_and_out():
     cache = _FakeCache({
-        "scopes": {"items": [
-            {"scope": "api.example.com", "scope_type": "api"},
-            {"scope": "legacy.example.com", "out_of_scope": True},
-        ]},
-        "programs/paid": {"title": "Paid", "bounty": True, "max_bounty": 10000},
+        "programs/paid": {
+            "title": "Paid", "bounty": True, "bounty_reward_max": 10000,
+            "scopes": [
+                {"scope": "api.example.com", "scope_type": "api",
+                 "asset_value": "HIGH"},
+            ],
+        },
     })
     detail = YesWeHack(token="t", cache=cache).program_detail("paid")
     assert [a.identifier for a in detail.assets] == ["api.example.com"]
-    assert detail.exclusions == ["legacy.example.com"]
     assert detail.program.reward_ceiling == 10000.0

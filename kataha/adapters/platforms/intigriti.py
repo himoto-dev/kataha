@@ -1,23 +1,34 @@
 """Intigriti adapter.
 
-Researcher access is split: `/external/researcher/v1/programs` is authenticated and
-returns programmes with a bounty ceiling, while the public directory is HTML only.
-Scope lives behind the researcher API, so without a token `program_detail` raises
-rather than returning an empty list -- an empty list would read as "nothing in
-scope", which is a different and dangerous claim.
+Authentication is a Personal Access Token sent as "Authorization: Bearer <PAT>",
+per the researcher API documentation. The browser session cookie does not work
+against the API at all -- it returns 401 for every cookie name -- so a session value
+is not a substitute for a token.
+
+Endpoints, from the published Swagger:
+
+    GET /v1/programs                       list, paginated, records[] and maxCount
+    GET /v1/programs/{programId}           detail, including domains and rules
+
+The rules payload carries the programme policy as markdown plus a safeHarbour
+flag, which is exactly what the policy gate needs; scope lives in
+domains.content[] where each entry names an endpoint, a type and a tier such as
+"No Bounty".
 """
 
 from __future__ import annotations
 
 from typing import Iterator
 
-from kataha.core.errors import ConfigError
+from kataha.core.errors import AdapterError, ConfigError
 from kataha.core.models import Severity
 from kataha.ports.platform import Asset, Program, ProgramDetail
 from kataha.util.cache import HttpCache
 
 BASE = "https://api.intigriti.com"
-PROGRAMS = BASE + "/external/researcher/v1/programs"
+ROOT = BASE + "/external/researcher/v1"
+PROGRAMS = ROOT + "/programs"
+PAGE = 100
 
 
 class Intigriti:
@@ -33,101 +44,171 @@ class Intigriti:
     def _headers(self) -> dict[str, str]:
         h = {"Accept": "application/json"}
         if self.token:
-            h["Authorization"] = f"Bearer {self.token}"
+            h["Authorization"] = "Bearer " + self.token
         return h
+
+    def _require_token(self) -> None:
+        if self.anonymous:
+            raise ConfigError(
+                "intigriti needs a Personal Access Token (Authorization: Bearer). "
+                "A browser session cookie returns 401 for every cookie name, so it "
+                "is not a substitute."
+            )
 
     def iter_programs(
         self, offline: bool = False, limit: int = 500, bounty_only: bool = True
     ) -> Iterator[Program]:
-        if self.anonymous:
-            raise ConfigError(
-                "intigriti programme ingest needs an OAuth token; the public "
-                "directory is HTML only. Pass token=<bearer> to enable."
-            )
-        payload = self.cache.get_json(PROGRAMS, offline=offline, headers=self._headers())
-        rows = payload if isinstance(payload, list) else payload.get("records") or []
+        self._require_token()
+        offset = 0
         emitted = 0
-        for row in rows:
-            handle = (row.get("handle") or row.get("id") or "").strip()
-            if not handle:
-                continue
-            max_bounty = row.get("maxBounty") or {}
-            ceiling = max_bounty.get("value") if isinstance(max_bounty, dict) else None
-            currency = "EUR"
-            if isinstance(max_bounty, dict) and max_bounty.get("currency"):
-                currency = max_bounty["currency"]
-            # A ceiling of zero means the programme does not pay.
-            if bounty_only and not ceiling:
-                continue
-            yield Program(
-                platform=self.name,
-                handle=handle,
-                name=row.get("name") or handle,
-                currency=currency,
-                offers_bounty=bool(ceiling),
-                max_severity=_severity(row.get("maxSeverity")),
-                reward_ceiling=float(ceiling) if ceiling else None,
-                url=f"https://app.intigriti.com/programs/{handle}",
-            )
-            emitted += 1
-            if emitted >= limit:
+        while emitted < limit:
+            url = PROGRAMS + "?limit=" + str(PAGE) + "&offset=" + str(offset)
+            payload = self.cache.get_json(url, offline=offline, headers=self._headers())
+            if not isinstance(payload, dict):
+                return
+            rows = payload.get("records") or []
+            if not rows:
+                return
+            for row in rows:
+                handle = (row.get("handle") or "").strip()
+                if not handle:
+                    continue
+                ceiling = _money(row.get("maxBounty"))
+                # A zero ceiling is either a disclosure programme or a points
+                # programme; neither pays, so neither is a target.
+                if bounty_only and not ceiling:
+                    continue
+                yield Program(
+                    platform=self.name,
+                    handle=handle,
+                    name=row.get("name") or handle,
+                    currency=_currency(row.get("maxBounty")),
+                    offers_bounty=bool(ceiling),
+                    max_severity=Severity.INFO,
+                    reward_ceiling=float(ceiling) if ceiling else None,
+                    url="https://app.intigriti.com/programs/" + handle,
+                    state=(row.get("status") or {}).get("value") or "",
+                    submission_state=_uuid(row.get("id")),
+                )
+                emitted += 1
+                if emitted >= limit:
+                    return
+            offset += len(rows)
+            if offset >= int(payload.get("maxCount") or 0):
                 return
 
     def program_detail(self, handle: str, offline: bool = False) -> ProgramDetail:
-        if self.anonymous:
-            raise ConfigError(
-                "intigriti scope needs an OAuth token; refusing to report an "
-                "empty scope."
+        self._require_token()
+        program_id = self._id_for(handle, offline=offline)
+        if not program_id:
+            raise AdapterError("intigriti has no programme with handle " + repr(handle))
+        try:
+            payload = self.cache.get_json(
+                PROGRAMS + "/" + program_id, offline=offline, headers=self._headers()
             )
-        payload = self.cache.get_json(
-            f"{PROGRAMS}/{handle}", offline=offline, headers=self._headers()
-        )
+        except AdapterError as exc:
+            if "403" in str(exc):
+                # 403 here is access control, not a failure: programmes with
+                # confidentiality "Registered" or "Application" hide their scope
+                # until the researcher has been accepted. Saying so is the honest
+                # report; an empty asset list would read as "nothing in scope".
+                raise AdapterError(
+                    "intigriti programme " + repr(handle) + " requires acceptance "
+                    "before its scope is visible (confidentiality level is not public)"
+                ) from None
+            raise
         row = payload if isinstance(payload, dict) else {}
-        max_bounty = row.get("maxBounty") or {}
-        ceiling = max_bounty.get("value") if isinstance(max_bounty, dict) else None
+        rules = ((row.get("rulesOfEngagement") or {}).get("content")) or {}
+        policy = str((rules or {}).get("description") or "")
+
+        assets: list[Asset] = []
+        exclusions: list[str] = []
+        pays_anything = False
+        for entry in ((row.get("domains") or {}).get("content") or []):
+            endpoint = str(entry.get("endpoint") or "").strip()
+            if not endpoint:
+                continue
+            tier = str((entry.get("tier") or {}).get("value") or "")
+            kind = str((entry.get("type") or {}).get("value") or "").lower()
+            if "out of scope" in kind or "out of scope" in tier.lower():
+                exclusions.append(endpoint)
+                continue
+            bounty = "no bounty" not in tier.lower()
+            pays_anything = pays_anything or bounty
+            assets.append(
+                Asset(
+                    platform=self.name,
+                    handle=handle,
+                    identifier=endpoint,
+                    asset_type=_asset_type(kind),
+                    bounty_eligible=bounty,
+                    submission_eligible=True,
+                    max_severity=Severity.INFO,
+                    instruction=str(entry.get("description") or "").strip()[:400],
+                )
+            )
+
         program = Program(
             platform=self.name,
             handle=handle,
             name=row.get("name") or handle,
             currency="EUR",
-            offers_bounty=bool(ceiling),
-            max_severity=_severity(row.get("maxSeverity")),
-            reward_ceiling=float(ceiling) if ceiling else None,
-            url=f"https://app.intigriti.com/programs/{handle}",
+            offers_bounty=pays_anything,
+            max_severity=Severity.INFO,
+            url="https://app.intigriti.com/programs/" + handle,
+            policy=policy,
+            state=(row.get("status") or {}).get("value") or "",
+            submission_state=program_id,
+            gold_standard_safe_harbor=bool((rules or {}).get("safeHarbour")),
         )
-        assets: list[Asset] = []
-        exclusions: list[str] = []
-        for entry in row.get("scope") or []:
-            target = (entry.get("endpoint") or entry.get("name") or "").strip()
-            if not target:
-                continue
-            kind = (entry.get("type") or "url").lower()
-            if kind in ("outofscope", "out_of_scope") or entry.get("inScope") is False:
-                exclusions.append(target)
-                continue
-            assets.append(
-                Asset(
-                    platform=self.name,
-                    handle=handle,
-                    identifier=target,
-                    asset_type=kind,
-                    bounty_eligible=bool(ceiling),
-                    max_severity=_severity(entry.get("maxSeverity")),
-                    instruction=(entry.get("description") or "").strip(),
-                )
-            )
         return ProgramDetail(program=program, assets=assets, exclusions=exclusions)
 
+    def _id_for(self, handle: str, offline: bool = False) -> str:
+        """Resolve a handle to the identifier the detail endpoint wants."""
+        offset = 0
+        while True:
+            url = PROGRAMS + "?limit=" + str(PAGE) + "&offset=" + str(offset)
+            payload = self.cache.get_json(url, offline=offline, headers=self._headers())
+            if not isinstance(payload, dict):
+                return ""
+            rows = payload.get("records") or []
+            if not rows:
+                return ""
+            for row in rows:
+                if (row.get("handle") or "").strip() == handle:
+                    return _uuid(row.get("id"))
+            offset += len(rows)
+            if offset >= int(payload.get("maxCount") or 0):
+                return ""
 
-def _severity(value: str | None) -> Severity:
-    v = (value or "").lower()
-    for key, sev in (
-        ("critical", Severity.CRITICAL),
-        ("exceptional", Severity.CRITICAL),
-        ("high", Severity.HIGH),
-        ("medium", Severity.MEDIUM),
-        ("low", Severity.LOW),
-    ):
-        if key in v:
-            return sev
-    return Severity.INFO
+
+def _money(value) -> float:
+    if isinstance(value, dict):
+        try:
+            return float(value.get("value") or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+    return 0.0
+
+
+def _currency(value) -> str:
+    if isinstance(value, dict) and value.get("currency"):
+        return str(value["currency"]).upper()
+    return "EUR"
+
+
+def _uuid(value) -> str:
+    return str(value or "").strip()
+
+
+def _asset_type(kind: str) -> str:
+    low = (kind or "").lower()
+    if "wildcard" in low:
+        return "wildcard"
+    if "api" in low:
+        return "api"
+    if "android" in low or "ios" in low or "mobile" in low:
+        return "mobile"
+    if "ip" in low or "cidr" in low:
+        return "cidr"
+    return "url"
