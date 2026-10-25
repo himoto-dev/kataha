@@ -121,6 +121,57 @@ def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
     return out
 
 
+# A base64 blob assigned to a name that says it is a credential. The encoding is
+# not protection: it decodes to <id>:<secret>, which is exactly the shape of an
+# Elasticsearch or Basic-auth API key pair. docs.gitlab.com ships one in a plain
+# <script> tag next to its search index name.
+_B64_CRED = re.compile(
+    r"(?P<name>[A-Za-z0-9_]*(?:KEY|SECRET|TOKEN|PASS|PWD|CREDENTIAL)[A-Za-z0-9_]*)"
+    r"\s*[:=]\s*[\"'](?P<blob>[A-Za-z0-9+/]{24,}={0,2})[\"']",
+    re.I,
+)
+
+
+def scan_encoded_credentials(obs: Observation, max_hits: int = 3) -> list[WebCandidate]:
+    """Flag a base64 value that decodes to a credential pair.
+
+    Only reported when the decoded form really is <id>:<secret>, because a
+    base64 blob that decodes to a sentence is a data URI or a hash, not a key.
+    """
+    import base64
+
+    out: list[WebCandidate] = []
+    for m in _B64_CRED.finditer(obs.body or ""):
+        blob = m.group("blob")
+        try:
+            raw = base64.b64decode(blob + "=" * (-len(blob) % 4))
+        except Exception:
+            continue
+        if b":" not in raw:
+            continue
+        left, right = raw.split(b":", 1)
+        if not (8 <= len(left) <= 64 and 8 <= len(right) <= 128):
+            continue
+        if not all(32 <= c < 127 for c in raw):
+            continue
+        out.append(
+            WebCandidate(
+                pattern="exposed_credential_pair",
+                url=obs.url,
+                title=("base64 credential pair " + m.group("name") + " served at " + obs.url),
+                rationale=("the value decodes to <id>:<secret>, so anyone reading the "
+                           "page holds a usable credential pair; validity is not tested "
+                           "here and must not be tested without authorisation"),
+                evidence=(m.group("name") + " = <base64 of " + str(len(left)) + "-char id>:"
+                          + "<" + str(len(right)) + "-char secret>"),
+                severity_hint=Severity.HIGH,
+            )
+        )
+        if len(out) >= max_hits:
+            return out
+    return out
+
+
 def _redact(value: str) -> str:
     if len(value) <= 8:
         return value[:2] + "*" * max(1, len(value) - 2)
@@ -219,4 +270,5 @@ def analyse(obs: Observation) -> list[WebCandidate]:
     out.extend(scan_secrets(obs))
     out.extend(check_cookies(obs))
     out.extend(check_takeover(obs))
+    out.extend(scan_encoded_credentials(obs))
     return out
