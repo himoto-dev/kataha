@@ -151,3 +151,27 @@ as a negative fact.**
 The countermeasure that works is not more tests. It is making the three states
 distinct in the type: **yes / no / cannot answer**, and refusing to let the third
 collapse into the second.
+
+## Making the artifact check able to say "no"
+
+The first version of the published-artifact check reported "contains fix" for all 25
+advisories it examined, because it looked for identifiers the fix added and those
+identifiers were ordinary words: setuptools matched 258 of 519 files on a single
+needle. A check that cannot fail proves nothing.
+
+Two changes fixed that, and the effect is measurable on the same corpus:
+
+| version of the check | landed | generic | missing | unknown |
+|---|---|---|---|---|
+| one tarball, identifiers only | 25 (all "contains_fix") | 0 | 0 | 0 |
+| two tarballs, identifiers only | 31 | 29 | 0 | 15 |
+| two tarballs, identifiers + added lines | **45** | **15** | **0** | **15** |
+
+Comparing against the previous release removed the tautology: a name present in both
+releases says nothing, and only the difference is evidence. Adding entire added lines
+as fingerprints then made 14 more verdicts decidable, because a whole line is far
+less likely to appear by accident than a word.
+
+`generic` is now a verdict in its own right rather than a silent pass. Reporting it
+as `landed` would have reproduced exactly the failure mode this project keeps
+catching: an absent distinction read as a positive fact.

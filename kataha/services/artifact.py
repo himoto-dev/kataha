@@ -102,6 +102,35 @@ def added_identifiers(patch: str, limit: int = 12) -> list[str]:
     return [n for n in added if n not in removed_blob][:limit]
 
 
+_NOISE_LINE = re.compile(r"^(?:|[{}\[\]();,]+|[A-Za-z_$][\w$]*:\s*[{}]\s*,?)$")
+
+
+def added_snippets(patch: str, limit: int = 6, min_len: int = 18) -> list[str]:
+    """Added lines long enough to be fingerprints.
+
+    An identifier can be a word the codebase already uses; a whole added line is
+    much harder to match by accident. Longest first, and lines consisting only of
+    punctuation or a bare object key are dropped because they carry no signal.
+    """
+    candidates: list[str] = []
+    for line in (patch or "").splitlines():
+        if not line.startswith("+") or line.startswith("+++"):
+            continue
+        body = line[1:].strip()
+        if len(body) < min_len:
+            continue
+        if body.startswith(("//", "*", "/*", "#", "<!--")):
+            continue
+        if _NOISE_LINE.match(body):
+            continue
+        candidates.append(body)
+    seen: list[str] = []
+    for body in sorted(candidates, key=len, reverse=True):
+        if body not in seen:
+            seen.append(body)
+    return seen[:limit]
+
+
 def _registry_url(ecosystem: str, package: str, version: str) -> str:
     eco = (ecosystem or "").lower()
     if eco in ("npm", "node", "javascript"):
