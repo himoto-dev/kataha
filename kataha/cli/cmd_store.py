@@ -96,7 +96,12 @@ def cmd_status(args: argparse.Namespace) -> int:
         print("counts:")
         for key in sorted(counts):
             print(f"  {key:<12} {counts[key]}")
-        print(f"precision [{prec['origin']}]:")
+        label = prec["origin"]
+        if label == "all":
+            # Three different processes mixed together: the ratio
+            # describes none of them, and is marked so nobody quotes it.
+            label = "all -- NOT a usable figure; use --origin"
+        print(f"precision [{label}]:")
         for key in ("confirmed", "rejected", "candidates", "journal", "judged"):
             print(f"  {key:<12} {prec[key]}")
         print(f"  {'ratio':<12} {prec['precision']}")
