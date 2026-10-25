@@ -42,6 +42,21 @@ CREATE TABLE IF NOT EXISTS findings (
 CREATE INDEX IF NOT EXISTS idx_f_status ON findings(status);
 CREATE INDEX IF NOT EXISTS idx_f_sev ON findings(severity);
 
+CREATE TABLE IF NOT EXISTS candidates (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    pattern     TEXT NOT NULL,
+    url         TEXT NOT NULL,
+    title       TEXT NOT NULL,
+    severity    TEXT,
+    strength    TEXT,
+    confirmed   INTEGER,
+    reason      TEXT,
+    handle      TEXT,
+    seen_at     REAL NOT NULL,
+    UNIQUE(pattern, url, title)
+);
+CREATE INDEX IF NOT EXISTS idx_c_pattern ON candidates(pattern);
+
 CREATE TABLE IF NOT EXISTS refusals (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     handle      TEXT,
@@ -317,6 +332,75 @@ class SqliteHuntStore:
             stats["imported" if created else "skipped"] += 1
         conn.close()
         return stats
+
+    # -- candidates --------------------------------------------------------
+
+    def record_candidate(
+        self,
+        pattern: str,
+        url: str,
+        title: str,
+        severity: str = "info",
+        strength: str = "",
+        confirmed: bool | None = None,
+        reason: str = "",
+        handle: str = "",
+    ) -> None:
+        """Store a candidate and, when known, what verification decided.
+
+        Candidates are recorded because a precision that only sees confirmed
+        findings is not a measurement. The denominator has to include the ones
+        that were thrown away, or the ratio can only go up."""
+        self.conn.execute(
+            """
+            INSERT INTO candidates
+                (pattern, url, title, severity, strength, confirmed, reason, handle, seen_at)
+            VALUES (?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(pattern, url, title) DO UPDATE SET
+                strength=excluded.strength,
+                confirmed=excluded.confirmed,
+                reason=excluded.reason
+            """,
+            (
+                pattern, url, title, severity, strength,
+                None if confirmed is None else int(confirmed),
+                reason, handle, time.time(),
+            ),
+        )
+        self.conn.commit()
+
+    def funnel(self) -> dict[str, object]:
+        """Candidates per pattern, split by what verification said.
+
+        This is the number that measures the tool rather than the target: how many
+        candidates a rule produced, and how many survived an independent check.
+        """
+        rows = self.conn.execute(
+            """
+            SELECT pattern,
+                   COUNT(*) AS produced,
+                   SUM(CASE WHEN confirmed = 1 THEN 1 ELSE 0 END) AS confirmed,
+                   SUM(CASE WHEN confirmed = 0 THEN 1 ELSE 0 END) AS rejected,
+                   SUM(CASE WHEN confirmed IS NULL THEN 1 ELSE 0 END) AS unverified,
+                   SUM(CASE WHEN strength = 'independent' THEN 1 ELSE 0 END) AS independent
+            FROM candidates GROUP BY pattern ORDER BY produced DESC
+            """
+        )
+        by_pattern = {r["pattern"]: dict(r) for r in rows}
+        total = self.conn.execute("SELECT COUNT(*) FROM candidates").fetchone()[0]
+        judged = self.conn.execute(
+            "SELECT COUNT(*) FROM candidates WHERE confirmed IS NOT NULL"
+        ).fetchone()[0]
+        confirmed = self.conn.execute(
+            "SELECT COUNT(*) FROM candidates WHERE confirmed = 1"
+        ).fetchone()[0]
+        return {
+            "candidates": total,
+            "judged": judged,
+            "confirmed": confirmed,
+            "by_pattern": by_pattern,
+            "candidate_precision": round(confirmed / judged, 4) if judged else 0.0,
+        }
 
     def close(self) -> None:
         self.conn.commit()

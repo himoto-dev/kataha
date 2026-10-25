@@ -46,6 +46,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
 
     sp.choices["run"].add_argument("--max-targets", type=int, default=20)
     sp.choices["run"].add_argument("--timeout", type=float, default=15.0)
+    sp.choices["run"].add_argument("--verify", action="store_true",
+                                   help="re-probe candidates to confirm them")
     sp.choices["run"].add_argument("--commit", action="store_true",
                                    help="write fingerprints to the ledger")
     sp.choices["run"].add_argument("--db", default="state/hunt.db")
@@ -226,6 +228,38 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"  refused {len(plan.refused)} target(s) at the scope gate")
         for d in plan.refused[:5]:
             print(f"    - {d.asset or '(unnamed)'}: {d.reason}")
+    if getattr(args, "verify", False) and web_hits:
+        import socket
+
+        from kataha.services.verify import confirm
+
+        def _fetch(url, origin):
+            from kataha.services.hunt import _http_probe_with_origin
+
+            return _http_probe_with_origin(url, origin)
+
+        def _resolve(host):
+            try:
+                return socket.gethostbyname_ex(host)[0]
+            except (socket.gaierror, OSError):
+                return None
+
+        store = SqliteHuntStore(args.db) if getattr(args, "commit", False) else None
+        print("")
+        print("verification:")
+        for h in web_hits:
+            v = confirm(h, fetch=_fetch, resolve=_resolve)
+            mark = ("CONFIRMED" if v.confirmed else "rejected") + "/" + v.strength
+            print(f"  [{mark:<18}] {h.pattern:<30} {v.reason[:60]}")
+            if store is not None:
+                store.record_candidate(
+                    pattern=h.pattern, url=h.url, title=h.title,
+                    severity=h.severity_hint.value, strength=v.strength,
+                    confirmed=v.confirmed, reason=v.reason, handle=plan.handle,
+                )
+        if store is not None:
+            store.close()
+
     if args.commit:
         store = SqliteHuntStore(args.db)
         try:

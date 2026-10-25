@@ -33,6 +33,11 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     ps.add_argument("--json", action="store_true")
     ps.set_defaults(func=cmd_status)
 
+    pm = sp.add_parser("metrics", help="candidate funnel: what the rules measured")
+    pm.add_argument("--db", default="state/hunt.db")
+    pm.add_argument("--json", action="store_true")
+    pm.set_defaults(func=cmd_metrics)
+
     pl = sp.add_parser("list", help="list findings")
     pl.add_argument("--status", default="confirmed")
     pl.add_argument("--limit", type=int, default=30)
@@ -99,6 +104,33 @@ def cmd_status(args: argparse.Namespace) -> int:
             print("")
             print("note: mixing origins makes this ratio describe neither process.")
             print("      use --origin hunt for the current hunt, or curated for the ledger.")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_metrics(args: argparse.Namespace) -> int:
+    store = SqliteHuntStore(args.db)
+    try:
+        f = store.funnel()
+        if args.json:
+            print(json.dumps(f, indent=2, ensure_ascii=False))
+            return 0
+        print(f"candidates produced : {f['candidates']}")
+        print(f"judged by verification: {f['judged']}")
+        print(f"confirmed           : {f['confirmed']}")
+        print(f"candidate precision : {f['candidate_precision']}")
+        if not f["by_pattern"]:
+            print("")
+            print("no candidates recorded yet -- run: kataha hunt run --verify --commit")
+            return 0
+        print("")
+        print(f"{'pattern':<32}{'prod':>6}{'conf':>6}{'rej':>6}{'unver':>7}{'indep':>7}")
+        for key, row in f["by_pattern"].items():
+            print(
+                f"{key:<32}{row['produced']:>6}{row['confirmed']:>6}"
+                f"{row['rejected']:>6}{row['unverified']:>7}{row['independent']:>7}"
+            )
         return 0
     finally:
         store.close()

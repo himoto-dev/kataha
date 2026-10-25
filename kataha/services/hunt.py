@@ -120,6 +120,38 @@ def _http_probe(url: str, timeout: float = 15.0) -> Fingerprint:
     return result
 
 
+def _http_probe_with_origin(url: str, origin: str, timeout: float = 15.0):
+    """One GET carrying a chosen Origin, for CORS confirmation.
+
+    Separate from _http_probe because it is only sent when a candidate is being
+    verified: a probe that adds a header to every request is a probe that changes
+    the target's logs for no reason.
+    """
+    from kataha.services.webaudit import Observation
+
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": UA, "Origin": origin},
+        method="GET",
+    )
+    ctx = ssl.create_default_context()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            return Observation(
+                url=url,
+                status=resp.status,
+                headers={k.lower(): v for k, v in resp.headers.items()},
+            )
+    except urllib.error.HTTPError as exc:
+        return Observation(
+            url=url,
+            status=exc.code,
+            headers={k.lower(): v for k, v in (exc.headers or {}).items()},
+        )
+    except (urllib.error.URLError, ssl.SSLError, TimeoutError, OSError):
+        return Observation(url=url, status=0)
+
+
 def _title(body: str) -> str:
     low = body.lower()
     start = low.find("<title")
