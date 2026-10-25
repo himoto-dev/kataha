@@ -24,6 +24,7 @@ def cmd_range(args: argparse.Namespace) -> int:
     from kataha.util.git import Repo
 
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         advisories = list(store.iter_all(limit=args.limit))
     finally:
@@ -69,6 +70,7 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
     from kataha.services.versions import collect
 
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         advisories = list(store.iter_all(limit=args.limit))
     finally:
@@ -120,6 +122,7 @@ def cmd_claims(args: argparse.Namespace) -> int:
     from kataha.util.git import Repo
 
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         advisories = list(store.iter_all(limit=args.limit))
     finally:
@@ -170,12 +173,98 @@ def cmd_claims(args: argparse.Namespace) -> int:
     return 0
 
 
+def _versions(ecosystem: str, package: str) -> list[str]:
+    """Published versions of one package, or empty when the registry cannot say."""
+    import json
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+
+    ua = {"User-Agent": "kataha/0.1 (+advisory verification)"}
+    try:
+        if ecosystem == "npm":
+            url = "https://registry.npmjs.org/" + urllib.parse.quote(package, safe="@")
+            req = urllib.request.Request(url, headers=ua)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            return list((data.get("versions") or {}).keys())
+        if ecosystem == "pip":
+            url = "https://pypi.org/pypi/" + urllib.parse.quote(package) + "/json"
+            req = urllib.request.Request(url, headers=ua)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            return list((data.get("releases") or {}).keys())
+    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError):
+        return []
+    return []
+
+
+def cmd_artifact(args: argparse.Namespace) -> int:
+    """Check first-patched claims against the published packages, no clone needed."""
+    from pathlib import Path as _Path
+
+    from kataha.adapters.forge.github import GitHubForge
+    from kataha.services.artifact import added_identifiers, added_snippets
+    from kataha.services.artifactdiff import compare, previous_version
+
+    store = SqliteCveStore(args.db)
+    stored = 0
+    try:
+        advisories = list(store.iter_all(limit=args.limit))
+    finally:
+        store.close()
+
+    forge = GitHubForge()
+    workdir = _Path(args.cache)
+    counts: dict[str, int] = {}
+    checked = 0
+    for advisory in advisories:
+        if not advisory.fix_commits or not advisory.products:
+            continue
+        patched = [p for p in advisory.products
+                   if isinstance(p, dict) and p.get("first_patched")]
+        if not patched:
+            continue
+        product = patched[0]
+        eco = (product.get("vendor") or "").lower()
+        if eco not in args.ecosystems:
+            continue
+        try:
+            patch = forge.commit_patch(advisory.fix_commits[0].repo, advisory.fix_commits[0].sha)
+        except Exception:
+            counts["patch_unavailable"] = counts.get("patch_unavailable", 0) + 1
+            continue
+        needles = added_identifiers(patch) + added_snippets(patch)
+        if not needles:
+            counts["no_needles"] = counts.get("no_needles", 0) + 1
+            continue
+        version = str(product.get("first_patched"))
+        prev = previous_version(_versions(eco, str(product.get("product") or "")), version)
+        if not prev:
+            counts["no_previous"] = counts.get("no_previous", 0) + 1
+            continue
+        result = compare(eco, str(product.get("product") or ""), version, prev, needles, workdir)
+        counts[result.verdict] = counts.get(result.verdict, 0) + 1
+        if result.verdict in ("missing", "regressed"):
+            print(f"  !! [{result.verdict}] {advisory.ident} {result.package} {prev} -> {version}")
+            print(f"      needles={needles[:3]}")
+        checked += 1
+        if args.max and checked >= args.max:
+            break
+
+    print("")
+    print("artifact comparisons:", checked)
+    for key in sorted(counts):
+        print(f"  {key:<18} {counts[key]}")
+    return 0
+
+
 def add_parser(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("cve", help="advisory corpus: ingest, inspect, analog")
     sp = p.add_subparsers(dest="cve_cmd", required=True)
 
     pi = sp.add_parser("ingest", help="pull advisories and classify them")
-    pi.add_argument("--source", choices=["nvd", "ghsa"], default="nvd")
+    pi.add_argument("--source", choices=["nvd", "ghsa", "osv"], default="nvd")
     pi.add_argument("--keyword")
     pi.add_argument("--cpe")
     pi.add_argument("--ecosystem")
@@ -194,6 +283,14 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pp = sp.add_parser("patterns", help="corpus pattern census")
     pp.add_argument("--db", default="state/cve.db")
     pp.set_defaults(func=cmd_patterns)
+
+    pa2 = sp.add_parser("artifact", help="check first-patched claims against published packages")
+    pa2.add_argument("--db", default="state/cve.db")
+    pa2.add_argument("--limit", type=int, default=2000)
+    pa2.add_argument("--max", type=int, default=40)
+    pa2.add_argument("--cache", default="runs/targets/artifacts")
+    pa2.add_argument("--ecosystems", nargs="+", default=["npm", "pip"])
+    pa2.set_defaults(func=cmd_artifact)
 
     pc = sp.add_parser("claims", help="check that the named fix version contains the fix")
     pc.add_argument("--repo", action="append", help="owner/name=path, repeatable")
@@ -227,7 +324,21 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
 
 def cmd_ingest(args: argparse.Namespace) -> int:
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
+        if args.source == "osv":
+            from kataha.adapters.feeds.osv import OsvFeed
+
+            feed = OsvFeed()
+            blob = feed.fetch_archive(args.ecosystem or "pypi")
+            for adv in feed.iter_archive(blob, limit=args.limit):
+                store.upsert(adv)
+                stored += 1
+                if adv.patterns is not None:
+                    pass
+            print(f"osv: stored={stored}")
+            return 0
+
         if args.source == "nvd":
             feed = NvdFeed()
             stream = feed.iter_advisories(
@@ -254,6 +365,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
 
 def cmd_show(args: argparse.Namespace) -> int:
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         adv = store.get(args.ident)
         if adv is None:
@@ -273,6 +385,7 @@ def cmd_show(args: argparse.Namespace) -> int:
 
 def cmd_patterns(args: argparse.Namespace) -> int:
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         counts = store.pattern_counts()
         if not counts:
@@ -288,6 +401,7 @@ def cmd_patterns(args: argparse.Namespace) -> int:
 
 def cmd_analog(args: argparse.Namespace) -> int:
     store = SqliteCveStore(args.db)
+    stored = 0
     try:
         patterns = args.pattern or list(store.pattern_counts())
         corpus = []
