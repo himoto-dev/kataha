@@ -1,0 +1,118 @@
+"""kataha store -- the findings ledger.
+
+Thin wiring. Everything interesting is in the adapter; this module only decides
+which method to call and how to print the result.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+
+from kataha.adapters.store.sqlite_hunt import SqliteHuntStore
+
+
+def add_parser(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser("store", help="findings ledger: import, curate, status")
+    sp = p.add_subparsers(dest="store_cmd", required=True)
+
+    pi = sp.add_parser("import", help="copy findings from a legacy h1ops.db")
+    pi.add_argument("source", help="path to the legacy database")
+    pi.add_argument("--db", default="state/hunt.db")
+    pi.set_defaults(func=cmd_import)
+
+    pc = sp.add_parser("curate", help="promote a reviewed list to confirmed")
+    pc.add_argument("--from", dest="source", default="data/curated.json")
+    pc.add_argument("--db", default="state/hunt.db")
+    pc.set_defaults(func=cmd_curate)
+
+    ps = sp.add_parser("status", help="ledger counts and precision")
+    ps.add_argument("--db", default="state/hunt.db")
+    ps.add_argument("--origin", help="legacy | curated | hunt")
+    ps.add_argument("--json", action="store_true")
+    ps.set_defaults(func=cmd_status)
+
+    pl = sp.add_parser("list", help="list findings")
+    pl.add_argument("--status", default="confirmed")
+    pl.add_argument("--limit", type=int, default=30)
+    pl.add_argument("--db", default="state/hunt.db")
+    pl.set_defaults(func=cmd_list)
+
+
+def cmd_import(args: argparse.Namespace) -> int:
+    store = SqliteHuntStore(args.db)
+    try:
+        stats = store.import_legacy(args.source)
+        if stats["missing"]:
+            print(f"not found: {args.source}", file=sys.stderr)
+            return 1
+        print(
+            f"read={stats['read']} imported={stats['imported']} "
+            f"skipped={stats['skipped']}"
+        )
+        print("legacy rows land as journal; promote the real ones with: kataha store curate")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_curate(args: argparse.Namespace) -> int:
+    try:
+        with open(args.source, encoding="utf-8") as fh:
+            payload = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"cannot read {args.source}: {exc}", file=sys.stderr)
+        return 1
+    entries = payload.get("findings") if isinstance(payload, dict) else payload
+    if not isinstance(entries, list):
+        print("curated file must contain a list under 'findings'", file=sys.stderr)
+        return 1
+    store = SqliteHuntStore(args.db)
+    try:
+        stats = store.curate(entries)
+        print(
+            f"curated={stats['curated']} already={stats['already']} "
+            f"invalid={stats['invalid']}"
+        )
+        return 0 if not stats["invalid"] else 1
+    finally:
+        store.close()
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    store = SqliteHuntStore(args.db)
+    try:
+        counts = store.counts()
+        prec = store.precision(origin=args.origin)
+        if args.json:
+            print(json.dumps({"counts": counts, "precision": prec}, indent=2))
+            return 0
+        print("counts:")
+        for key in sorted(counts):
+            print(f"  {key:<12} {counts[key]}")
+        print(f"precision [{prec['origin']}]:")
+        for key in ("confirmed", "rejected", "candidates", "journal", "judged"):
+            print(f"  {key:<12} {prec[key]}")
+        print(f"  {'ratio':<12} {prec['precision']}")
+        if prec["origin"] == "all":
+            print("")
+            print("note: mixing origins makes this ratio describe neither process.")
+            print("      use --origin hunt for the current hunt, or curated for the ledger.")
+        return 0
+    finally:
+        store.close()
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    store = SqliteHuntStore(args.db)
+    try:
+        rows = list(store.iter_findings(status=args.status, limit=args.limit))
+        if not rows:
+            print(f"no findings with status={args.status}")
+            return 0
+        for f in rows:
+            print(f"[{f.severity.value:<8}] {f.target:<30} {f.title[:70]}")
+        return 0
+    finally:
+        store.close()

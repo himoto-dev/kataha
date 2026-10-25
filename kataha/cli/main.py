@@ -1,6 +1,7 @@
 """kataha entrypoint.
 
-    python -m kataha.cli.main cve patterns
+    python -m kataha.cli.main hunt plan --platform hackerone --program foo
+    python -m kataha.cli.main store status
 
 Kept deliberately thin: build the parser, dispatch, translate the return code.
 Any command that needs logic calls a service.
@@ -22,13 +23,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"kataha {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    from kataha.cli import cmd_cve
+    from kataha.cli import cmd_cve, cmd_hunt, cmd_store
 
     cmd_cve.add_parser(sub)
+    cmd_hunt.add_parser(sub)
+    cmd_store.add_parser(sub)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    from kataha.cli._console import configure
+
+    configure()
     args = build_parser().parse_args(argv)
     func = getattr(args, "func", None)
     if func is None:
