@@ -355,6 +355,28 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"  refused {len(plan.refused)} target(s) at the scope gate")
         for d in plan.refused[:5]:
             print(f"    - {d.asset or '(unnamed)'}: {d.reason}")
+    # Record candidates even when nothing verified them. A candidate that is
+    # dropped from the denominator because it was never checked is exactly the
+    # bias the funnel exists to prevent: the ratio would only ever see the ones
+    # that were looked at.
+    if getattr(args, "commit", False) and web_hits and not getattr(args, "verify", False):
+        store = SqliteHuntStore(args.db)
+        try:
+            for h in web_hits:
+                store.record_candidate(
+                    pattern=h.pattern,
+                    url=h.url,
+                    title=h.title,
+                    severity=h.severity_hint.value,
+                    strength="",
+                    confirmed=None,
+                    reason="not verified in this run",
+                    handle=plan.handle,
+                )
+        finally:
+            store.close()
+        print(f"  recorded {len(web_hits)} unverified candidate(s)")
+
     if getattr(args, "verify", False) and web_hits:
         import socket
 
