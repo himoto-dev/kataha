@@ -7,6 +7,7 @@ here beyond wiring, per ARCHITECTURE.md section 1.
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 import json
 import sys
 
@@ -15,6 +16,52 @@ from kataha.adapters.feeds.nvd import NvdFeed
 from kataha.adapters.store.sqlite_cve import SqliteCveStore
 from kataha.services.analog import build_targets
 from kataha.services.triage import ingest
+
+
+def cmd_range(args: argparse.Namespace) -> int:
+    """Measure affected ranges from the repositories, not from advisory prose."""
+    from kataha.services.ranges import measure, unreleased_first
+    from kataha.util.git import Repo
+
+    store = SqliteCveStore(args.db)
+    try:
+        advisories = list(store.iter_all(limit=args.limit))
+    finally:
+        store.close()
+    if not advisories:
+        print("no advisories in the corpus; run: kataha cve ingest")
+        return 1
+
+    key = args.repo_key or (args.repo.replace(chr(92), "/").rstrip("/").split("/")[-1] if args.repo else "*")
+    repos = {key: Repo(args.repo)} if args.repo else {}
+    if args.repo and not Path(args.repo).exists():
+        print(f"no such checkout: {args.repo}")
+        return 1
+    findings, stats = measure(advisories, repos)
+
+    print(f"advisories            : {stats.advisories}")
+    print(f"naming a fix commit   : {stats.with_fix_commit}")
+    print(f"measured against a repo: {stats.checked}")
+    print(f"  fix on no release tag : {stats.unreleased}")
+    print(f"  fix on a release tag  : {stats.released}")
+    print(f"  no local checkout     : {stats.unreadable}")
+    print(f"  could not be answered : {stats.unknown}")
+    if not findings:
+        print("")
+        print("nothing measured. A range needs a local checkout of the fixed repository:")
+        print("  kataha cve range --repo runs/targets/PROJECT --limit 200")
+        return 0
+    print("")
+    for f in unreleased_first(findings)[: args.top]:
+        if f.unknown:
+            state = "UNKNOWN"
+        elif f.unreleased:
+            state = "UNRELEASED"
+        else:
+            state = f"fixed in {f.fixed_in}"
+        print(f"  {f.advisory_id:<20} {state:<22} {f.fix_commit}")
+        print(f"      {f.evidence[:100]}")
+    return 0
 
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
@@ -41,6 +88,14 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pp = sp.add_parser("patterns", help="corpus pattern census")
     pp.add_argument("--db", default="state/cve.db")
     pp.set_defaults(func=cmd_patterns)
+
+    pr = sp.add_parser("range", help="measure affected ranges from repositories")
+    pr.add_argument("--repo", help="local checkout of the fixed project")
+    pr.add_argument("--repo-key", help="which advisory id this repo answers")
+    pr.add_argument("--db", default="state/cve.db")
+    pr.add_argument("--limit", type=int, default=200)
+    pr.add_argument("--top", type=int, default=15)
+    pr.set_defaults(func=cmd_range)
 
     pa = sp.add_parser("analog", help="generate analog targets for a repo")
     pa.add_argument("--repo", required=True, help="owner/name")

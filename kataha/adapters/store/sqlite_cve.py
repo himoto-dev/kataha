@@ -137,6 +137,23 @@ class SqliteCveStore:
             adv.patterns = self._patterns_for(adv.ident)
             yield adv
 
+    def iter_all(self, limit: int | None = None) -> Iterator[Advisory]:
+        """Every advisory in the corpus, newest identifier first.
+
+        Needed by range measurement, which walks the corpus rather than asking for
+        one identifier at a time.
+        """
+        sql = "SELECT ident FROM advisories ORDER BY ident DESC"
+        params: list[object] = []
+        if limit:
+            sql += " LIMIT ?"
+            params.append(limit)
+        rows = self.conn.execute(sql, params).fetchall()
+        for row in rows:
+            adv = self.get(row["ident"])
+            if adv is not None:
+                yield adv
+
     def _patterns_for(self, ident: str) -> list[tuple[str, float]]:
         """All pattern scores for one advisory.
 

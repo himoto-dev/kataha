@@ -32,15 +32,19 @@ class Repo:
     def diff(self, sha: str) -> str:
         return self._git("show", "--pretty=format:", sha).stdout
 
-    def tags_containing(self, sha: str) -> list[str]:
-        """Tags whose history includes the commit.
+    def tags_containing(self, sha: str) -> list[str] | None:
+        """Tags whose history includes the commit, or None if git could not answer.
 
-        Empty means the commit is on no release tag -- either trunk-only or a
-        version that has not shipped. Both matter: they are the cases where the
-        defect is still live in every release.
+        The distinction is the whole point. An empty list means the commit is on no
+        release tag, which is a finding: every published version still carries the
+        defect. None means the question was never answered -- wrong path, missing
+        object -- and reporting that as "no release tag" turns a broken lookup into
+        a false claim that every version is affected.
         """
-        out = self._git("tag", "--contains", sha).stdout
-        return [t.strip() for t in out.splitlines() if t.strip()]
+        result = self._git("tag", "--contains", sha)
+        if not result.ok:
+            return None
+        return [t.strip() for t in result.stdout.splitlines() if t.strip()]
 
     def is_ancestor(self, sha: str, ref: str) -> bool:
         return self._git("merge-base", "--is-ancestor", sha, ref).ok
@@ -68,11 +72,23 @@ class RangeVerdict:
     fixed_in: str | None
     unreleased: bool
     evidence: str
+    # True when git could not answer. Never conflate this with "no release tag".
+    unknown: bool = False
 
 
 def range_for_fix(repo: Repo, sha: str) -> RangeVerdict:
     """Determine whether a fix is released and, if so, from which tag."""
     tags = repo.tags_containing(sha)
+    if tags is None:
+        return RangeVerdict(
+            fixed_in=None,
+            unreleased=False,
+            evidence=(
+                "git tag --contains could not be answered for this commit: wrong "
+                "repository path or missing object, so no range claim is possible"
+            ),
+            unknown=True,
+        )
     if not tags:
         return RangeVerdict(
             fixed_in=None,
