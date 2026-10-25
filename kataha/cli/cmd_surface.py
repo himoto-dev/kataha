@@ -126,6 +126,9 @@ def cmd_survey(args: argparse.Namespace) -> int:
     print("")
     print(f"alive: {data['alive']} / {data['assets']}")
     print(f"verdicts: {data['verdicts']}")
+    if data.get("classes"):
+        print(f"response classes: {data['classes']}")
+        print(f"unassessed (blocked, denied or fault): {data.get('unassessed', 0)}")
     if data["servers"]:
         print(f"servers: {data['servers']}")
     print(f"written: {path}")

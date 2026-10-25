@@ -36,6 +36,10 @@ class AssetSurvey:
     tcp_open: bool | None = None
     tcp_note: str = ""
     status: int | None = None
+    # What the response said about the asset, as opposed to what the status code
+    # said about the request. "blocked" means unassessed, not clean.
+    response_class: str = ""
+    edge: str = ""
     title: str = ""
     server: str = ""
     error: str = ""
@@ -133,7 +137,11 @@ def survey_asset(survey: AssetSurvey) -> AssetSurvey:
     for scheme in ("https", "http"):
         outcome = _fetch(scheme + "://" + host + "/")
         if outcome is not None:
-            survey.status, survey.title, survey.server = outcome
+            survey.status = outcome["status"]
+            survey.title = outcome["title"][:120]
+            survey.server = outcome["server"][:60]
+            survey.response_class = outcome["class"]
+            survey.edge = str(outcome["edge"])[:40]
             return survey
     survey.error = "no response on https or http"
     return survey
@@ -157,28 +165,89 @@ def _tcp_probe(host: str, timeout: float = 6.0) -> tuple[bool, str]:
     return False, ", ".join(notes)
 
 
-def _fetch(url: str, timeout: float = 12.0):
-    """(status, title, server) or None when nothing answered."""
+# Markers that mean "the request was refused before it reached the application".
+# A 403 from a WAF is not a statement about the asset; it is a statement about the
+# request. Recording it as "nothing to see" is how a scan reports a clean estate
+# while an edge has blocked every probe it sent.
+WAF_HEADERS = ("cf-ray", "cf-cache-status", "x-sucuri-id", "x-akamai-transformed",
+               "x-azure-ref", "server-timing")
+CHALLENGE_MARKERS = (
+    "just a moment", "checking your browser", "attention required",
+    "cf-browser-verification", "enable javascript and cookies to continue",
+    "ddos protection by", "please complete the security check",
+    "access denied", "request blocked", "web application firewall",
+)
+
+
+def classify(status: int | None, headers: dict[str, str], body: str) -> str:
+    """What a response actually says about the asset.
+
+    answer      the application replied
+    blocked     an edge refused the request; the asset is unassessed
+    denied      the application refused this request specifically
+    missing     the path is not there
+    fault       the server failed
+    """
+    if status is None:
+        return "none"
+    lowered = {k.lower(): str(v).lower() for k, v in (headers or {}).items()}
+    text = (body or "")[:4000].lower()
+
+    edge = any(key in lowered for key in WAF_HEADERS)
+    challenge = any(marker in text for marker in CHALLENGE_MARKERS)
+    if status in (403, 429, 503) and (edge or challenge):
+        return "blocked"
+    if 200 <= status < 400:
+        return "answer"
+    if status in (401, 403):
+        return "denied"
+    if status == 404:
+        return "missing"
+    if status >= 500:
+        return "fault"
+    return "answer"
+
+
+def _fetch(url: str, timeout: float = 12.0) -> dict | None:
+    """The shape of one response, or None when nothing answered."""
     import re
     import ssl
     import urllib.error
     import urllib.request
 
     ua = "kataha/0.1 (research; single request)"
-    request = urllib.request.Request(url, headers={"User-Agent": ua}, method="GET")
+    request = urllib.request.Request(
+        url, headers={"User-Agent": ua, "Accept": "text/html,*/*"}, method="GET"
+    )
     context = ssl.create_default_context()
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
+
+    def shape(status, headers, body):
+        title = ""
+        match = re.search(r"<title[^>]*>(.{0,160}?)</title>", body, re.I | re.S)
+        if match:
+            title = " ".join(match.group(1).split())
+        flat = {str(k): str(v) for k, v in (headers or {}).items()}
+        return {
+            "status": status,
+            "title": title,
+            "server": flat.get("Server", ""),
+            "class": classify(status, flat, body),
+            "edge": flat.get("cf-ray", "") or flat.get("X-Cache", ""),
+        }
+
     try:
         with urllib.request.urlopen(request, timeout=timeout, context=context) as response:
             body = response.read(20000).decode("utf-8", "replace")
-            title = ""
-            match = re.search(r"<title[^>]*>(.{0,160}?)</title>", body, re.I | re.S)
-            if match:
-                title = " ".join(match.group(1).split())
-            return response.status, title, response.headers.get("Server", "")
+            return shape(response.status, response.headers, body)
     except urllib.error.HTTPError as exc:
-        return exc.code, "", exc.headers.get("Server", "") if exc.headers else ""
+        body = ""
+        try:
+            body = exc.read(20000).decode("utf-8", "replace")
+        except Exception:
+            body = ""
+        return shape(exc.code, exc.headers, body)
     except Exception:
         return None
 
@@ -193,6 +262,8 @@ def summarise(surveys: list[AssetSurvey]) -> dict:
         "assets": len(surveys),
         "verdicts": dict(verdicts.most_common()),
         "alive": verdicts.get("alive", 0),
+        "classes": dict(Counter(s.response_class for s in surveys if s.response_class).most_common()),
+        "unassessed": sum(1 for s in surveys if s.response_class in ("blocked", "denied", "fault")),
         "servers": dict(servers.most_common(15)),
         "titles": dict(titles.most_common(15)),
     }
