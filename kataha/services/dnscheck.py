@@ -28,6 +28,7 @@ CLAIMABLE = {
     "s3.amazonaws.com": "aws_s3",
     "s3-website": "aws_s3",
     "github.io": "github_pages",
+    "gitlab.io": "gitlab_pages",
     "herokuapp.com": "heroku",
     "myshopify.com": "shopify",
     "pantheonsite.io": "pantheon",

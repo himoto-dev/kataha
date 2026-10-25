@@ -46,6 +46,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
 
     sp.choices["run"].add_argument("--max-targets", type=int, default=20)
     sp.choices["run"].add_argument("--timeout", type=float, default=15.0)
+    sp.choices["run"].add_argument("--js-assets", type=int, default=2,
+                                   help="same-origin scripts to scan per page (0 disables)")
     sp.choices["run"].add_argument("--verify", action="store_true",
                                    help="re-probe candidates to confirm them")
     sp.choices["run"].add_argument("--commit", action="store_true",
@@ -220,6 +222,30 @@ def cmd_run(args: argparse.Namespace) -> int:
     # pattern that might apply to the software observed; an observation is a rule
     # that fired on the response. Only the second is measurable, so they are
     # reported apart and only the second reaches the funnel.
+    # Bundles ship secrets that the page itself does not. Only same-origin script
+    # URLs the page already declares are fetched, so the request set stays derivable
+    # from what the target published.
+    from kataha.services.jsassets import script_urls
+    from kataha.services.hunt import _http_probe
+
+    js_budget = getattr(args, "js_assets", 2)
+    if js_budget > 0:
+        extra = []
+        for fp in prints:
+            if fp.error or not fp.body:
+                continue
+            for src in script_urls(fp.url, fp.body, limit=js_budget):
+                sub = _http_probe(src, timeout=getattr(args, "timeout", 15.0))
+                if sub.error or not sub.body:
+                    continue
+                obs2 = Observation(url=sub.url, status=sub.status,
+                                   headers=sub.headers, body=sub.body)
+                hits2 = web_analyse(obs2)
+                if hits2:
+                    print("    . js " + src)
+                extra.extend(hits2)
+        web_hits.extend(extra)
+
     # DNS is checked for every probed host, because a dangling CNAME is invisible
     # in the response: the provider answers nothing at all.
     from kataha.services.dnscheck import assess as dns_assess

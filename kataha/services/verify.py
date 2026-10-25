@@ -86,6 +86,7 @@ CLAIMABLE_SUFFIXES = (
     ".s3.amazonaws.com",
     ".s3-website",
     "github.io",
+    "gitlab.io",
     "herokuapp.com",
     "myshopify.com",
     "pantheonsite.io",
