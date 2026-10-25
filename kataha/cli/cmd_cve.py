@@ -75,12 +75,25 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
         store.close()
 
     products = collect(advisories)
+    raw = len(products)
+    if not args.no_confirm:
+        from kataha.adapters.registry.json_registry import JsonRegistry
+        from kataha.services.versions import confirm_with_registry
+
+        products = confirm_with_registry(products, JsonRegistry())
     print(f"advisories scanned     : {len(advisories)}")
-    print(f"unfixed product entries: {len(products)}")
+    print(f"unfixed product entries: {raw}")
+    print(f"after registry check   : {len(products)}")
     if not products:
         print("")
-        print("nothing found. This reads first_patched_version, which the ghsa feed")
-        print("populates; ingesting from nvd alone leaves that field empty.")
+        if raw:
+            print(f"all {raw} candidate(s) were withdrawn by the registry check: the")
+            print("current release sits outside the vulnerable range, so the package")
+            print("is patched in practice whatever the advisory bookkeeping says.")
+        else:
+            print("no product carries both a range and a missing patched version.")
+            print("This reads first_patched_version, which the ghsa feed populates;")
+            print("ingesting from nvd alone leaves that field empty.")
         return 0
     print("")
     seen: set[tuple[str, str]] = set()
@@ -126,6 +139,7 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pu.add_argument("--db", default="state/cve.db")
     pu.add_argument("--limit", type=int, default=500)
     pu.add_argument("--top", type=int, default=25)
+    pu.add_argument("--no-confirm", action="store_true", help="skip the registry lookup")
     pu.set_defaults(func=cmd_unfixed)
 
     pr = sp.add_parser("range", help="measure affected ranges from repositories")

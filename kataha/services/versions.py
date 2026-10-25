@@ -84,10 +84,31 @@ class UnfixedProduct:
     package: str
     range_text: str
     severity: str
+    # True when another range in the same advisory does name a patched version.
+    # That means the maintainers patched the current line and declined to backport
+    # to an older one, which is a support decision rather than an open defect.
+    backport_gap: bool = False
+    latest: str = ""
+    latest_note: str = ""
+
+
+_MIRROR = re.compile(r"^\s*(?:duplicate|mirror|re-?issued)\b", re.I)
+
+
+def is_mirror(advisory: Advisory) -> bool:
+    """A duplicate advisory carries no fix metadata of its own.
+
+    GHSAs can exist only to point at another advisory. Their first_patched field is
+    empty because the original holds it, not because no patch exists -- mistune was
+    reported here as unfixed while its real advisory had shipped a fix in 3.3.0.
+    """
+    return bool(_MIRROR.search(advisory.summary or ""))
 
 
 def unfixed_products(advisory: Advisory) -> list[UnfixedProduct]:
     """Products the advisory says are affected with no patched release."""
+    if is_mirror(advisory):
+        return []
     out: list[UnfixedProduct] = []
     for product in advisory.products or []:
         if not product.get("vulnerable", True):
@@ -119,11 +140,56 @@ def unfixed_products(advisory: Advisory) -> list[UnfixedProduct]:
     return out
 
 
+def confirm_with_registry(
+    products: list[UnfixedProduct],
+    registry,
+    limit: int = 40,
+) -> list[UnfixedProduct]:
+    """Check each claim against the package's current release.
+
+    The advisory field says the record has no patched version. Only the registry
+    says whether the package people install today is still inside the vulnerable
+    range. A claim that the latest release is outside the range is withdrawn.
+    """
+    kept: list[UnfixedProduct] = []
+    seen: set[tuple[str, str]] = set()
+    for product in products:
+        key = (product.ecosystem, product.package)
+        if key in seen:
+            continue
+        seen.add(key)
+        if len(seen) > limit:
+            break
+        release = registry.latest(product.ecosystem, product.package)
+        if not release.known:
+            product.latest_note = release.error or "registry did not answer"
+            kept.append(product)
+            continue
+        product.latest = release.version
+        comparators = parse_range(product.range_text)
+        if not in_range(release.version, comparators):
+            # The current release is outside the vulnerable range, so the package
+            # is patched in practice whatever the advisory bookkeeping says.
+            continue
+        product.latest_note = "latest release is still inside the vulnerable range"
+        kept.append(product)
+    return kept
+
+
 def collect(advisories: list[Advisory]) -> list[UnfixedProduct]:
     """Every unfixed product across a corpus, worst severity first."""
     out: list[UnfixedProduct] = []
     for advisory in advisories:
-        out.extend(unfixed_products(advisory))
+        found = unfixed_products(advisory)
+        if found:
+            patched_elsewhere = any(
+                p.get("first_patched")
+                for p in (advisory.products or [])
+                if isinstance(p, dict)
+            )
+            for product in found:
+                product.backport_gap = patched_elsewhere
+        out.extend(found)
     order = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
     out.sort(key=lambda p: (order.get(p.severity, 9), p.advisory_id))
     return out
