@@ -118,3 +118,103 @@ def facts(policy: str) -> PolicyFacts:
             "requests per second and stop on 429"
         )
     return result
+
+
+# Report classes programmes exclude by name. This is the counterpart to the
+# prohibitions above: a policy that forbids scanning also tends to say which
+# findings it will not pay for, and a tool that ignores the second list spends its
+# credibility on reports the programme already answered in advance.
+_EXCLUSION_CLASSES: dict[str, list[re.Pattern[str]]] = {
+    "missing_security_headers": [
+        re.compile(r"missing (?:security )?headers?", re.I),
+        re.compile(r"security headers? (?:are )?(?:not|without)", re.I),
+        re.compile(r"strict-transport-security|content-security-policy", re.I),
+        re.compile(r"hsts", re.I),
+    ],
+    "best_practice": [
+        re.compile(r"best[- ]practice", re.I),
+        re.compile(r"informational (?:only|reports?)", re.I),
+        re.compile(r"no (?:security )?impact", re.I),
+        re.compile(r"low[- ]impact", re.I),
+    ],
+    "version_disclosure": [
+        re.compile(r"version disclosure|banner (?:grabbing|disclosure)", re.I),
+        re.compile(r"software version", re.I),
+    ],
+    "cookie_flags": [
+        re.compile(r"cookie (?:attributes?|flags?|without httponly)", re.I),
+        re.compile(r"httponly|samesite", re.I),
+    ],
+    "automated_output": [
+        re.compile(r"(?:automated|scanner) (?:output|reports?|results)", re.I),
+        re.compile(r"output of (?:a|an|your) (?:scanner|tool)", re.I),
+    ],
+    "clickjacking": [
+        re.compile(r"clickjacking", re.I),
+    ],
+    "rate_limiting": [
+        re.compile(r"rate[- ]limit(?:ing)? (?:issues?|reports?)", re.I),
+        re.compile(r"absence of rate[- ]limit", re.I),
+    ],
+    "self_xss": [
+        re.compile(r"self[- ]xss", re.I),
+    ],
+    "email_spoofing": [
+        re.compile(r"\b(?:spf|dkim|dmarc)\b", re.I),
+        re.compile(r"email spoofing", re.I),
+    ],
+}
+
+
+def excluded_classes(policy: str) -> set[str]:
+    """Report classes this policy says it will not accept.
+
+    Empty means the policy did not name any, which is not permission -- it is
+    silence, and silence is recorded as unknown rather than as acceptance.
+    """
+    text = policy or ""
+    if not text:
+        return set()
+    found: set[str] = set()
+    for name, patterns in _EXCLUSION_CLASSES.items():
+        if any(p.search(text) for p in patterns):
+            found.add(name)
+    return found
+
+
+def is_excluded(report_class: str, policy: str) -> bool:
+    """Whether a named class falls under this policy's exclusions."""
+    return report_class in excluded_classes(policy)
+
+
+# A policy can require the request to identify itself. Missing this is not a
+# formatting detail: Infomaniak's programme says the User-Agent must be
+# "Infomaniak-YWH-Bugbounty" for every request, and an engine that sends its own
+# name is out of compliance for every single probe it makes. Reading a policy for
+# prohibitions while ignoring mandated headers is reading half of it.
+_UA_PATTERNS = [
+    re.compile(r"user[- ]agent[^.]{0,140}?(?:must|should|shall)\s+be\s+(?:set\s+)?"
+               r"(?:to\s+)?[\x60\x22\x27]([^\x60\x22\x27]{3,80})[\x60\x22\x27]", re.I),
+    re.compile(r"set\s+(?:the\s+)?user[- ]agent[^.]{0,80}?"
+               r"[\x60\x22\x27]([^\x60\x22\x27]{3,80})[\x60\x22\x27]", re.I),
+    re.compile(r"user[- ]agent[:\s]+[\x60\x22\x27]([A-Za-z0-9._\-/ ]{3,60})"
+               r"[\x60\x22\x27]", re.I),
+]
+
+
+def required_user_agent(policy: str) -> str | None:
+    """The User-Agent a policy demands, or None when it demands none.
+
+    None means the policy is silent on the subject. It does not mean any value is
+    welcome, and it is never permission.
+    """
+    text = policy or ""
+    if not text:
+        return None
+    for pattern in _UA_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            value = match.group(1).strip()
+            if value and " " not in value[:3]:
+                return value
+    return None

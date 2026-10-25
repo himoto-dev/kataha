@@ -124,7 +124,7 @@ def host_of(identifier: str) -> str:
     return hosts[0] if hosts else ""
 
 
-def survey_asset(survey: AssetSurvey) -> AssetSurvey:
+def survey_asset(survey: AssetSurvey, user_agent: str | None = None) -> AssetSurvey:
     host = host_of(survey.identifier)
     if not host:
         survey.error = "not a resolvable host"
@@ -147,7 +147,7 @@ def survey_asset(survey: AssetSurvey) -> AssetSurvey:
     # One request, https first because a wildcard usually serves it, falling back
     # to http only when the handshake fails outright.
     for scheme in ("https", "http"):
-        outcome = _fetch(scheme + "://" + host + "/")
+        outcome = _fetch(scheme + "://" + host + "/", user_agent=user_agent)
         if outcome is not None:
             survey.status = outcome["status"]
             survey.title = outcome["title"][:120]
@@ -220,14 +220,14 @@ def classify(status: int | None, headers: dict[str, str], body: str) -> str:
     return "answer"
 
 
-def _fetch(url: str, timeout: float = 12.0) -> dict | None:
+def _fetch(url: str, timeout: float = 12.0, user_agent: str | None = None) -> dict | None:
     """The shape of one response, or None when nothing answered."""
     import re
     import ssl
     import urllib.error
     import urllib.request
 
-    ua = "kataha/0.1 (research; single request)"
+    ua = user_agent or "kataha/0.1 (research; single request)"
     request = urllib.request.Request(
         url, headers={"User-Agent": ua, "Accept": "text/html,*/*"}, method="GET"
     )
