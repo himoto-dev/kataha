@@ -115,6 +115,30 @@ def check(advisory: Advisory, repo: Repo, claimed_version: str) -> ClaimCheck | 
             ),
         )
 
+    # The listed commits are not necessarily the whole set. fast-uri backported the
+    # 2.x fix in a separate commit with the same subject that the advisory never
+    # names, so "no listed commit is in the tag" said nothing about the tag. Look
+    # for a commit with the same subject on the tag's own history before calling
+    # this a discrepancy.
+    subjects = {_subject(repo, sha) for sha in present}
+    subjects.discard("")
+    for candidate in repo.subjects_in(tag, limit=4000):
+        sha, subject = candidate
+        if subject and subject in subjects:
+            return ClaimCheck(
+                advisory_id=advisory.ident,
+                repo=repo_name,
+                fix_commit=sha,
+                claimed_version=claimed_version,
+                tag=tag,
+                verdict="equivalent_commit",
+                detail=(
+                    f"{tag} carries a commit with the same subject ({subject[:60]!r}) "
+                    f"as the listed fix, so the release is patched even though the "
+                    f"named commit is not in it"
+                ),
+            )
+
     return ClaimCheck(
         advisory_id=advisory.ident,
         repo=repo_name,
@@ -124,6 +148,19 @@ def check(advisory: Advisory, repo: Repo, claimed_version: str) -> ClaimCheck | 
         verdict="not_in_tag",
         detail=(
             f"the advisory says {claimed_version} carries the fix, but none of "
-            f"{len(present)} listed commit(s) is an ancestor of {tag}"
+            f"{len(present)} listed commit(s) is an ancestor of {tag}, and no commit "
+            f"with the same subject appears in that tag"
         ),
     )
+
+
+def _subject(repo: Repo, sha: str) -> str:
+    """First line of a commit message, empty when unavailable.
+
+    The earlier version passed "sha -1" as a single argument to git log, which git
+    cannot parse, so every subject came back empty and the equivalent-commit check
+    silently never matched anything.
+    """
+    for _short, subject in repo.subjects_in(sha, limit=1):
+        return subject
+    return ""

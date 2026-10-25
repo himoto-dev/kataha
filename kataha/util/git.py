@@ -71,6 +71,19 @@ class Repo:
         ordered = [t.strip() for t in result.stdout.splitlines() if t.strip()]
         return ordered[0] if ordered else tags[0]
 
+    def subjects_in(self, ref: str, limit: int = 2000) -> list[tuple[str, str]]:
+        """(sha, subject) pairs reachable from a ref, newest first."""
+        result = self._git("log", f"-{limit}", "--format=%h|%s", ref)
+        if not result.ok:
+            return []
+        out: list[tuple[str, str]] = []
+        for line in result.stdout.splitlines():
+            if "|" not in line:
+                continue
+            sha, subject = line.split("|", 1)
+            out.append((sha.strip(), subject.strip()))
+        return out
+
     def log(self, *args: str, limit: int = 50) -> list[str]:
         out = self._git("log", f"-{limit}", "--format=%h|%ad|%s", "--date=short", *args).stdout
         return [line for line in out.splitlines() if line]

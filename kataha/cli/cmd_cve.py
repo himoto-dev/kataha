@@ -114,6 +114,62 @@ def cmd_unfixed(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_claims(args: argparse.Namespace) -> int:
+    """Check that each advisory's named fix version really contains the fix."""
+    from kataha.services.claimcheck import check
+    from kataha.util.git import Repo
+
+    store = SqliteCveStore(args.db)
+    try:
+        advisories = list(store.iter_all(limit=args.limit))
+    finally:
+        store.close()
+
+    repos: dict[str, Repo] = {}
+    for name in args.repo or []:
+        key, _, path = name.partition("=")
+        if not path:
+            print(f"--repo wants owner/name=path, got {name!r}")
+            return 1
+        if not Path(path).exists():
+            print(f"no such checkout: {path}")
+            return 1
+        repos[key] = Repo(path)
+
+    checked = 0
+    discrepancies = 0
+    for advisory in advisories:
+        if not advisory.fix_commits:
+            continue
+        patched = [p for p in (advisory.products or [])
+                   if isinstance(p, dict) and p.get("first_patched")]
+        if not patched:
+            continue
+        name = advisory.fix_commits[0].repo
+        repo = repos.get(name)
+        if repo is None:
+            continue
+        result = check(advisory, repo, str(patched[0].get("first_patched")))
+        if result is None:
+            continue
+        checked += 1
+        if result.verdict == "in_tag":
+            continue
+        if result.is_discrepancy:
+            discrepancies += 1
+        print(f"  [{result.verdict:<12}] {result.advisory_id}  claimed={result.claimed_version}")
+        print(f"      {result.detail[:100]}")
+
+    print("")
+    print(f"claims checked : {checked}")
+    print(f"discrepancies  : {discrepancies}")
+    if not checked:
+        print("")
+        print("nothing checked. Supply a checkout per repository:")
+        print("  kataha cve claims --repo owner/name=runs/targets/name")
+    return 0
+
+
 def add_parser(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("cve", help="advisory corpus: ingest, inspect, analog")
     sp = p.add_subparsers(dest="cve_cmd", required=True)
@@ -138,6 +194,12 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pp = sp.add_parser("patterns", help="corpus pattern census")
     pp.add_argument("--db", default="state/cve.db")
     pp.set_defaults(func=cmd_patterns)
+
+    pc = sp.add_parser("claims", help="check that the named fix version contains the fix")
+    pc.add_argument("--repo", action="append", help="owner/name=path, repeatable")
+    pc.add_argument("--db", default="state/cve.db")
+    pc.add_argument("--limit", type=int, default=1000)
+    pc.set_defaults(func=cmd_claims)
 
     pu = sp.add_parser("unfixed", help="products with no patched release")
     pu.add_argument("--db", default="state/cve.db")
