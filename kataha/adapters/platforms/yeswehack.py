@@ -109,6 +109,14 @@ class YesWeHack:
         assets: list[Asset] = []
         exclusions: list[str] = []
         best = Severity.INFO
+        # out_of_scope is a separate top-level list of free-text rules such as
+        # "All domains not listed In-Scope". Ignoring it reported zero exclusions
+        # for every YesWeHack programme, which reads as "everything else is fair
+        # game" -- the opposite of what the programme says.
+        for rule in row.get("out_of_scope") or []:
+            text = str(rule or "").strip()
+            if text:
+                exclusions.append(text)
         for entry in row.get("scopes") or []:
             target = str(entry.get("scope") or "").strip()
             if not target:
