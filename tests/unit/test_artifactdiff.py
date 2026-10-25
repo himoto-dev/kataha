@@ -40,10 +40,24 @@ def test_a_needle_in_both_releases_cannot_answer(monkeypatch):
     assert r.verdict == "generic"
 
 
-def test_a_needle_lost_in_the_newer_release_is_a_regression(monkeypatch):
+def test_a_removed_line_that_is_gone_from_the_new_release_means_landed(monkeypatch):
+    """A deletion-style fix: the old code is there before, gone after."""
     monkeypatch.setattr(artifactdiff, "check_package", _fake([], ["oldHelper"]))
-    r = compare("npm", "pkg", "2.0.0", "1.9.0", ["oldHelper"], Path("."))
-    assert r.verdict == "regressed"
+    r = compare("npm", "pkg", "2.0.0", "1.9.0", [], Path("."), removed=["oldHelper"])
+    assert r.verdict == "landed"
+    assert r.removal_style is True
+
+
+def test_a_removed_line_still_present_means_missing(monkeypatch):
+    monkeypatch.setattr(artifactdiff, "check_package", _fake(["oldHelper"], ["oldHelper"]))
+    r = compare("npm", "pkg", "2.0.0", "1.9.0", [], Path("."), removed=["oldHelper"])
+    assert r.verdict == "generic"
+
+
+def test_an_added_needle_that_never_arrives_is_missing(monkeypatch):
+    monkeypatch.setattr(artifactdiff, "check_package", _fake([], []))
+    r = compare("npm", "pkg", "2.0.0", "1.9.0", ["newHelper"], Path("."))
+    assert r.verdict == "missing"
 
 
 def test_an_error_is_unknown_not_missing(monkeypatch):

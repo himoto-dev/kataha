@@ -58,6 +58,11 @@ class ArtifactCheck:
     # heuristic below exists because a needle matching half of a whole package is
     # a common word; when the search is one file wide, one match is the signal.
     path_filtered: bool = False
+    # How many members matched the path filter. Zero in the new release means the
+    # changed module is not in this artifact at all -- it may have moved to a shared
+    # library or the sources jar may not ship it -- so absence of the needle proves
+    # nothing and the verdict has to be "unknown", not "missing".
+    path_hits: int = 0
 
     # A needle that turns up in most of the archive is a word the language uses
     # everywhere, not a signature of the fix. setuptools@84.1.0 matched 258 of 519
@@ -78,6 +83,8 @@ class ArtifactCheck:
     @property
     def verdict(self) -> str:
         if self.error:
+            return "unknown"
+        if self.path_filtered and self.path_hits == 0:
             return "unknown"
         if self.inconclusive:
             return "inconclusive"
@@ -129,6 +136,43 @@ def changed_paths(patch: str) -> list[str]:
         if path not in out:
             out.append(path)
     return out
+
+
+def removed_snippets(patch: str, limit: int = 6, min_len: int = 18) -> list[str]:
+    """Lines the patch deleted, long enough to be fingerprints.
+
+    A fix is not always an addition. Replacing a custom TrustManager with a library
+    call deletes the vulnerable code and adds nothing recognisable, so searching for
+    added lines reports "the fix is missing" when the release simply no longer has
+    the code. The mirror check looks for the removed lines instead: present before,
+    gone after, means the change landed.
+    """
+    candidates: list[str] = []
+    for line in (patch or "").splitlines():
+        if not line.startswith("-") or line.startswith("---"):
+            continue
+        body = line[1:].strip()
+        if len(body) < min_len:
+            continue
+        if body.startswith(("//", "*", "/*", "#", "<!--")):
+            continue
+        if _NOISE_LINE.match(body):
+            continue
+        candidates.append(body)
+    seen: list[str] = []
+    for body in sorted(candidates, key=len, reverse=True):
+        if body not in seen:
+            seen.append(body)
+    return seen[:limit]
+
+
+def is_removal_style(patch: str) -> bool:
+    """True when the patch deletes more than it adds."""
+    added = sum(1 for line in (patch or "").splitlines()
+                if line.startswith("+") and not line.startswith("+++"))
+    removed = sum(1 for line in (patch or "").splitlines()
+                  if line.startswith("-") and not line.startswith("---"))
+    return removed > added
 
 
 def path_suffixes(paths: list[str], keep: int = 3) -> list[str]:
@@ -311,6 +355,7 @@ def search_archive(path: Path, needles: list[str], paths: list[str] | None = Non
     scanned = 0
     matching = 0
     seen: list[str] = []
+    path_hits = 0
     wanted = [p for p in (paths or []) if p]
     for name, data in _iter_members(path, with_names=True):
         if scanned >= MAX_MEMBERS:
@@ -318,6 +363,8 @@ def search_archive(path: Path, needles: list[str], paths: list[str] | None = Non
         if wanted and not any(name.replace("\\", "/").endswith(p) for p in wanted):
             continue
         scanned += 1
+        if wanted:
+            path_hits += 1
         hit = False
         for needle in needles:
             if needle.encode() in data:
@@ -326,7 +373,7 @@ def search_archive(path: Path, needles: list[str], paths: list[str] | None = Non
                     seen.append(needle)
         if hit:
             matching += 1
-    return scanned, matching, seen
+    return scanned, matching, seen, path_hits
 
 
 def check_package(ecosystem: str, package: str, version: str, needles: list[str], workdir: Path,
@@ -353,7 +400,7 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
                 + str(MAX_ARCHIVE_BYTES // 1_000_000) + " MB cap; comparison skipped"
             )
             return result
-        scanned, matching, seen = search_archive(dest, needles, paths)
+        scanned, matching, seen, path_hits = search_archive(dest, needles, paths)
     except AdapterError as exc:
         result.error = str(exc)
         return result
@@ -364,4 +411,5 @@ def check_package(ecosystem: str, package: str, version: str, needles: list[str]
     result.files_matching = matching
     result.matched = seen
     result.path_filtered = bool(paths)
+    result.path_hits = path_hits
     return result

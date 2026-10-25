@@ -63,14 +63,14 @@ def _tgz(tmp_path, files: dict[str, bytes]) -> Path:
 
 def test_a_needle_inside_the_archive_is_found(tmp_path):
     p = _tgz(tmp_path, {"dist/index.js": b"function decodeRoutePath(x){return x}"})
-    scanned, matching, seen = search_archive(p, ["decodeRoutePath"])
+    scanned, matching, seen, _hits = search_archive(p, ["decodeRoutePath"])
     assert (scanned, matching) == (1, 1)
     assert seen == ["decodeRoutePath"]
 
 
 def test_an_archive_without_the_needle_reports_zero(tmp_path):
     p = _tgz(tmp_path, {"dist/index.js": b"function other(x){return x}"})
-    scanned, matching, seen = search_archive(p, ["decodeRoutePath"])
+    scanned, matching, seen, _hits = search_archive(p, ["decodeRoutePath"])
     assert (scanned, matching) == (1, 0)
     assert seen == []
 
@@ -81,6 +81,6 @@ def test_several_files_are_all_scanned(tmp_path):
         "b.js": b"needleNameHere",
         "c.js": b"needleNameHere too",
     })
-    scanned, matching, _ = search_archive(p, ["needleNameHere"])
+    scanned, matching, _, _hits = search_archive(p, ["needleNameHere"])
     assert scanned == 3
     assert matching == 2

@@ -62,8 +62,47 @@ def parse_maven(xml: str) -> str:
 
 
 class JsonRegistry:
-    def __init__(self, timeout: float = 20.0) -> None:
+    def __init__(self, timeout: float = 20.0, cache=None) -> None:
         self.timeout = timeout
+        # Version lists change rarely and every comparison needs one, so caching
+        # them turns a corpus sweep from hundreds of requests into dozens.
+        if cache is None:
+            from kataha.util.cache import HttpCache
+
+            cache = HttpCache(ttl=86400, user_agent=UA)
+        self.cache = cache
+
+    def versions(self, ecosystem: str, package: str) -> list[str]:
+        """Every published version, or an empty list when the registry cannot say."""
+        eco = (ecosystem or "").lower()
+        try:
+            if eco in ("pip", "pypi", "python"):
+                payload = self.cache.get_json(self._pypi_url(package))
+                return list(((payload or {}).get("releases") or {}).keys())
+            if eco in ("npm", "node", "javascript"):
+                payload = self.cache.get_json(self._npm_url(package))
+                return list(((payload or {}).get("versions") or {}).keys())
+            if eco == "go":
+                text = self._get_text(self._go_url(package))
+                return [line.strip() for line in text.splitlines() if line.strip()]
+            if eco in ("rubygems", "gem"):
+                payload = self._get_json(self._rubygems_url(package))
+                return [str((entry or {}).get("number") or "") for entry in payload or []]
+            if eco == "nuget":
+                payload = self._get_json(self._nuget_url(package))
+                return list((payload or {}).get("versions") or [])
+            if eco == "maven":
+                text = self._get_text(self._maven_url(package))
+                return _XML_VERSION.findall(text)
+            if eco in ("crates", "cargo"):
+                payload = self.cache.get_json(
+                    "https://crates.io/api/v1/crates/" + package
+                )
+                versions = ((payload or {}).get("versions") or [])
+                return [str((v or {}).get("num") or "") for v in versions]
+        except (AdapterError, OSError):
+            return []
+        return []
 
     def latest(self, ecosystem: str, package: str) -> Release:
         eco = (ecosystem or "").lower()

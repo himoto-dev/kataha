@@ -219,8 +219,11 @@ def cmd_artifact(args: argparse.Namespace) -> int:
         added_identifiers,
         added_snippets,
         changed_paths,
+        is_removal_style,
         path_suffixes,
+        removed_snippets,
     )
+    from kataha.adapters.registry.json_registry import JsonRegistry
     from kataha.services.artifactdiff import compare, previous_version
 
     store = SqliteCveStore(args.db)
@@ -231,6 +234,7 @@ def cmd_artifact(args: argparse.Namespace) -> int:
         store.close()
 
     forge = GitHubForge(offline=getattr(args, "offline", False))
+    registry = JsonRegistry()
     workdir = _Path(args.cache)
     counts: dict[str, int] = {}
     checked = 0
@@ -251,18 +255,21 @@ def cmd_artifact(args: argparse.Namespace) -> int:
             counts["patch_unavailable"] = counts.get("patch_unavailable", 0) + 1
             continue
         needles = added_identifiers(patch) + added_snippets(patch)
+        # Deletion-style fixes carry no added line worth searching for, so the
+        # removed lines are the evidence instead.
+        removed = removed_snippets(patch) if is_removal_style(patch) else []
         suffixes = path_suffixes(changed_paths(patch))
         if not needles:
             counts["no_needles"] = counts.get("no_needles", 0) + 1
             continue
         version = str(product.get("first_patched"))
-        prev = previous_version(_versions(eco, str(product.get("product") or "")), version)
+        prev = previous_version(registry.versions(eco, str(product.get("product") or "")), version)
         if not prev:
             counts["no_previous"] = counts.get("no_previous", 0) + 1
             continue
         result = compare(
             eco, str(product.get("product") or ""), version, prev, needles, workdir,
-            paths=suffixes,
+            paths=suffixes, removed=removed,
         )
         counts[result.verdict] = counts.get(result.verdict, 0) + 1
         if result.verdict in ("missing", "regressed"):

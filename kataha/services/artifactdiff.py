@@ -3,15 +3,13 @@
 Looking for identifiers in one tarball cannot distinguish "the fix is here" from
 "the word is everywhere": setuptools matched 258 of 519 files on a single needle.
 Comparing the claimed-fixed release with its immediate predecessor removes the
-guesswork, because a name that appears in both says nothing, while a name that
-appears only in the newer one is evidence the change arrived with it.
+guesswork.
 
-The four outcomes are all informative:
-
-    landed     in V, not in P   the change is in the release
-    missing    in neither       the release does not carry it
-    generic    in both          the needle cannot answer this question
-    regressed  in P, not in V   the release removed something the older one had
+A fix has two halves and either one is evidence. Substituting an insecure call for a
+safe one leaves an added line to find; deleting the insecure block leaves nothing to
+look for, and only the absence of the removed lines says the change arrived. Checking
+one half reported a deletion-style fix as missing, which is what happened to the
+OpenSearch geoip plugin.
 """
 
 from __future__ import annotations
@@ -32,41 +30,59 @@ class DiffCheck:
     in_new: list[str] = field(default_factory=list)
     in_old: list[str] = field(default_factory=list)
     error: str = ""
+    removal_style: bool = False
 
     @property
     def is_discrepancy(self) -> bool:
         return self.verdict == "missing"
 
 
-def compare(ecosystem, package, version, previous, needles, workdir, paths=None):
-    """Decide whether the change identified by needles is in version."""
+def compare(ecosystem, package, version, previous, needles, workdir, paths=None, removed=None):
+    """Decide whether the change is in version, from either half of the diff."""
+    added_needles = list(needles or [])
+    removed_needles = list(removed or [])
     result = DiffCheck(package=package, version=version, previous=previous,
-                       verdict="unknown", needles=list(needles))
-    if not needles:
+                       verdict="unknown", needles=added_needles + removed_needles)
+    if not added_needles and not removed_needles:
         result.error = "no identifiers supplied"
         return result
 
-    newer = check_package(ecosystem, package, version, needles, workdir, paths=paths)
-    older = check_package(ecosystem, package, previous, needles, workdir, paths=paths)
+    combined = added_needles + removed_needles
+    newer = check_package(ecosystem, package, version, combined, workdir, paths=paths)
+    older = check_package(ecosystem, package, previous, combined, workdir, paths=paths)
     if newer.error or older.error:
         result.error = newer.error or older.error
+        return result
+    if newer.path_filtered and newer.path_hits == 0:
+        result.error = (
+            "the changed files are not in the published package, so the release "
+            "cannot be judged from the artifact"
+        )
         return result
 
     result.in_new = list(newer.matched)
     result.in_old = list(older.matched)
 
-    only_new = [n for n in result.in_new if n not in result.in_old]
-    only_old = [n for n in result.in_old if n not in result.in_new]
-    both = [n for n in result.in_new if n in result.in_old]
+    added_landed = [n for n in added_needles if n in result.in_new and n not in result.in_old]
+    removed_landed = [n for n in removed_needles if n in result.in_old and n not in result.in_new]
 
-    if only_new:
+    if added_landed or removed_landed:
         result.verdict = "landed"
-    elif only_old:
-        result.verdict = "regressed"
-    elif both:
+        result.removal_style = bool(removed_landed and not added_landed)
+        return result
+
+    shared = [n for n in result.in_new if n in result.in_old]
+    if shared:
         result.verdict = "generic"
-    else:
-        result.verdict = "missing"
+        return result
+
+    if removed_needles and all(n not in result.in_old for n in removed_needles) and not added_needles:
+        # The lines the fix deleted were never in the old release either, so this
+        # diff and this release are not talking about the same code.
+        result.verdict = "generic"
+        return result
+
+    result.verdict = "missing"
     return result
 
 
@@ -82,7 +98,8 @@ def previous_version(versions, version):
 
 def _key(version):
     parts = []
-    for chunk in (version or "").lstrip("v").split("."):
+    text = (version or "").lstrip("v")
+    for chunk in text.split("."):
         head = ""
         for ch in chunk:
             if ch.isdigit():
