@@ -68,6 +68,15 @@ class HackerOne:
                     max_severity=_severity(attrs.get("severity")),
                     url=attrs.get("submission_state") and
                         f"https://hackerone.com/{attrs.get('handle')}" or "",
+                    # Carried through so selection can read the policy text rather
+                    # than guess whether automated work is welcome.
+                    policy=attrs.get("policy") or "",
+                    started_accepting_at=attrs.get("started_accepting_at") or "",
+                    gold_standard_safe_harbor=bool(attrs.get("gold_standard_safe_harbor")),
+                    open_scope=bool(attrs.get("open_scope")),
+                    valid_reports=int(attrs.get("number_of_valid_reports_for_user") or 0),
+                    state=attrs.get("state") or "",
+                    submission_state=attrs.get("submission_state") or "",
                 )
             if len(data) < page_size:
                 return

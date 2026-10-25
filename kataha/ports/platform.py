@@ -23,6 +23,16 @@ class Program:
     # The ceiling we can actually claim, not the headline number.
     reward_ceiling: float | None = None
     url: str = ""
+    # Everything below decides whether a programme is worth approaching and
+    # whether automated work is allowed at all. They come from the same API call,
+    # so there is no reason to leave them behind.
+    policy: str = ""
+    started_accepting_at: str = ""
+    gold_standard_safe_harbor: bool = False
+    open_scope: bool = False
+    valid_reports: int = 0
+    state: str = ""
+    submission_state: str = ""
 
 
 @dataclass
