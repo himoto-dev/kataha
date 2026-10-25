@@ -46,15 +46,20 @@ def _rate_ok(timeout: float = 10.0) -> tuple[bool, float]:
 
 
 class GitHubForge:
-    def __init__(self, cache: HttpCache | None = None, token: str | None = None) -> None:
+    def __init__(self, cache: HttpCache | None = None, token: str | None = None,
+                 offline: bool = False) -> None:
         self.cache = cache or HttpCache(ttl=86400, user_agent="kataha/0.1")
         self.token = token
+        # Offline means "use what earlier runs already fetched". A sweep over a
+        # corpus whose patches are cached should not need the network at all, and
+        # should not spend a 60-request hour re-reading what is on disk.
+        self.offline = offline
 
     def commit_patch(self, repo: str, sha: str, offline: bool = False) -> str:
         """The unified diff of one commit, concatenated across files."""
         if not repo or "/" not in repo or not sha:
             raise AdapterError("commit_patch needs owner/name and a sha")
-        ok, reset_in = _rate_ok()
+        ok, reset_in = (_rate_ok() if not self.offline else (True, 0.0))
         if not ok:
             raise AdapterError(
                 "github rate limit exhausted; resets in " + str(int(reset_in)) + "s"
@@ -63,7 +68,7 @@ class GitHubForge:
         headers = {"Accept": "application/vnd.github+json"}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
-        payload = self.cache.get_json(url, offline=offline, headers=headers)
+        payload = self.cache.get_json(url, offline=offline or self.offline, headers=headers)
         files = (payload or {}).get("files") or []
         # Only files that carry a patch: a binary file reports a filename and
         # no patch, and joining its empty string leaves a stray blank line.

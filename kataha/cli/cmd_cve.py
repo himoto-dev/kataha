@@ -230,7 +230,7 @@ def cmd_artifact(args: argparse.Namespace) -> int:
     finally:
         store.close()
 
-    forge = GitHubForge()
+    forge = GitHubForge(offline=getattr(args, "offline", False))
     workdir = _Path(args.cache)
     counts: dict[str, int] = {}
     checked = 0
@@ -310,6 +310,8 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
     pa2.add_argument("--max", type=int, default=40)
     pa2.add_argument("--cache", default="runs/targets/artifacts")
     pa2.add_argument("--ecosystems", nargs="+", default=["npm", "pip"])
+    pa2.add_argument("--offline", action="store_true",
+                     help="use only patches already in the cache")
     pa2.set_defaults(func=cmd_artifact)
 
     pc = sp.add_parser("claims", help="check that the named fix version contains the fix")
