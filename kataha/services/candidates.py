@@ -98,6 +98,11 @@ def from_fingerprint(
     for target in analog_targets or []:
         if target.pattern not in _PATTERN_AFFINITY:
             continue
+        # A target with no repository came from a corpus advisory rather than a
+        # specific project, so it duplicates whatever the affinity pass already
+        # produced and prints a title with nothing in the middle.
+        if not target.repo:
+            continue
         if not _applies_to(target, fingerprint):
             continue
         out.append(

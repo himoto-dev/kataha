@@ -216,13 +216,17 @@ def cmd_run(args: argparse.Namespace) -> int:
     if web_hits:
         print(f"  {len(web_hits)} unauthenticated web finding candidate(s)")
 
-    total = 0
+    # Two different things were being printed as one number. A hypothesis is a
+    # pattern that might apply to the software observed; an observation is a rule
+    # that fired on the response. Only the second is measurable, so they are
+    # reported apart and only the second reaches the funnel.
+    hypotheses = 0
     for fp in prints:
-        candidates = from_fingerprint(fp, analog)
-        total += len(candidates)
-        for c in candidates:
-            print(f"    ~ [{c.severity_hint.value:<6}] {c.pattern:<22} {c.title[:60]}")
-    print(f"  {total} candidate(s) -- candidates are not findings until measured")
+        for c in from_fingerprint(fp, analog):
+            hypotheses += 1
+            if hypotheses <= 10:
+                print(f"    ? [{c.severity_hint.value:<6}] {c.pattern:<22} {c.title[:56]}")
+    print(f"  {hypotheses} hypothesis(es): patterns worth a look, not measured")
 
     if plan.refused:
         print(f"  refused {len(plan.refused)} target(s) at the scope gate")
