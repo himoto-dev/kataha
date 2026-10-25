@@ -12,6 +12,38 @@ from kataha.util.cache import HttpCache
 
 BASE = "https://api.github.com/repos"
 
+# A single process-level probe. The public API allows 60 requests an hour; once it
+# is spent, every further call 403s and the HTTP cache retries with sleeps, which
+# turned a 40-item sweep into a hang. One probe answers the question for the run.
+_RATE_STATE: dict[str, tuple[bool, float]] = {}
+
+
+def _rate_ok(timeout: float = 10.0) -> tuple[bool, float]:
+    """(has_budget, seconds_until_reset), cached for the process."""
+    import json as _json
+    import time as _time
+    import urllib.error as _err
+    import urllib.request as _req
+
+    cached = _RATE_STATE.get("core")
+    if cached is not None and cached[0]:
+        return cached
+    try:
+        request = _req.Request(
+            "https://api.github.com/rate_limit",
+            headers={"User-Agent": "kataha/0.1", "Accept": "application/vnd.github+json"},
+        )
+        with _req.urlopen(request, timeout=timeout) as resp:
+            data = _json.loads(resp.read().decode("utf-8", "replace"))
+        core = (data.get("resources") or {}).get("core") or {}
+        remaining = int(core.get("remaining") or 0)
+        reset_in = max(0.0, float(core.get("reset") or 0) - _time.time())
+    except Exception:
+        return True, 0.0
+    state = (remaining > 0, reset_in)
+    _RATE_STATE["core"] = state
+    return state
+
 
 class GitHubForge:
     def __init__(self, cache: HttpCache | None = None, token: str | None = None) -> None:
@@ -22,6 +54,11 @@ class GitHubForge:
         """The unified diff of one commit, concatenated across files."""
         if not repo or "/" not in repo or not sha:
             raise AdapterError("commit_patch needs owner/name and a sha")
+        ok, reset_in = _rate_ok()
+        if not ok:
+            raise AdapterError(
+                "github rate limit exhausted; resets in " + str(int(reset_in)) + "s"
+            )
         url = self.cache.build(BASE + "/" + repo + "/commits/" + sha)
         headers = {"Accept": "application/vnd.github+json"}
         if self.token:

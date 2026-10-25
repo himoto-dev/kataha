@@ -248,15 +248,38 @@ def tarball_url(ecosystem: str, package: str, version: str, timeout: float = 30.
     raise AdapterError("pypi returned no files for " + package + "@" + version)
 
 
-def download(url: str, dest: Path, timeout: float = 120.0) -> Path:
+def download(url: str, dest: Path, timeout: float = 120.0, max_bytes: int | None = None) -> Path:
+    """Fetch an archive, refusing to store more than max_bytes.
+
+    The first version downloaded the whole file and only then rejected it for being
+    too large, which spent 45 MB per skipped Pillow release. Reading in chunks and
+    stopping at the cap makes a skipped package cost one chunk instead.
+    """
     if dest.exists() and dest.stat().st_size > 0:
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
+    limit = max_bytes if max_bytes is not None else MAX_ARCHIVE_BYTES
     req = urllib.request.Request(url, headers={"User-Agent": UA}, method="GET")
+    written = 0
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp, open(dest, "wb") as fh:
-            fh.write(resp.read())
+            while True:
+                chunk = resp.read(1 << 16)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > limit:
+                    fh.close()
+                    dest.unlink(missing_ok=True)
+                    raise AdapterError(
+                        "archive exceeds the " + str(limit // 1_000_000) + " MB cap; "
+                        "abandoned after " + str(written // 1_000_000) + " MB"
+                    )
+                fh.write(chunk)
+    except AdapterError:
+        raise
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        dest.unlink(missing_ok=True)
         raise AdapterError("download failed: " + str(exc)) from None
     return dest
 

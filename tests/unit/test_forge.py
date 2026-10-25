@@ -4,8 +4,20 @@ from __future__ import annotations
 
 import pytest
 
+import pytest
+
+from kataha.adapters.forge import github
 from kataha.adapters.forge.github import GitHubForge
 from kataha.core.errors import AdapterError
+
+
+@pytest.fixture(autouse=True)
+def _budget():
+    # These tests exercise the request shape, not the quota. Without a budget
+    # the forge fails fast on the real rate limit and every test errors.
+    github._RATE_STATE["core"] = (True, 0.0)
+    yield
+    github._RATE_STATE.clear()
 
 
 class _Cache:
