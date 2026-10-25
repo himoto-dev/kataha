@@ -220,6 +220,30 @@ def cmd_run(args: argparse.Namespace) -> int:
     # pattern that might apply to the software observed; an observation is a rule
     # that fired on the response. Only the second is measurable, so they are
     # reported apart and only the second reaches the funnel.
+    # DNS is checked for every probed host, because a dangling CNAME is invisible
+    # in the response: the provider answers nothing at all.
+    from kataha.services.dnscheck import assess as dns_assess
+    from kataha.services.dnscheck import candidate_for
+    from kataha.util.dns import lookup as dns_lookup
+
+    for fp in prints:
+        host = fp.url.split("//")[-1].split("/")[0].split(":")[0]
+        if not host:
+            continue
+        answer = dns_lookup(host)
+        hits = [h for h in web_hits if h.url == fp.url]
+        verdict = dns_assess(host, answer, hits)
+        if verdict.confirmed:
+            cand = candidate_for(verdict, fp.url)
+            if cand is not None:
+                web_hits.append(cand)
+                print("    ! [high    ] subdomain_takeover            " + fp.url)
+                print("        " + verdict.reason[:110])
+        elif answer.cname:
+            print("    . dns " + host + " -> " + answer.cname + " (" + verdict.reason[:60] + ")")
+        elif not answer.resolves:
+            print("    . dns " + host + " does not resolve")
+
     hypotheses = 0
     for fp in prints:
         for c in from_fingerprint(fp, analog):
