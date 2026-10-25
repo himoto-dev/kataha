@@ -1,0 +1,222 @@
+"""Unauthenticated web checks that actually pay.
+
+A single GET with no credentials can still establish three things worth money,
+and all three are checks rather than attacks:
+
+* CORS that reflects an arbitrary Origin while allowing credentials -- any site
+  can then read the victim's authenticated responses.
+* Secrets left in shipped JavaScript -- API keys, tokens, private keys.
+* Cookie and TLS posture that turns a lesser bug into account takeover.
+
+Every function here is pure: it takes an observation and returns candidates. The
+network stays in :mod:`kataha.services.hunt`, so the rules can be tested against
+recorded responses instead of against a live third party.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from kataha.core.models import Severity
+
+
+@dataclass
+class Observation:
+    """What one request told us. The unit every rule works on."""
+
+    url: str
+    status: int = 0
+    headers: dict[str, str] = field(default_factory=dict)
+    body: str = ""
+
+    def header(self, name: str) -> str:
+        return self.headers.get(name.lower(), "")
+
+
+@dataclass
+class WebCandidate:
+    pattern: str
+    url: str
+    title: str
+    rationale: str
+    evidence: str
+    severity_hint: Severity = Severity.MEDIUM
+
+
+# The origin a probe claims to come from. A host that reflects this while also
+# allowing credentials is the finding; one that reflects it without credentials is
+# noise, because the browser will not attach cookies.
+PROBE_ORIGIN = "https://kataha-probe.invalid"
+
+
+def check_cors(obs: Observation) -> list[WebCandidate]:
+    """Flag an origin reflection that also permits credentials."""
+    allow_origin = obs.header("access-control-allow-origin").strip()
+    allow_creds = obs.header("access-control-allow-credentials").strip().lower()
+    if not allow_origin:
+        return []
+    reflected = allow_origin == PROBE_ORIGIN or allow_origin == "*"
+    if not reflected:
+        return []
+    if allow_origin == "*":
+        # A wildcard cannot carry credentials, so it is not this bug.
+        return []
+    if allow_creds != "true":
+        return []
+    return [
+        WebCandidate(
+            pattern="cors_credentials_reflection",
+            url=obs.url,
+            title=f"CORS reflects an arbitrary Origin with credentials at {obs.url}",
+            rationale=("Access-Control-Allow-Origin echoes the caller's Origin while "
+                       "Access-Control-Allow-Credentials is true, so any site can read "
+                       "authenticated responses from this host"),
+            evidence=f"Origin: {PROBE_ORIGIN} -> ACAO: {allow_origin}, ACAC: {allow_creds}",
+            severity_hint=Severity.HIGH,
+        )
+    ]
+
+
+# Patterns are anchored on shapes that are unambiguous. A generic high-entropy
+# string would match every minified bundle and produce nothing usable.
+_SECRETS = [
+    ("aws_access_key", re.compile(r"\b(AKIA|ASIA)[0-9A-Z]{16}\b"), Severity.HIGH),
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"), Severity.MEDIUM),
+    ("stripe_secret", re.compile(r"\bsk_live_[0-9A-Za-z]{20,}\b"), Severity.HIGH),
+    ("slack_token", re.compile(r"\bxox[baprs]-[0-9A-Za-z\-]{10,}\b"), Severity.HIGH),
+    ("github_token", re.compile(r"\bgh[pousr]_[0-9A-Za-z]{36,}\b"), Severity.HIGH),
+    ("private_key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"), Severity.CRITICAL),
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"), Severity.LOW),
+]
+
+
+def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
+    """Report credentials embedded in a served document.
+
+    The matched value is elided: a report has to identify the secret without
+    republishing it, or the report becomes the leak.
+    """
+    out: list[WebCandidate] = []
+    text = obs.body or ""
+    if not text:
+        return out
+    for name, rx, severity in _SECRETS:
+        for m in rx.finditer(text):
+            value = m.group(0)
+            redacted = _redact(value)
+            out.append(
+                WebCandidate(
+                    pattern="exposed_secret",
+                    url=obs.url,
+                    title=f"{name} served in the page at {obs.url}",
+                    rationale=("a credential-shaped literal is shipped to the client, "
+                               "where anyone can read it"),
+                    evidence=f"{name}: {redacted}",
+                    severity_hint=severity,
+                )
+            )
+            if len(out) >= max_hits:
+                return out
+    return out
+
+
+def _redact(value: str) -> str:
+    if len(value) <= 8:
+        return value[:2] + "*" * max(1, len(value) - 2)
+    return value[:4] + "*" * (len(value) - 8) + value[-4:]
+
+
+def check_cookies(obs: Observation) -> list[WebCandidate]:
+    """Flag session cookies that a network attacker could use.
+
+    Only cookies that look like session cookies are considered; a tracking cookie
+    without Secure is not a finding.
+    """
+    raw = obs.header("set-cookie")
+    if not raw:
+        return []
+    low = raw.lower()
+    if "secure" in low and "httponly" in low and "samesite" in low:
+        return []
+    looks_session = any(token in low for token in ("session", "sess", "auth", "token", "sid"))
+    if not looks_session:
+        return []
+    missing = [f for f in ("Secure", "HttpOnly", "SameSite") if f.lower() not in low]
+    if not missing:
+        return []
+    return [
+        WebCandidate(
+            pattern="weak_cookie",
+            url=obs.url,
+            title=(
+                f"Session cookie at {obs.url} is missing "
+                + ", ".join(missing)
+            ),
+            rationale="a session cookie without these attributes is easier to steal or replay",
+            evidence=raw[:160],
+            severity_hint=Severity.LOW,
+        )
+    ]
+
+
+
+
+# --- subdomain takeover ----------------------------------------------------
+
+# A takeover is visible in one response: the host resolves, but what answers is
+# the provider saying "no such bucket / no such site". These signatures are the
+# unambiguous ones. A generic 404 is deliberately absent: almost every host 404s,
+# and a finding that fires on every host is worthless.
+_TAKEOVER_SIGNATURES = [
+    ("aws_s3", "nosuchbucket"),
+    ("aws_s3", "the specified bucket does not exist"),
+    ("github_pages", "there isn't a github pages site here"),
+    ("heroku", "no such app"),
+    ("heroku", "there is no app configured at that hostname"),
+    ("shopify", "sorry, this shop is currently unavailable"),
+    ("fastly", "fastly error: unknown domain"),
+    ("pantheon", "the gods are wise, but do not know of the site"),
+    ("tumblr", "there's nothing here"),
+    ("surge", "project not found"),
+    ("bitbucket", "repository not found"),
+    ("helpscout", "no settings were found for this company"),
+    ("zendesk", "help center closed"),
+    ("readme", "project doesnt exist"),
+]
+
+
+def check_takeover(obs: Observation) -> list[WebCandidate]:
+    """Flag a host that is answered by an unclaimed third-party resource.
+
+    Only the body is inspected. A real takeover decision also wants the CNAME
+    target, which needs DNS; that step is separate, and its absence here is
+    stated rather than hidden.
+    """
+    body = (obs.body or "").lower()
+    if not body:
+        return []
+    for provider, marker in _TAKEOVER_SIGNATURES:
+        if marker not in body:
+            continue
+        return [
+            WebCandidate(
+                pattern="subdomain_takeover",
+                url=obs.url,
+                title=f"{obs.url} looks like an unclaimed {provider} resource",
+                rationale=("the body carries the provider's unclaimed-resource message, "
+                           "so whoever claims that resource controls this host"),
+                evidence=f"matched {provider}: {marker!r}",
+                severity_hint=Severity.HIGH,
+            )
+        ]
+    return []
+
+def analyse(obs: Observation) -> list[WebCandidate]:
+    """Run every unauthenticated rule against one observation."""
+    out: list[WebCandidate] = []
+    out.extend(check_cors(obs))
+    out.extend(scan_secrets(obs))
+    out.extend(check_cookies(obs))
+    out.extend(check_takeover(obs))
+    return out

@@ -196,6 +196,24 @@ def cmd_run(args: argparse.Namespace) -> int:
     except OSError:
         analog = []
 
+    # Unauthenticated web rules run on the same response, so no extra request is
+    # sent to the target.
+    from kataha.services.webaudit import Observation, analyse as web_analyse
+
+    web_hits = []
+    for fp in prints:
+        if fp.error:
+            continue
+        obs = Observation(url=fp.url, status=fp.status, headers=fp.headers, body=fp.body)
+        web_hits.extend(web_analyse(obs))
+    for h in web_hits:
+        print(f"    ! [{h.severity_hint.value:<8}] {h.pattern:<30} {h.url}")
+        print(f"        {h.title}")
+        if h.evidence:
+            print(f"        evidence: {h.evidence[:110]}")
+    if web_hits:
+        print(f"  {len(web_hits)} unauthenticated web finding candidate(s)")
+
     total = 0
     for fp in prints:
         candidates = from_fingerprint(fp, analog)

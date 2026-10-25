@@ -34,6 +34,10 @@ class Fingerprint:
     technologies: list[str] = field(default_factory=list)
     tls: dict = field(default_factory=dict)
     error: str = ""
+    # Kept so the unauthenticated web rules can run on the same response
+    # instead of issuing a second request.
+    headers: dict = field(default_factory=dict)
+    body: str = ""
 
 
 @dataclass
@@ -101,10 +105,14 @@ def _http_probe(url: str, timeout: float = 15.0) -> Fingerprint:
             result.server = headers.get("server", "") or ""
             result.powered_by = headers.get("x-powered-by", "") or ""
             body = resp.read(65536).decode("utf-8", "replace")
+            result.headers = {k.lower(): v for k, v in resp.headers.items()}
+            result.body = body
             result.title = _title(body)
             result.technologies = _technologies(headers, body)
     except urllib.error.HTTPError as exc:
         result.status = exc.code
+        if exc.headers:
+            result.headers = {k.lower(): v for k, v in exc.headers.items()}
         result.server = (exc.headers.get("server", "") if exc.headers else "") or ""
         result.powered_by = (exc.headers.get("x-powered-by", "") if exc.headers else "") or ""
     except (urllib.error.URLError, ssl.SSLError, TimeoutError, OSError) as exc:
