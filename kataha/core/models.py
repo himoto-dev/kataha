@@ -38,6 +38,10 @@ class FindingStatus(str, Enum):
     is never counted. Only CONFIRMED and REPORTED are findings.
     """
 
+    # A row that records what the hunt did rather than what it found. The
+    # legacy database mixed these with findings, which made precision
+    # meaningless: process notes counted as results.
+    JOURNAL = "journal"
     CANDIDATE = "candidate"
     CONFIRMED = "confirmed"
     REPORTED = "reported"

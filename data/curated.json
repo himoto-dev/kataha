@@ -1,0 +1,77 @@
+{
+  "_comment": "Reviewed findings. Each entry was verified in a draft under drafts/ plus measured evidence. Nothing enters this file without a reproduction.",
+  "findings": [
+    {
+      "title": "etcd: Maintenance/Alarm の未知アクションで nil pointer dereference（未認証 DoS）",
+      "target": "etcd-io/etcd",
+      "vuln_class": "null_pointer_dereference",
+      "severity": "high",
+      "pattern": "null_unchecked",
+      "affected_versions": "v3.5.0 (2021-06) - 3.7.3; trunk f3221ac unfixed",
+      "version_evidence": "bc4adb8b5 (2020-02-08) introduced the deref; git tag --contains empty for any fix",
+      "evidence": "POST /v3/maintenance/alarm {action:3} -> SIGSEGV; 3-member cluster stopped in 0.04s with 2 requests (runs/vm/etcd_cluster3_attack.log)",
+      "impact": "Unauthenticated attacker stops a Kubernetes control plane etcd cluster",
+      "summary": "apply/backend.go:133 returns (nil, nil); v3rpc/maintenance.go:263 dereferences resp.Header without a nil check"
+    },
+    {
+      "title": "Redis: TLS クライアント証明書 CN の埋め込み NUL による ACL ユーザー偽装",
+      "target": "redis/redis",
+      "vuln_class": "authentication_bypass",
+      "severity": "high",
+      "pattern": "boundary_missing",
+      "affected_versions": "8.6.0-8.6.5 / 8.8.0-8.8.1 / 8.10.0",
+      "version_evidence": "84c7553c (2026-08-17) fixed it; merge-base shows it absent from 8.10.0",
+      "evidence": "CN=admin\\00innocent authenticates as ACL user admin on 8.10.0; 8.10.2 returns NOAUTH",
+      "impact": "Privilege escalation to a +@all ACL user given a CA-signed certificate",
+      "summary": "tlsGetPeerUsername uses sdsnew(strlen) and truncates at an embedded NUL"
+    },
+    {
+      "title": "Mosquitto: WebSocket 経路が受信パケットサイズ上限を全て迂回する",
+      "target": "eclipse/mosquitto",
+      "vuln_class": "resource_exhaustion",
+      "severity": "high",
+      "pattern": "sibling_omission",
+      "affected_versions": "v1.6.0 (2019-02-19) - trunk 83f2620f",
+      "version_evidence": "src/websockets.c never referenced the inbound size check across 169 commits",
+      "evidence": "WS publish 1MB delivered where TCP rejects; retained 30MB raises VmRSS by 58,600 kB",
+      "impact": "Pre-auth memory exhaustion per connection, bypassing the documented 2MB default",
+      "summary": "LWS_CALLBACK_RECEIVE reimplements MQTT framing and never calls packet__check_in_packet_oversize"
+    },
+    {
+      "title": "RabbitMQ: native STOMP が stomp.max_frame_size_unauthenticated を無視する",
+      "target": "rabbitmq/rabbitmq-server",
+      "vuln_class": "resource_exhaustion",
+      "severity": "medium",
+      "pattern": "sibling_omission",
+      "affected_versions": "4.3.5 - 4.3.7 / 4.4.0 - trunk",
+      "version_evidence": "knob added 04f734139c (2026-04-16); native reader never references it",
+      "evidence": "Configured 1024, native accepted 40,033 bytes while Web STOMP closed at 40,033; broker log {frame_too_big,{90033,65536}}",
+      "impact": "Configured pre-auth frame limit is not enforced on the native transport",
+      "summary": "rabbit_stomp_reader clamps to a compile-time constant instead of the configured value"
+    },
+    {
+      "title": "Argo CD: Application spec の直書き機密が匿名で取得できる",
+      "target": "argoproj/argo-cd",
+      "vuln_class": "information_disclosure",
+      "severity": "medium",
+      "pattern": "authz_gap",
+      "affected_versions": "v1.0.0 (2019-05) - v3.5.6",
+      "version_evidence": "role:readonly has applications get since v1.0.0; no Application redaction exists in 11,790 commits",
+      "evidence": "Anonymous GET /api/v1/applications returns helm.values, plugin.env, kustomize.patches; Secret values masked as ++++++++",
+      "impact": "Cross-project secret disclosure under the documented anonymous + role:readonly configuration",
+      "summary": "HideSecretData applies to Secret only; Application has no equivalent masking"
+    },
+    {
+      "title": "XStream: 禁止 record のコンストラクタを攻撃者引数で実行（allowlist バイパス・未認証 RCE）",
+      "target": "https://github.com/x-stream/xstream",
+      "vuln_class": "deserialization_rce",
+      "severity": "critical",
+      "pattern": "verify_consume_mismatch",
+      "affected_versions": "1.5.0-SNAPSHOT; see drafts/xstream-record-converter-bypass.md",
+      "version_evidence": "RecordConverter allowlist bypass; patch authored and verified in drafts/",
+      "evidence": "Unauthenticated XML to OS command execution demonstrated end to end; patch closes the bypass and keeps the normal path working",
+      "impact": "Remote code execution from attacker-supplied XML",
+      "summary": "Allowed record constructors are reachable with attacker-controlled arguments, escaping the type allowlist"
+    }
+  ]
+}
