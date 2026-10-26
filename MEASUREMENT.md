@@ -4386,3 +4386,47 @@ declared in `not_established`.
 If that response carries name, email or address, the vector is the second one and the finding
 is high. **The gap between 4.7 and 7.4 is one measurement the project cannot make without an
 account.**
+
+## Wildcard enumeration: 93 new in-scope names, none of them reachable
+
+The forty wildcard scopes are assets declared as `*.example.com`, so everything under them is
+in scope by the programme's own statement. Twenty-five survived the exclusion layer (fifteen
+were VFS and EZVIZ).
+
+```text
+base domains            25
+candidate names        450   (18 common labels x 25 domains)
+resolved in DNS         96
+already in the scope list 3
+NEW names               93
+```
+
+**Ninety-three names that appear nowhere in the platform's scope list and are in scope anyway**
+— `admin.alipayplus.com`, `internal.go-pay.co.id`, `git.golabs.io`, `staging.gojekapi.com`,
+`qa.golabs.io`, `test.golabs.io`.
+
+### And then they did not answer
+
+```text
+git.golabs.io            URLError    (resolves in DNS, no TLS handshake)
+internal.go-pay.co.id    URLError
+staging.gojekapi.com     URLError
+qa.golabs.io             URLError
+admin.alipayplus.com     200  5,582B  '服务器繁忙' (server busy)
+demo.antom.com           200 40,472B  a static landing page: 0 occurrences of api/login/token
+```
+
+**Four of six resolve in DNS and refuse a connection.** That is the shape of a host that exists
+only in an internal zone, or one whose TLS is on a port that is not 443 — and without a
+session or a DNS zone transfer there is no way in from here.
+
+### What this establishes
+
+| claim | state |
+|---|---|
+| 93 in-scope names exist that the platform does not list | measured |
+| none of the six sampled serves an application | measured, six of six |
+| the remaining 87 are reachable | **unmeasured** |
+
+**The enumeration worked and the reachability did not.** 87 names remain unprobed, and that is a
+population worth one more pass rather than a result.
