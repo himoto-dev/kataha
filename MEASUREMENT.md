@@ -2409,3 +2409,31 @@ mediums across three rounds and then stopped producing.
 **Six findings are fileable and four are worth filing, and none has been sent.** Until a
 programme answers, every severity I compute is an unvalidated model of what a triager will
 do. That is the gap worth closing, and only YG can close it.
+
+## The packets are not stale, and that is now a test
+
+Round 98 generated eight filing packets. Nothing has regenerated them since, and two
+severity figures in this project were corrected *after* documents were written — so a
+packet that no longer matches its finding was a real possibility, not a hypothetical one.
+
+Checked by re-rendering all eight and comparing:
+
+```text
+findings: 8
+packets fresh  : 8
+packets stale  : 0
+packets missing: 0
+```
+
+Eight of eight match. The reason is structural rather than lucky: a packet holds only
+what the finding JSON holds, and every correction so far went into the finding first.
+
+### Made into a guard
+
+`tests/unit/test_packet_freshness.py` parametrises over every finding and asserts the saved
+packet equals a fresh render, with the regeneration command in the failure message. Adding a
+ninth finding without writing its packet now fails the suite.
+
+An artefact generated once and then left behind carries the authority of something produced
+by a tool while describing a finding that has moved. The test makes that impossible to ship
+quietly.
