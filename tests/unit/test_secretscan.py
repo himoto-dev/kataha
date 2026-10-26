@@ -94,3 +94,22 @@ def test_vendor_sources_are_counted_apart():
 
 def test_a_truncated_map_is_not_a_crash():
     assert scan_map('{"sources":["a"],"sourcesContent":["tok') == []
+
+
+def test_an_upper_case_constant_is_found():
+    """The Coveo keys are PLATFORM_PRODUCTION_API_KEY, not platform_production_api_key.
+
+    A reproduction script written in lower case found nothing and looked like a
+    refutation of the finding. The scanner was right; the script was wrong.
+    """
+    source = "var PLATFORM_PRODUCTION_API_KEY = 'ca3fa6dad2eedb6588d222ba9ac951ec';"
+    found = scan_map(_map(["AmplitudeConstant.js"], [source]))
+    assert len(found) == 1
+    assert found[0].key == "platform_production_api_key"
+    assert found[0].prefix == "ca3f"
+
+
+def test_the_key_name_is_normalised_to_lower_case_for_reporting():
+    source = "const PLATFORM_DEV_API_KEY = '4da23bb5da35c67ae251db13bfa0ba44';"
+    found = scan_map(_map(["a.js"], [source]))
+    assert found[0].key == "platform_dev_api_key"
