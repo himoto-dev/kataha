@@ -181,3 +181,12 @@ lessons:
     guard: tests/unit/test_invariants.py::test_one_sample_cannot_settle_a_two_sample_invariant
     recurrence: 1
     absorbed: true
+
+  - id: severity-by-hand-is-a-guess
+    name: 手で書いた深刻度は小数点の付いた推測である
+    read: ベクタを暗算して点数を書き、計算機に通さないこと
+    meant: marionnaud を 7.7 High と書き、PR:N なら 9.1 Critical と書いた。計算機では 6.5 Medium と 7.5 High。XStream も Critical と書いて 8.1 High だった
+    countermeasure: 深刻度は必ず kataha/core/cvss.py に通す。公表済みベクタとの一致をテストで固定する。報告書に手書きの点数を残さない
+    guard: tests/unit/test_cvss.py::test_known_vectors
+    recurrence: 1
+    absorbed: true

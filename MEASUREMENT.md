@@ -1187,3 +1187,44 @@ the two were being confused.
 Not more hosts. A larger set of live paths on hosts whose responses can be told apart
 from their fallback -- which means the equation needs to run where resources are
 plentiful, and that is inside an API, not at its edge.
+
+## The severity I wrote by hand was wrong twice
+
+The marionnaud report carried `7.7 High` and a note that `PR:N` would make it `9.1
+Critical`. Both were arithmetic I did in my head. A CVSS calculator
+(`kataha/core/cvss.py`, checked against eight published vectors) says:
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N   ->  6.5 Medium
+CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N   ->  7.5 High
+```
+
+So the finding was overstated by one band, and the escalation I warned about was not an
+escalation to Critical but to High. Both documents are corrected.
+
+That is the second and third severity claim in this project to be wrong on first writing
+(the XStream report went from Critical to 8.1 High for the same reason). A severity written
+by hand is a guess with a decimal point on it.
+
+## The pipeline, as gates
+
+`kataha/services/pipeline.py` encodes the eight stages and refuses each transition whose
+gate fails. The gate that matters most:
+
+> a claim whose `held` is `None` — not measured — must appear in `not_established` before
+> the finding may be called measured.
+
+So a report cannot assert more than it measured without the author naming what they did
+not check. Both real findings advance to `rendered` and stop at `submitted`, because
+neither has been filed.
+
+```text
+$ python -m kataha.cli.main pipeline check kataha/knowledge/findings/marionnaud-bundle-key.json
+discovered     ok
+hypothesised   ok
+measured       ok
+remediated     ok
+scored         ok
+rendered       ok
+submitted      BLOCKED  no submission reference
+```

@@ -27,6 +27,7 @@ def build_parser() -> argparse.ArgumentParser:
         cmd_cve,
         cmd_enum,
         cmd_hunt,
+        cmd_pipeline,
         cmd_probe,
         cmd_store,
         cmd_surface,
@@ -38,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd_store.add_parser(sub)
     cmd_surface.add_parser(sub)
     cmd_probe.add_parser(sub)
+    cmd_pipeline.add_parser(sub)
     return p
 
 
