@@ -1477,3 +1477,76 @@ measured  BLOCKED  unmeasured claim is not declared in not_established:
 
 The first attempt at declaring it used my own paraphrase of the claim rather than the
 claim itself, and the gate refused that too. The declaration has to name the claim exactly.
+
+## A public config endpoint, eight keys, and one that matters
+
+The booking application fetches its configuration from an unauthenticated endpoint.
+Found by reading the source map rather than by probing: `SignupLanding.tsx` calls it on
+mount.
+
+```ts
+response = await backend.post('/api/Config', {
+  selectedLanguageCulture: cookies.preferredLanguageCulture ?? searchParams.get('culture'),
+  circuitId: circuitId ? parseInt(circuitId) : 0,
+});
+```
+
+One request, 200, 93,076 bytes, and `config` holds 56 fields. The ones that look like
+credentials:
+
+| field | value | verdict |
+|---|---|---|
+| `gmapsApikey` | `AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is` | **tested** |
+| `sentryDsnKey` | `https://3cbf...@o4505959044874240.ingest.sent...` | public by design |
+| `turnstileSiteKey` | `0x4AAAAAAAZw2og3tXE2Nww8` | public by design |
+| `didomiApiKey` | `d7747b32-58b9-4d2d-b071-5f2922b7555c` | public by design |
+| `gTagId` / `gTagIdInternal` | `G-KB41W23PEL` / `G-DXQ9G6D1M4` | public by design |
+
+Only the Maps key is worth a question, because only a Maps key can be left unrestricted.
+
+### Two requests to Google, and what they said
+
+**First**, against the Static Maps API:
+
+```text
+403  This API is not activated on your API project.
+```
+
+That is not a referrer refusal, so it proves nothing either way. Measuring the wrong
+endpoint and reading the error as an answer would have been the same mistake as the last
+three rounds.
+
+**Second**, against the Embed API the site's own source names
+(`https://www.google.com/maps/embed/v1/place`), with no `Referer` header:
+
+```text
+200  text/html  2,403 bytes
+```
+
+A browser key that is referrer-restricted rejects exactly that request. This one did not.
+**The key is usable by anyone who reads the public config.**
+
+Two requests in total. The programme asks for "an absolute required minimum" and this is
+the minimum that answers the question; a third would not have told me anything new.
+
+### And it scores zero
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N   ->  0.0  none
+```
+
+There is no confidentiality, integrity or availability loss. The impact is quota
+consumption and billing, and **CVSS has no metric for money**. The score is not wrong; the
+instrument does not measure this.
+
+### What that means for the decision
+
+The finding is real and verified. It is also, by YG's rule — no bounty, no submission —
+not worth filing: an unrestricted Maps key is routinely triaged as informational.
+
+So it stays in `kataha/knowledge/findings/` at `severity none` and is **not** proposed for
+submission. Recording it costs nothing; filing it spends the programme's attention on a
+report that cannot pay.
+
+That is the distinction this round is actually about: **severity and value are different
+questions.** A finding can be true, verified, and still not worth a submission.

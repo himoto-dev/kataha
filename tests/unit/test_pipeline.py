@@ -120,3 +120,13 @@ def test_the_real_findings_stop_before_submission():
         result = pipeline.advance(finding, target)
         assert result.reached is Stage.RENDERED
         assert result.blocked_at is Stage.SUBMITTED
+
+
+def test_a_zero_score_still_passes_the_scored_gate():
+    # A vector that scores 0.0 is a valid vector. The gate checks that the score
+    # can be computed, not that it is high -- whether the finding is worth filing
+    # is a different question, and not one the pipeline decides.
+    f = make(cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N",
+             remediation_skipped_reason="no fix to verify; a console restriction is the owner's")
+    assert pipeline.gate(f, Stage.SCORED) == []
+    assert f.severity == "none"

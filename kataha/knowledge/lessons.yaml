@@ -206,3 +206,11 @@ lessons:
     guard: tests/unit/test_attribution.py::test_attribution_without_evidence_is_refused
     recurrence: 1
     absorbed: true
+  - id: severity-and-value-are-different-questions
+    name: 深刻度と価値は別の問いである
+    read: CVSS が高いものを提出し、低いものを捨てること
+    meant: 無制限の Google Maps キーを実測で確認したが CVSS は 0.0。課金濫用は CVSS が測れない。真であり検証済みだが、提出する価値はない
+    countermeasure: 深刻度は cvss.py で測り、提出可否は別に判断する。CVSS 0.0 は「無価値」ではなく「この物差しでは測れない」であり、どちらにせよ提出の判断は報酬可能性で行う
+    guard: tests/unit/test_pipeline.py::test_a_zero_score_still_passes_the_scored_gate
+    recurrence: 1
+    absorbed: true
