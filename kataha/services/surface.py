@@ -153,12 +153,18 @@ class Collected:
     policy: str
 
 
-def collect(platform, limit: int = 40, bounty_only: bool = True) -> list[Collected]:
+def collect(platform, limit: int = 40, bounty_only: bool = True,
+            offset: int = 0) -> list[Collected]:
     """Every probeable asset a platform exposes, with its programme policy.
 
     Kept separate from measure() so the survey can act on the same inventory the
     counts came from, instead of walking the platform a second time and possibly
     getting a different answer.
+
+    offset advances through the programme list. Without it a sweep always opens the
+    same first N programmes, so once their hosts are on record every further sweep
+    reports zero work done while the rest of the platform stays unvisited -- which
+    is exactly what happened between rounds twenty-three and twenty-four.
     """
     out: list[Collected] = []
     programs = []
@@ -174,7 +180,7 @@ def collect(platform, limit: int = 40, bounty_only: bool = True) -> list[Collect
     # an empty scope. That exception propagates now.
 
     paying = [p for p in programs if p.offers_bounty] if bounty_only else programs
-    for program in paying[:limit]:
+    for program in paying[offset:offset + limit]:
         try:
             detail = platform.program_detail(program.handle)
         except Exception:

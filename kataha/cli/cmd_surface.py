@@ -53,6 +53,8 @@ def add_parser(sub) -> None:
     d.add_argument("--fresh", action="store_true",
                    help="re-probe paths that are already on record")
     d.add_argument("--store", default="state/probes.db")
+    d.add_argument("--offset", type=int, default=0,
+                   help="skip this many programmes, to walk the list")
     d.set_defaults(func=cmd_disclosure)
 
 
@@ -169,7 +171,7 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
             print(f"{name}: {exc}")
             continue
         try:
-            collected = collect(platform, limit=args.limit)
+            collected = collect(platform, limit=args.limit, offset=args.offset)
         except AdapterError as exc:
             # A platform that cannot list is not a platform with nothing in it.
             print(f"{name}: listing failed -> {str(exc)[:90]}")
