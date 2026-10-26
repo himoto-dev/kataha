@@ -3731,3 +3731,50 @@ swiss-post, gojek, decathlon and tencent.
 Note this confirms what `kataha/adapters/platforms/yeswehack.py` already said in its own
 docstring: the cookies drive the browser, and `api.yeswehack.com` still needs the Bearer token.
 The browser path works without it.
+
+## YesWeHack opens, and the API answers to the cookie
+
+The docstring in `adapters/platforms/yeswehack.py` says the cookies drive the browser and
+`api.yeswehack.com` needs a Bearer token. **The first half is right and the second half is
+wrong.**
+
+```text
+https://api.yeswehack.com/programs?page=1   ->  200   (Cookie header, no Bearer)
+{"pagination":{"nb_results":56,...},"items":[...]}
+https://yeswehack.com/api/programs?page=1   ->  404
+```
+
+**56 programmes, fetched in two pages, with every field the list carries:** bounty, min/max
+reward, scopes_count, reports_count, country, first-response time, VDP flag.
+
+### The population
+
+```text
+total programmes        : 56
+bounty-paying, active   : 54
+scopes across them      : 647
+```
+
+| max reward | scopes | programme |
+|---|---|---|
+| $230,000 | 5 | swiss-post-evoting |
+| $50,000 | 12 | kiteworks |
+| $50,000 | 9 | doctolib |
+| $15,000 | 33 | fdj-united |
+| $12,500 | 3 | ovh |
+| $10,000 | 9 | teamviewer |
+| $8,000 | 43 | mon-espace-sante |
+| $7,000 | 53 | infomaniak |
+
+**647 scopes is more than fifteen times the 42 hosts Bugcrowd yielded**, and unlike Bugcrowd
+this list arrives with the reward each one pays.
+
+### The mistake worth recording
+
+Forty rounds were spent concluding that YesWeHack was unreachable because `api.yeswehack.com`
+returned 401 to a token. **It answers 200 to the cookie.** The 401 was real and measured, and
+the conclusion drawn from it was wrong for the same reason round 110's was: the credential that
+failed was assumed to be the only kind that could work.
+
+Lesson 4 again — *a refusal from one source is not a fact about the artefact* — and this time it
+cost no round at all, because the cookie arrived and the first request settled it.
