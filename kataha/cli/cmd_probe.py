@@ -48,11 +48,20 @@ def cmd_paths(args: argparse.Namespace) -> int:
             print("programme " + args.program + " does not allow automated requests")
             return 1
         user_agent = required_user_agent(policy)
-        identifiers = {a.identifier.lower() for a in detail.assets}
-        if args.host.lower() not in identifiers and not any(
-            args.host.lower().endswith(i.lstrip("*.")) for i in identifiers
-        ):
+        # Scope has one tested implementation. A hand-rolled suffix comparison here
+        # rejected https://tuleasiakkaaksi.posti.fi because the asset carries a
+        # scheme and the host does not -- the gate was wrong, not the target.
+        from kataha.core.policy import Scope
+
+        scope = Scope()
+        for asset in detail.assets:
+            scope.add_asset(asset.identifier, kind=asset.asset_type)
+        for exclusion in detail.exclusions:
+            scope.add_exclusion(exclusion)
+        decision = scope.allows(args.host)
+        if not decision.allowed:
             print("host is not in the programme's scope: " + args.host)
+            print("  reason: " + str(getattr(decision, "reason", ""))[:100])
             return 1
 
     delay = 1.0 / max(args.rate, 0.01)
