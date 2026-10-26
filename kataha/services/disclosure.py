@@ -39,6 +39,27 @@ CONVENTIONAL = (
     "/server-status",
     "/actuator/env",
     "/actuator/health",
+    # Environment files a framework or CLI writes by convention. .env alone is the
+    # template; these are the ones an operator fills in.
+    "/.env.local",
+    "/.env.production",
+    "/.env.development",
+    "/.env.backup",
+    # .NET publishes its settings per environment and Development usually carries
+    # the connection strings.
+    "/appsettings.Development.json",
+    "/appsettings.Production.json",
+    # Package-manager and cloud credential files.
+    "/.npmrc",
+    "/.aws/credentials",
+    "/credentials.json",
+    "/service-account.json",
+    "/google-services.json",
+    # Build and orchestration leftovers that name private registries.
+    "/Dockerfile",
+    "/docker-compose.yml",
+    "/package.json",
+    "/.DS_Store",
 )
 
 # What a hit means, and how much it is worth saying.
@@ -48,6 +69,7 @@ WEIGHT = {
     "env_file": "medium",
     "framework_config": "low",
     "debug_endpoint": "medium",
+    "credential_file": "high",
     "meta": "info",
 }
 
@@ -69,6 +91,7 @@ class Disclosure:
     host: str
     checked: int = 0
     hits: list[Hit] = field(default_factory=list)
+    rejected: list[str] = field(default_factory=list)
     error: str = ""
 
     @property
@@ -121,13 +144,53 @@ def script_urls(html: str, limit: int = 6) -> list[str]:
     return out
 
 
+def looks_like(kind: str, payload: str) -> bool:
+    """Whether the body is the kind of file the path claims to be.
+
+    app.fing.com answered 200 for /web/assets/index-BtEslLIn.js.map with an HTML
+    document. The path was real in the sense that it did not match the site's
+    catch-all, but a source map is JSON with a mappings key, and counting an HTML
+    page as one put a false finding in the sweep. The status and the body length
+    both lied; only the shape tells the truth.
+    """
+    import json as _json
+    import re as _re
+
+    text = (payload or "").lstrip()
+    if not text:
+        return False
+    if kind == "source_map":
+        if not text.startswith("{"):
+            return False
+        try:
+            data = _json.loads(payload)
+        except Exception:
+            return False
+        return isinstance(data, dict) and ("mappings" in data or "sources" in data)
+    if kind == "env_file":
+        lines = [l for l in payload.splitlines() if l.strip() and not l.strip().startswith("#")]
+        return any("=" in l for l in lines) and not text.startswith("<")
+    if kind == "git_config":
+        return "[core]" in payload
+    if kind == "framework_config":
+        return text.startswith(("{", "<", "["))
+    if kind == "credential_file":
+        return text.startswith(("{", "[", ";")) or ("=" in payload and "<" not in text[:40])
+    return True
+
+
 def _kind_for(path: str) -> str:
     if path.endswith(".map"):
         return "source_map"
     if path in ("/.git/config", "/.git/HEAD"):
         return "git_config"
-    if path == "/.env":
+    if path.startswith("/.env") and path.endswith(".map"):
+        return "source_map"
+    if path.startswith("/.env"):
         return "env_file"
+    if path.endswith((".npmrc", "/.aws/credentials", "credentials.json",
+                      "service-account.json", "google-services.json")):
+        return "credential_file"
     if path in ("/config.json", "/appsettings.json", "/web.config"):
         return "framework_config"
     if path in ("/actuator/env", "/actuator/health", "/server-status", "/phpinfo.php"):
@@ -162,8 +225,12 @@ def inspect(host: str, paths: list[str] | None = None, delay: float = 1.0,
         result.checked += 1
         verdict = judge(path, code, payload, baseline)
         edge = classify(code, headers, payload)
+        kind = _kind_for(path)
+        if verdict.exists and edge != "blocked" and not looks_like(kind, payload):
+            # Right path, wrong file. Recorded, not reported.
+            result.rejected.append(path)
+            verdict.exists = False
         if verdict.exists and edge != "blocked":
-            kind = _kind_for(path)
             result.hits.append(
                 Hit(
                     host=host,
