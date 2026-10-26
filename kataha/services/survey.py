@@ -40,6 +40,12 @@ class AssetSurvey:
     # said about the request. "blocked" means unassessed, not clean.
     response_class: str = ""
     edge: str = ""
+    # Where the request ended up. admin.stage.vismaonline.com answered 200 with a
+    # login page that had already been redirected to connect.identity.stagaws.visma.com.
+    # Recording that as "alive, answered" says the admin app is exposed when what is
+    # exposed is an identity provider doing its job.
+    final_host: str = ""
+    redirect_kind: str = ""
     title: str = ""
     server: str = ""
     error: str = ""
@@ -47,6 +53,15 @@ class AssetSurvey:
     @property
     def alive(self) -> bool:
         return self.status is not None and 100 <= self.status < 600
+
+    @property
+    def behind_identity_provider(self) -> bool:
+        """True when the request was handed to a login service.
+
+        Nothing is exposed here, and recording it as an answering application
+        inflates every count that means "reachable".
+        """
+        return self.redirect_kind == "identity_provider"
 
     @property
     def assessed(self) -> bool:
@@ -154,9 +169,29 @@ def survey_asset(survey: AssetSurvey, user_agent: str | None = None) -> AssetSur
             survey.server = outcome["server"][:60]
             survey.response_class = outcome["class"]
             survey.edge = str(outcome["edge"])[:40]
+            final = str(outcome.get("final") or "")
+            if final:
+                from urllib.parse import urlsplit
+
+                survey.final_host = (urlsplit(final).hostname or "").lower()
+                survey.redirect_kind = _redirect_kind(host, survey.final_host)
             return survey
     survey.error = "no response on https or http"
     return survey
+
+
+# A host that hands the request to one of these is enforcing authentication.
+IDENTITY_HINTS = ("identity", "connect.", "login.", "auth.", "sso.", "idp.", "signin.")
+
+
+def _redirect_kind(requested: str, final: str) -> str:
+    """same_host | identity_provider | other_host."""
+    if not final or final == requested:
+        return "same_host"
+    lowered = final.lower()
+    if any(hint in lowered for hint in IDENTITY_HINTS):
+        return "identity_provider"
+    return "other_host"
 
 
 def _tcp_probe(host: str, timeout: float = 6.0) -> tuple[bool, str]:
@@ -241,9 +276,15 @@ def _fetch(url: str, timeout: float = 12.0, user_agent: str | None = None) -> di
         if match:
             title = " ".join(match.group(1).split())
         flat = {str(k): str(v) for k, v in (headers or {}).items()}
+        final = ""
+        try:
+            final = response.geturl() if "response" in dir() else ""
+        except Exception:
+            final = ""
         return {
             "status": status,
             "title": title,
+            "final": final,
             "server": flat.get("Server", ""),
             "class": classify(status, flat, body),
             "edge": flat.get("cf-ray", "") or flat.get("X-Cache", ""),
@@ -275,6 +316,7 @@ def summarise(surveys: list[AssetSurvey]) -> dict:
         "verdicts": dict(verdicts.most_common()),
         "alive": verdicts.get("alive", 0),
         "classes": dict(Counter(s.response_class for s in surveys if s.response_class).most_common()),
+        "behind_identity_provider": sum(1 for s in surveys if s.behind_identity_provider),
         "assessed": sum(1 for s in surveys if s.assessed),
         "unassessed": sum(1 for s in surveys if s.response_class and not s.assessed),
         "servers": dict(servers.most_common(15)),

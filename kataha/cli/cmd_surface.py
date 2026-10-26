@@ -128,6 +128,7 @@ def cmd_survey(args: argparse.Namespace) -> int:
     print(f"verdicts: {data['verdicts']}")
     if data.get("classes"):
         print(f"response classes: {data['classes']}")
+        print(f"behind an identity provider: {data.get('behind_identity_provider', 0)}")
         print(f"assessed: {data.get('assessed', 0)}  "
               f"unassessed: {data.get('unassessed', 0)}")
     if data["servers"]:
