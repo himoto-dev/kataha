@@ -28,6 +28,9 @@ _PROHIBITIONS: dict[str, list[re.Pattern[str]]] = {
                    r"(?:not|prohibited|forbidden)", re.I),
         re.compile(r"prohibit\w*\s+(?:the\s+use\s+of\s+)?(?:automated|scanner)", re.I),
         re.compile(r"no (?:scanners|automated testing)", re.I),
+        re.compile(r"refrain from using (?:any )?(?:automated|scanner)", re.I),
+        re.compile(r"avoid (?:the )?use of (?:automated|scanner|tools)", re.I),
+        re.compile(r"(?:refrain|avoid)[^.]{0,60}(?:automated|scanner)", re.I),
         re.compile(r"scanners?\s+(?:are|is)\s+(?:not allowed|prohibited|forbidden)", re.I),
     ],
     "excessive_load": [
@@ -218,3 +221,25 @@ def required_user_agent(policy: str) -> str | None:
             if value and " " not in value[:3]:
                 return value
     return None
+
+
+def prohibited_automation_reason(policy: str) -> str:
+    """The clause a programme relied on, or empty when it relied on none.
+
+    Returning the sentence rather than a boolean lets a report say why a target was
+    left alone instead of asserting that it was.
+    """
+    text = policy or ""
+    if not text:
+        return ""
+    for pattern in _PROHIBITIONS.get("automated_scanning", []):
+        match = pattern.search(text)
+        if match:
+            start = max(0, match.start() - 60)
+            return " ".join(text[start:match.end() + 60].split())
+    for pattern in _PROHIBITIONS.get("excessive_load", []):
+        match = pattern.search(text)
+        if match:
+            start = max(0, match.start() - 60)
+            return " ".join(text[start:match.end() + 60].split())
+    return ""
