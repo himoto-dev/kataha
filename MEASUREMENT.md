@@ -3435,3 +3435,50 @@ restriction is unknown is an exposure, not yet a vulnerability.**
 `cors` was applicable on **0 of 26** hosts. Zero CORS candidates is not a clean bill — it is a
 rule with nothing to judge. The same sentence would have been written about the eight old
 hosts if their denominator had not been counted.
+
+## The key is unrestricted, and it scores zero
+
+Round 128 left the Chime key at `measured` because the Embed API returned `403 not activated`,
+which proves nothing. The JavaScript API is the one that answered:
+
+```text
+GET https://maps.googleapis.com/maps/api/js?key=<key>   (no Referer header)
+  -> 200, body begins: window.google = window.google || {}; google.maps = google.maps || {};
+```
+
+**A referrer-restricted key rejects exactly that request. This one served the library.**
+
+So the claim is settled:
+
+| claim | held |
+|---|---|
+| both hosts serve a Google API key | **true** |
+| the two hosts serve the same key | **true** |
+| the key is unrestricted and usable by a third party | **true** |
+| the Embed API is enabled on its project | **false** |
+| the key grants non-public map data | **false** |
+
+### And it still scores zero
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N   ->  0.0  none
+```
+
+No confidentiality, integrity or availability loss. The impact is quota consumption and
+billing, and CVSS has no metric for money. **The score is not wrong; the instrument does not
+measure this** — lesson 23, met again.
+
+### Two of these now
+
+| round | programme | key | status | score |
+|---|---|---|---|---|
+| 85 | kinepolis | Maps, unrestricted | verified | 0.0 |
+| 129 | chime | Maps, unrestricted | verified | 0.0 |
+
+Both confirmed by calling an enabled Google API with no Referer. Both score nothing. **An
+unrestricted Maps key is a class this project can now find reliably and cannot price at all**
+— which means, under the rule that unpaid findings are not wanted, it is a class worth
+recording and not worth filing.
+
+The packet exists and reports `ready to file` with severity `none`, because readiness and
+value are different questions and the packet answers only the first.
