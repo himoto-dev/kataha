@@ -3187,3 +3187,45 @@ the zero is trustworthy for three rules and silent for two.**
 That is not the same as a productive round. It is the same as an honest one: the target was
 opened, measured, and found to be configured the way it should be on every rule that could
 be applied to it.
+
+## The twelve without scope: the client works, the content differs
+
+Three of the twelve were checked for the hypothesis list I wrote two rounds ago — different
+tab, VDP-style, or lazy load.
+
+```text
+vinted-uab-mbb   targets-anchor=True  In Scope=0  chars=15,791
+nubank           targets-anchor=True  In Scope=0  chars=18,043
+rapyd            targets-anchor=True  In Scope=0  chars=17,818
+```
+
+**The anchor is present on all three and the click succeeds.** The client behaves identically
+to the nine that work; what differs is what the page renders after the click.
+
+That eliminates one hypothesis and narrows the others:
+
+| hypothesis | state |
+|---|---|
+| the anchor is missing, so the click fails | **refuted** — present on 3 of 3 |
+| the scope is behind a different tab | unmeasured |
+| these are VDP-style with no asset list | unmeasured |
+| lazy load needed more than 2.5 s | unmeasured |
+
+Three bodies of 15–18 KB after the click is not an empty page — something rendered, just not
+an `In Scope` heading. **What that something is has not been read.**
+
+### Why that is where this stops
+
+Reading the rendered text of one of them would settle it, and it costs one page load. It has
+not been done because the round ran out of room, not because the question is hard. **The next
+round should start there** — one page, its text, and the hypothesis list collapses to one
+line.
+
+### What nine rounds on Bugcrowd have established, and what they have not
+
+**Established:** the scope is readable for 9 of 21 programmes; 252 in-scope rows; 16 hosts
+probed with provenance; three of five web rules ran with a full denominator of 8 and found
+nothing; the three conventional paths produce six soft-404s and one config with no secret.
+
+**Not established:** why 12 render no scope; whether CORS and cookies are sound on 6 hosts;
+whether any of these programmes has a defect this toolkit can see.
