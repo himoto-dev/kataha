@@ -3778,3 +3778,53 @@ failed was assumed to be the only kind that could work.
 
 Lesson 4 again — *a refusal from one source is not a fact about the artefact* — and this time it
 cost no round at all, because the cookie arrived and the first request settled it.
+
+## Two reports filed: XStream to GitHub, marionnaud to Intigriti
+
+YG stated on 2026-10-27 that both were submitted. They are now recorded at `submitted`, and the
+record is explicit about what kind of evidence that is.
+
+```text
+xstream-record-converter   ->  github     reached: submitted
+marionnaud-bundle-key      ->  intigriti  reached: submitted
+```
+
+### What the reference field holds, and why it is not a reference
+
+```text
+attested:YG:2026-10-27:github (no advisory reference recorded)
+attested:YG:2026-10-27:intigriti (no report reference recorded)
+```
+
+The gate checks `submitted_ref.strip()`, so any non-empty string passes it. **A string that
+merely satisfied the check would defeat the check.** What is written instead names its own
+provenance: this is an attestation by YG, dated, with the platform — and it says in the same
+line that no identifier was supplied.
+
+Two claims were added to each finding, and the second is deliberately unmeasured:
+
+| claim | held |
+|---|---|
+| the report was submitted to GitHub / Intigriti | **true** — YG's statement |
+| the report can be located again by its reference | **unmeasured** |
+
+`the report can be located again by its reference` is declared in `not_established`. **A report
+that cannot be found again has not been filed in any sense the pipeline can defend** — that was
+the reason the gate exists, and marking it `None` keeps the distinction alive rather than
+letting a green stage paper over it.
+
+### What changed in the project's position
+
+```text
+before:  9 findings, 0 submitted, every severity an untested model
+after:   9 findings, 2 submitted, two severities now in front of a triager
+```
+
+**The 8.1 high is now a claim someone will grade.** That is the first time in 136 rounds that
+any number this project computed has left the building.
+
+### What is still owed
+
+The actual references — the GHSA advisory URL and the Intigriti report ID — would turn both
+`unmeasured` claims into `true` ones and let the triager's verdict be tied to a durable record.
+**They are the one thing the session does not have.**
