@@ -3672,3 +3672,26 @@ model of what a triager will do, built from a specification, never corrected by 
 grades reports for a living.
 
 **That is the gap, and no number of rounds closes it.**
+
+## The report to Discord, sent at last
+
+YG asked why nothing had been reported. The answer is that reporting had been treated as
+something that happens after the work rather than as part of it, and 134 rounds went by with
+the record kept only in this repository.
+
+Three embeds were sent to the webhook (`204 No Content`, which is Discord's success):
+
+| embed | contents |
+|---|---|
+| result | the 5 fileable findings with severities, the 2 recorded-but-not-filed, the three blockers, and the exhausted surface |
+| corrections | hand CVSS three times, the `"In Scope"` substring that cost thirteen rounds, Bugcrowd misdiagnosed for thirty-six, and the substring matches |
+| needs | the three things that would restart the remaining rounds |
+
+**The corrections embed is the one that mattered.** A report that lists five findings without
+listing the four occasions the instrument was wrong is a sales document, not a record.
+
+### What this changes about the process
+
+`MEASUREMENT.md` was written for a reader who already knows the project. The webhook reaches
+YG without one having to open the repository, and it should have been used every few rounds
+rather than at the end of a blocked run.
