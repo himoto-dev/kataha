@@ -3391,3 +3391,47 @@ Forty-two hosts is the largest surface this project has ever opened. The toolkit
 meet them found four mediums and one critical on Intigriti hosts that served build artefacts,
 and found nothing in sixteen Bugcrowd hosts that do not. **The prior is that most of these
 forty-two will also be clean**, and the value is in the ones that are not.
+
+## The first candidate in forty rounds, and it is a key
+
+Twenty-six new hosts probed with denominators counted from the start:
+
+```text
+answered 200 : 9 of 26
+candidates   : 2
+  cors       applicable on  0 of 26
+  cookies    applicable on 11 of 26
+  secrets    applicable on  9 of 26
+  takeover   applicable on  9 of 26
+  encoded    applicable on  9 of 26
+```
+
+**Both candidates are the same finding on two hosts:**
+
+```text
+app-qa.chime.com     200  exposed_secret  google_api_key: AIza***FrQk
+member-qa.chime.com  200  exposed_secret  google_api_key: AIza***FrQk
+```
+
+A 39-character Google API key, identical on both Chime QA hosts, served in the page to any
+visitor.
+
+### Established, refuted, unmeasured
+
+**Established:** both hosts serve the key; it is the same key on both.
+
+**Refuted:** the Embed API is enabled on its project — `403 This API is not activated on your
+API project`.
+
+**Unmeasured:** whether the key is restricted. The 403 proves nothing either way, and it is the
+same wall round 85 hit. A key whose project has no Maps API enabled cannot be judged by calling
+the Maps API.
+
+So it sits at `measured` with no vector, and the pipeline refuses to score it. **A key whose
+restriction is unknown is an exposure, not yet a vulnerability.**
+
+### The denominator note that matters
+
+`cors` was applicable on **0 of 26** hosts. Zero CORS candidates is not a clean bill — it is a
+rule with nothing to judge. The same sentence would have been written about the eight old
+hosts if their denominator had not been counted.
