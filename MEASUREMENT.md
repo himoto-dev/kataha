@@ -4111,3 +4111,45 @@ decidable, the condition was written first, and it failed.
 Worth stating plainly because it is the cheapest possible outcome to get wrong: `check_cookies`
 produces a Low-severity candidate from a single missing attribute, and six of those would look
 like a productive sweep if nobody asked whether the attribute mattered here.
+
+## Source maps on 156 hosts: two, and neither carries a secret
+
+```text
+hosts checked    156
+hosts with maps    2
+```
+
+| host | first-party code | secret candidates |
+|---|---|---|
+| survey.vinci.com | 1,451 chars (the rest is the public `embedo` npm package) | **0** |
+| www.otto.de | 26,311 chars of app code | **0** |
+
+Both were scanned with `scan_secrets` and `scan_encoded_credentials` over the joined
+`sourcesContent` — 55,394 and 26,311 characters respectively — and neither produced a
+candidate.
+
+**Not a finding.** Two source maps exposing a combined 28 KB of first-party code with no
+credential in it is informational. The two packets this project already has in this class
+carried 121 and 708 first-party files, and even those were thin.
+
+### The YesWeHack surface is now measured on every axis the toolkit has
+
+| axis | population | result |
+|---|---|---|
+| root liveness | 366 hosts | 156 answered |
+| five web rules | denominators 35/91/133/149/133 | 13 candidates, **0 valid** |
+| three conventional paths | 156 hosts, 624 requests | 1 public config, **0 secrets** |
+| source maps | 156 hosts | 2 maps, **0 secrets** |
+| subdomain takeover | 40 non-resolving scopes | **0 CNAMEs** |
+
+**Five axes, 1,000+ requests, zero findings on this platform.**
+
+### What that is worth saying plainly
+
+Fifty-four paying programmes, 647 scopes, 438 web or API targets, 156 live hosts — **and the
+toolkit this project built finds nothing on any of them.** The four findings it did produce came
+from hosts that served build artefacts and environment files from a web root, and **not one of
+156 YesWeHack hosts does that.**
+
+That is not a failure of effort or of coverage. It is the instrument's shape: it looks for one
+kind of misconfiguration, and this population does not have it.
