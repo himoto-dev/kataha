@@ -511,3 +511,61 @@ is the same mistake this project keeps making in different clothes: a coincidenc
 of characters read as a fact about a system.
 
 The honest count of environment-named content is **zero**.
+
+## The version endpoint is a cache token, and the asset endpoint serves bodies
+
+Two things were established by reading the source rather than by probing, and
+both changed what was worth doing.
+
+### The version is not a selector
+
+`SalesPortal.tsx` compares the endpoint's answer to a localStorage value and
+refetches when they differ:
+
+```ts
+const optContentVersion = readLocalStorageItem("content-version", ...)
+const maybeVersion = await fetchCmsContentVersion(props.cmsApiDomain, ...)
+} else if (maybeVersion !== optContentVersion) {
+    saveLocalStorageItem("content-version", optContentVersion)
+    await refreshCmsContent()
+}
+```
+
+No call site passes a version back to the server, and no URL in the bundle carries
+a version segment or a version query parameter. The UUID is a cache-busting token.
+There is no route by which an older version can be named, so the plan to fetch a
+previous revision was dropped before a single request was spent on it.
+
+### The asset endpoint returns bodies
+
+```ts
+const url = `${formattedDomain}/public/${formattedReseller}/${props.cmsProjectName}/asset/${resource.reference}`
+await appendScriptToBody(url, undefined, undefined)
+```
+
+| reference | status | content type | body |
+|---|---|---|---|
+| `sdm-scripts` | 200 | `text/javascript` | a `checkElementExists` helper |
+| `favicon` | 200 | `image/svg+xml` | 1,254 bytes of SVG |
+| `kataha-canary-nonexistent` | 404 | `application/json` | see below |
+
+```json
+{"timestamp":"...","path":".../asset/kataha-canary-nonexistent",
+ "status":404,"error":"Not Found","requestId":"15814b43-1753555",
+ "message":"A resource with the given ID could not be found"}
+```
+
+The 404 is specific: it names the missing id, so the endpoint distinguishes
+"no such asset" from "not allowed", and the canary confirms it.
+
+### Why this is not a finding
+
+Every reference that resolves is one the public search already listed. The asset
+endpoint serves the bodies of the same public set, which is exactly what a public
+content API is for. The canary shows that a name outside that set does not
+resolve, so there is no evidence of a reference that answers without being public.
+
+What would make it a finding: a reference that returns a body while being absent
+from `/asset/search`. Establishing that requires guessing an unpublished name, and
+guessing names against a live CMS is enumeration. The honest stopping point is
+recorded here rather than crossed.
