@@ -2169,3 +2169,66 @@ are defended. What has not been examined is the surface Arm names first — **us
 command buffers**, which the kernel validates before handing to firmware. That is where the
 next rounds go, and it is a different kind of read: the validation is on the *contents* of
 a shared buffer, not on the size of a copy.
+
+## The CPU queue dump path, and six rounds of negative results on Mali
+
+`kbase_csf_cpu_queue_dump_buffer(kctx, u64 buffer, size_t buf_size)` takes a user pointer
+and a user size. Ordered as it should be:
+
+```c
+if (!buffer || !buf_size)                        return 0;
+if (alloc_size > KBASE_MEM_ALLOC_MAX_SIZE)       return -EINVAL;
+alloc_size = (alloc_size + PAGE_SIZE) & ~(PAGE_SIZE - 1);   /* rounds up, never down */
+dump_buffer = kzalloc(alloc_size, GFP_KERNEL);
+if (copy_from_user(dump_buffer, u64_to_user_ptr(buffer), buf_size)) {
+        kfree(dump_buffer);
+        return -EFAULT;
+}
+```
+
+The ceiling is checked before the rounding, the rounding goes up, and the stored
+`buffer_size` is the smaller of the two. Nothing here is off by a page.
+
+### The tally on Mali, rounds 86 to 95
+
+| surface | finding |
+|---|---|
+| firmware parse (`parse_timeline_metadata_entry`) | reachable from EL0, **input not supplyable** → out of scope |
+| ioctl struct sizes | `BUILD_BUG_ON(sizeof(param) != _IOC_SIZE(cmd))`, 61 dispatches |
+| uninitialised padding | 112 generated checks in `mali_kbase_ioctl_helpers.h` |
+| multiplication before a copy | `size_mul` (the kernel's `check_mul_overflow`), 17 sites, zero bare multiplications found |
+| user count in softjobs | bounded, **plus an explicit TOCTOU rewrite** in a comment |
+| CPU queue dump buffer | bounded before rounding, rounds up, stores the smaller size |
+
+**Six rounds, one candidate, and that candidate needs root to trigger.**
+
+### And the instrument problem is now measured
+
+My scan read **25 of 69** user-copy sites because nested parentheses defeat a regex that
+splits on the last comma. Every count this project produces from regex-over-C has the same
+caveat attached, and lessons 26 and 27 are both about that.
+
+**Six rounds of reading a driver that has been reviewed for years, with an instrument that
+mis-parses a third of its input, is not where the remaining rounds should go.**
+
+### What I am deciding, and why
+
+The objective says the calls are mine. So, plainly:
+
+**Mali comes off the active list for now.** Not because the target is wrong — it is the
+highest-paying reachable programme — but because the work it needs is a real C analyser and
+a deep binary diff, and neither is two rounds away. Continuing would be ten more rounds of
+reading hardened code and reporting that I read it.
+
+**The next rounds go where something is actually pending:**
+
+| item | state | what it needs |
+|---|---|---|
+| XStream advisory | written, verified, 200 lines | **YG to paste it into the form** |
+| marionnaud advisory | written, PoC partial | **a decision on the video question**, or an account |
+| superdrug .env + sourcemap | verified, 5.3 medium each | submission |
+| kinepolis sourcemap | verified, 5.3 medium | submission, and the config endpoint is worth a second look |
+
+Five written findings that no programme has seen is a worse position than one more round of
+source reading. **The bottleneck is not discovery any more; it is that nothing has been
+filed.**
