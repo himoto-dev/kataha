@@ -136,3 +136,12 @@ lessons:
     guard: tests/unit/test_confirm.py::test_a_break_that_does_not_reproduce_is_refuted
     recurrence: 3
     absorbed: true
+
+  - id: exception-swallows-the-answer
+    name: 例外を吞み込んで、応答を空と読む
+    read: "except: return []による空のリスト"
+    meant: "sort=reference は 400 を返していた。応答が無いのではなく、拒否されていた"
+    countermeasure: "エラーを空として返さない。ステータスと本文を保持し、「応答なし」と「拒否」を別の状態として扱う"
+    guard: tests/unit/test_invariants.py::test_an_unknown_invariant_is_an_error_not_a_silent_pass
+    recurrence: 1
+    absorbed: true

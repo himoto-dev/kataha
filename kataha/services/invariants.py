@@ -208,6 +208,47 @@ def page_count_within_total(samples: list[Sample]):
             return False, f"{sample.name}: page holds {page}, collection has {total}"
     return True, "no page exceeded the collection size"
 
+def pages_sum_to_total(samples: list[Sample]):
+    """The parts must add up to the whole, or one of them is not what it claims.
+
+    A declared total is required. The CMS asset listing declares none -- no header, no
+    wrapper, just a bare array -- and comparing the unique count against the summed
+    count is not this equation. That comparison reported a violation out of two
+    numbers that were never meant to be equal.
+    """
+    compared = 0
+    for sample in samples:
+        page_sum, declared_total = sample.value
+        if declared_total is None:
+            continue
+        compared += 1
+        if int(page_sum) != int(declared_total):
+            return False, f"{sample.name}: pages hold {page_sum}, total says {declared_total}"
+    if compared == 0:
+        return None, "no declared total to compare against"
+    return True, f"the pages added up to the declared total in {compared} listings"
+
+
+def no_duplicates_across_pages(samples: list[Sample]):
+    """An item that appears on two pages means the paging cursor is not stable."""
+    for sample in samples:
+        names = sample.value
+        if len(names) != len(set(names)):
+            return False, f"{sample.name}: {len(names) - len(set(names))} repeats across pages"
+    return True, "no item appeared twice across the pages"
+
+
+def empty_page_ends_the_list(samples: list[Sample]):
+    """A list that continues after an empty page is not being paged honestly."""
+    seen_empty = False
+    for sample in samples:
+        count = sample.value
+        if count == 0:
+            seen_empty = True
+        elif seen_empty:
+            return False, f"{sample.name}: items after an empty page"
+    return True, "the list ended at the first empty page"
+
 REGISTRY: list[Invariant] = [
     Invariant(
         id="content_length_equals_body",
@@ -272,6 +313,24 @@ REGISTRY: list[Invariant] = [
         statement="no page holds more items than the collection contains",
         why="a page larger than the total means the total is not the total",
         check=page_count_within_total,
+    ),
+    Invariant(
+        id="pages_sum_to_total",
+        statement="the items across all pages add up to the declared total",
+        why="a mismatch means the total is a guess or a page is silently truncated",
+        check=pages_sum_to_total,
+    ),
+    Invariant(
+        id="no_duplicates_across_pages",
+        statement="no item appears on two pages of one listing",
+        why="a repeat means the cursor is not stable and a client will miss items",
+        check=no_duplicates_across_pages,
+    ),
+    Invariant(
+        id="empty_page_ends_the_list",
+        statement="an empty page ends the listing",
+        why="items after an empty page mean the page numbering is not monotonic",
+        check=empty_page_ends_the_list,
     ),
 ]
 

@@ -569,3 +569,68 @@ What would make it a finding: a reference that returns a body while being absent
 from `/asset/search`. Establishing that requires guessing an unpublished name, and
 guessing names against a live CMS is enumeration. The honest stopping point is
 recorded here rather than crossed.
+
+## A listing that loses items because its sort key is not unique
+
+`/sales-portal-cms/public/Superdrug/sales-portal/asset/search` returns 176 records
+for a full sweep at every page size tried, but the **set** it returns moves:
+
+| page size | pages | fetched | distinct |
+|---|---|---|---|
+| 25 | 8 | 176 | 106 |
+| 50 | 4 | 176 | 120 |
+| 100 | 2 | 176 | 106 |
+
+Three consecutive sweeps at pageSize=25:
+
+| run | fetched | distinct | missing from the union |
+|---|---|---|---|
+| 1 | 176 | 104 | 28 |
+| 2 | 176 | 104 | 28 |
+| 3 | 176 | 104 | 28 |
+
+Union across the three: **132**. Present in all three: **76**. So **56 references**
+appear in some sweeps and not others, and no single sweep sees the whole collection.
+
+### Why
+
+Two identical requests differ in **96 of 100 positions**. The payload carries only
+`reference` and `tags`; there is no `priority` field, yet the request is
+`sort=priority&direction=DESC`. Sorting on an attribute that is not in the response
+gives no unique tiebreaker, so the order is arbitrary and the page cursor lands on
+different records each time.
+
+A deterministic order is not available to a client either:
+
+```
+sort=priority     200   application/json   list of 25
+sort=reference    400   application/json   ValidSorts validation failed
+sort=nonexistent  400   application/json   ValidSorts validation failed
+```
+
+```json
+{"status":400,"error":"Bad Request",
+ "message":"Validation failed for method='...PublicController.searchFiles(...)'. Error count: 1",
+ "errors":[{"codes":["ValidSorts.publicController#searchFiles.sort","ValidSorts.sort"]}]}
+```
+
+`reference` — the only field the payload actually contains — is **not** an accepted
+sort key. So the one ordering that would be stable is rejected, and the ordering
+that is accepted sorts on nothing.
+
+### What it is worth
+
+A content feed that omits ~30% of its records on any given read. For a client that
+pages through it, the effect is missing content, not a security boundary crossing.
+The severity is low and the class is logic, not access control.
+
+### The measurement that had to be repaired first
+
+The first version of this check compared the distinct count against the summed count
+and called the difference a violation. Those are two different quantities and no
+total is declared anywhere in the response, so the comparison had no meaning. The
+invariant now returns `None` when no total is declared.
+
+The second version read `sort=reference` as an empty list, because the probe caught
+every exception and returned `[]`. It was a 400. An error read as an absence, for the
+fifteenth time in this project.

@@ -186,3 +186,41 @@ def test_a_page_within_the_collection_holds():
     verdict = _run("page_within_total", [("p0", (100, 100))])
     assert verdict.holds is True
 
+
+
+def test_pages_that_add_up_hold():
+    verdict = _run("pages_sum_to_total", [("list", (100, 100))])
+    assert verdict.holds is True
+
+
+def test_pages_that_do_not_add_up_are_a_violation():
+    verdict = _run("pages_sum_to_total", [("list", (95, 100))])
+    assert verdict.holds is False
+    assert "95" in verdict.detail
+
+
+def test_a_repeated_item_across_pages_is_a_violation():
+    verdict = _run("no_duplicates_across_pages", [("all", [
+        "a", "b", "a"])])
+    assert verdict.holds is False
+    assert "1 repeats" in verdict.detail
+
+
+def test_distinct_items_hold():
+    verdict = _run("no_duplicates_across_pages", [("all", [
+        "a", "b", "c"])])
+    assert verdict.holds is True
+
+
+def test_items_after_an_empty_page_are_a_violation():
+    verdict = _run("empty_page_ends_the_list", [
+        ("p0", 10), ("p1", 0), ("p2", 5)])
+    assert verdict.holds is False
+    assert "p2" in verdict.detail
+
+
+def test_a_list_that_ends_at_the_empty_page_holds():
+    verdict = _run("empty_page_ends_the_list", [
+        ("p0", 10), ("p1", 0)])
+    assert verdict.holds is True
+
