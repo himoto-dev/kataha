@@ -125,3 +125,64 @@ def test_the_summary_keeps_violated_and_unsettled_apart():
 def test_an_unknown_invariant_is_an_error_not_a_silent_pass():
     with pytest.raises(KeyError):
         by_id("no-such-invariant")
+
+
+def test_an_image_that_is_markup_is_a_violation():
+    verdict = _run("declared_type_matches_content", [
+        ("a", ("image/png", "<!doctype html><html></html>"))])
+    assert verdict.holds is False
+    assert "markup" in verdict.detail
+
+
+def test_a_real_image_holds():
+    verdict = _run("declared_type_matches_content", [
+        ("a", ("image/svg+xml", "<svg xmlns=""></svg>"))])
+    assert verdict.holds is True
+
+
+def test_json_declared_as_html_is_a_violation():
+    verdict = _run("declared_type_matches_content", [
+        ("a", ("text/html", '{"a":1}'))])
+    assert verdict.holds is False
+
+
+def test_an_empty_body_cannot_be_judged():
+    verdict = _run("declared_type_matches_content", [("a", ("image/png", ""))])
+    assert verdict.holds is True
+
+
+def test_a_trailing_slash_difference_is_a_violation():
+    verdict = _run("trailing_slash_equivalent", [("with", (200, 100)), ("without", (301, 0))])
+    assert verdict.holds is False
+
+
+def test_identical_trailing_slash_holds():
+    verdict = _run("trailing_slash_equivalent", [("with", (200, "html")), ("without", (200, "html"))])
+    assert verdict.holds is True
+
+
+def test_the_same_status_and_shape_holds_even_when_the_body_differs():
+    """A 404 that echoes the path it was asked for is one response, not two.
+
+    236 bytes against 235 was reported as a broken equation. The body was the same
+    JSON with a different string inside it, and the comparison was on length.
+    """
+    verdict = _run("trailing_slash_equivalent",
+                   [("with /", (404, "json")), ("without /", (404, "json"))])
+    assert verdict.holds is True
+
+
+def test_a_case_difference_is_a_violation():
+    verdict = _run("case_equivalent", [("upper", (200, 100)), ("lower", (404, 0))])
+    assert verdict.holds is False
+
+
+def test_a_page_larger_than_the_collection_is_a_violation():
+    verdict = _run("page_within_total", [("p0", (120, 100))])
+    assert verdict.holds is False
+
+
+def test_a_page_within_the_collection_holds():
+    verdict = _run("page_within_total", [("p0", (100, 100))])
+    assert verdict.holds is True
+

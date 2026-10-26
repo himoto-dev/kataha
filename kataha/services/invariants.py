@@ -138,6 +138,76 @@ def prefixed_path_is_required(samples: list[Sample]):
     return True, "the prefix is enforced on every sample"
 
 
+def declared_type_matches_content(samples: list[Sample]):
+    """A body that is not the type it declares was mislabelled by someone.
+
+    A 200 saying image/png that returns HTML means a proxy rewrote it, a route fell
+    through to an error page, or a stored object was replaced. Browsers act on the
+    declared type, so the declaration is the security-relevant half.
+    """
+    for sample in samples:
+        declared, body = sample.value
+        text = (body or "").lstrip()[:200].lower()
+        if not text:
+            continue
+        looks_html = text.startswith(("<!doctype", "<html", "<?xml", "<svg", "<head"))
+        looks_json = text.startswith(("{", "["))
+        kind = str(declared or "").split(";")[0].strip().lower()
+        if not kind:
+            continue
+        # image/svg+xml is markup by definition, so it is the one image type a
+        # <svg or <?xml body legitimately satisfies.
+        if kind == "image/svg+xml":
+            if not text.startswith(("<svg", "<?xml")):
+                return False, f"{sample.name}: declared svg, body is not svg"
+            continue
+        if kind.startswith("image/") and (looks_html or looks_json):
+            return False, f"{sample.name}: declared {kind}, body is markup"
+        if kind == "application/json" and looks_html:
+            return False, f"{sample.name}: declared json, body is markup"
+        if kind.startswith("text/html") and looks_json:
+            return False, f"{sample.name}: declared html, body is json"
+    return True, "every body resembled its declared type"
+
+
+def trailing_slash_equivalent(samples: list[Sample]):
+    """One resource, two spellings. A difference means two code paths.
+
+    The comparison is on status and on shape, not on byte length. Both spellings of
+    /sales-portal-cms/.../asset returned the same JSON 404, and the only difference
+    was that the body echoes the path it was asked for -- 236 bytes against 235. A
+    length comparison called that a violation; the response was identical.
+    """
+    if len(samples) < 2:
+        return None, "needs two spellings"
+    first, second = samples[0].value, samples[1].value
+    if first == second:
+        return True, "both spellings returned the same status and shape"
+    first_status, first_shape = first
+    second_status, second_shape = second
+    if first_status == second_status and first_shape == second_shape:
+        return True, "same status and shape, differing only in echoed detail"
+    return False, f"{samples[0].name} and {samples[1].name} differ: {first} vs {second}"
+
+
+def case_equivalent(samples: list[Sample]):
+    """Hostnames ignore case; path routing usually does not. Which applies here?"""
+    if len(samples) < 2:
+        return None, "needs two spellings"
+    first, second = samples[0].value, samples[1].value
+    if first == second:
+        return True, "both cases returned the same status and length"
+    return False, f"{samples[0].name} and {samples[1].name} differ"
+
+
+def page_count_within_total(samples: list[Sample]):
+    """A page cannot hold more items than the collection has."""
+    for sample in samples:
+        page, total = sample.value
+        if int(page) > int(total):
+            return False, f"{sample.name}: page holds {page}, collection has {total}"
+    return True, "no page exceeded the collection size"
+
 REGISTRY: list[Invariant] = [
     Invariant(
         id="content_length_equals_body",
@@ -176,6 +246,32 @@ REGISTRY: list[Invariant] = [
         statement="a prefixed path does not answer when the prefix is removed",
         why="if both answer, the prefix was a convention and not a control",
         check=prefixed_path_is_required,
+    ),
+    Invariant(
+        id="declared_type_matches_content",
+        statement="a body resembles the media type it declares",
+        why="a mislabelled body is a rewrite, a fallthrough, or a replaced object",
+        check=declared_type_matches_content,
+    ),
+    Invariant(
+        id="trailing_slash_equivalent",
+        statement="one resource spelled with and without a trailing slash is one resource",
+        why="a difference means two code paths reachable by one name",
+        check=trailing_slash_equivalent,
+        needs=2,
+    ),
+    Invariant(
+        id="case_equivalent",
+        statement="one resource spelled in two cases returns the same thing",
+        why="a difference means routing depends on case, which caching may not",
+        check=case_equivalent,
+        needs=2,
+    ),
+    Invariant(
+        id="page_within_total",
+        statement="no page holds more items than the collection contains",
+        why="a page larger than the total means the total is not the total",
+        check=page_count_within_total,
     ),
 ]
 

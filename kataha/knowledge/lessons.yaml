@@ -118,3 +118,12 @@ lessons:
     guard: tests/unit/test_invariants.py::test_a_matching_length_holds
     recurrence: 1
     absorbed: true
+
+  - id: own-comparison-invents-difference
+    name: 自分の比較方法が違いを作る
+    read: 本文のバイト数の違い
+    meant: "同じ 404 を、パスをエコーするかだけで 236 バイトと 235 バイトになり、違いと判定した"
+    countermeasure: "比較は長さではなく形状で行う。エコーされるパスや ID は、応答の中身ではなくエンドポイントの性質だ"
+    guard: tests/unit/test_invariants.py::test_the_same_status_and_shape_holds_even_when_the_body_differs
+    recurrence: 1
+    absorbed: true
