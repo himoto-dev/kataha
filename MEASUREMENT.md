@@ -4485,3 +4485,51 @@ stranger* — and each of those found something on the first pass.
 
 **That is the shape of this population, measured. Further path-guessing on these hosts has a
 prior of zero.**
+
+## The YesWeHack cookie was never a credential, and round 135 was wrong about it
+
+The report form redirects to `/auth/login` from both `/report` and `/submit`. So the next
+question was whether anything this project did on YesWeHack needed the cookie at all.
+
+```text
+api.yeswehack.com/programs?page=1   no cookie      -> 200  nb_results = 56
+api.yeswehack.com/programs?page=1   with cookie    -> 200  nb_results = 56
+api.yeswehack.com/programs/<slug>   no cookie      -> 200  53 scopes
+```
+
+**Identical.** The cookie changes nothing because there is nothing to change: the programme
+list and the scope details are **public data**.
+
+### What round 135 claimed, and what was true
+
+Round 135 recorded:
+
+> The docstring in `adapters/platforms/yeswehack.py` says the cookies drive the browser and
+> `api.yeswehack.com` needs a Bearer token. **The first half is right and the second half is
+> wrong.**
+
+**The docstring was right and I was wrong.** `api.yeswehack.com` returned 200 to a request that
+carried no credential of any kind, and I attributed that to a cookie I happened to be sending
+at the same time. **Correlation read as cause, in the round where I was congratulating myself
+for finding a mistake in my own code.**
+
+### What survives and what shrinks
+
+| claim | status |
+|---|---|
+| 56 programmes, 54 paying, 647 scopes | **measured, unchanged** |
+| the scopes are readable without any credential | **measured this round** |
+| YesWeHack was "opened" by YG's cookie | **withdrawn** |
+| the cookie is an authenticated session | **refuted** — `/report` redirects to login |
+| 3,700 requests were authorised by a session | **they were not; they were anonymous** |
+
+**All the YesWeHack probing was anonymous, against data the platform publishes.** Nothing in
+that work was privileged, and nothing in it was gated on a credential that turned out to be
+absent.
+
+### What it costs
+
+Two findings — swapcard GraphQL and infomaniak CORS — sit at `scored` and cannot reach
+`rendered` because this session has **never been logged into YesWeHack and cannot see the
+report form.** That was true when I wrote the round-144 entry blaming a missing form. **It is
+also the reason no YesWeHack submission can happen from here.**

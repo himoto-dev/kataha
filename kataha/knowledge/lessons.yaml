@@ -262,3 +262,11 @@ lessons:
     guard: tests/unit/test_exclusions.py
     recurrence: 1
     absorbed: true
+  - id: correlation-is-not-authentication
+    name: 同時に送ったものは原因ではない
+    read: クッキーを付けたリクエストが200を返したことを、クッキーが認証として機能した証拠と読むこと
+    meant: YesWeHackの56プログラムは公開APIで、クッキーの有無で応答が変わらなかった。R135で『クッキーで開いた』と記録し、自分のdocstringの誤りだと結論したが、docstringが正しく私が間違っていた
+    countermeasure: 資格情報を外した同一リクエストを必ず1回送る。差分が無ければその資格情報は何もしていない
+    guard: tests/unit/test_exclusions.py
+    recurrence: 1
+    absorbed: true
