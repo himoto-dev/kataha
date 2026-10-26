@@ -1060,3 +1060,51 @@ into a response that includes the stack.
 A single error formatter is the reason. Fixing it is one change, and the same change
 closes `/me`, `/users`, `/documents`, `/sections`, `/structure`, `/resetToken` and
 `/login` at once. That is a better report than seven separate notes.
+
+## Two veriff API hosts, and the answer is the ingress until it is not
+
+`alchemy.veriff.com` and `api.us.veriff.me` return an ingress HTML page for most
+paths:
+
+```
+<head><title>An error occurred on the server (default backend)</title>
+```
+
+Two paths answer differently, and the difference is the whole observation:
+
+| host | path | body |
+|---|---|---|
+| `alchemy.veriff.com` | `/api` | `{"message":"Route not found","code":"E00002"}` |
+| `api.us.veriff.me` | `/v1/sessions` | `{"status":"fail","code":null,"message":"Cannot GET /v1/sessions"}` |
+
+An ingress does not say "Route not found" with an error code, and it does not say
+`Cannot GET` in Express's phrasing. Both are an application answering, so both
+prefixes are routed past the ingress and into a service.
+
+### What is under them
+
+`/api`, `/api/`, `/api/v1`, `/api/health`, `/api/status`, `/api/config`, `/api/version`
+all return the same `Route not found` on alchemy -- the prefix is routed, and none of
+those names is a resource. `/api-docs` falls back to the ingress, so that name is not
+routed at all.
+
+On `api.us.veriff.me`, `/v1/sessions`, `/v1/session`, `/v1/status` and `/v1/health` all
+return `Cannot GET <path>`. The Express router is mounted and none of these is a GET
+route.
+
+### The route that would answer
+
+`Cannot GET /v1/sessions` is Express saying the path is known to the router but not
+for this verb. `POST /v1/sessions` is very likely the session-creation route of a
+verification product.
+
+**I did not send it.** Creating a session is a state change, and the finding would be
+"a POST route exists" -- which is the documented purpose of the API, not a defect.
+Nothing in the unauthorised GET surface justifies the write.
+
+### What this round is worth
+
+Two API hosts on a verification programme, both fronted by an ingress, both with a
+routed JSON service behind it, and no unauthenticated GET route found under either
+prefix. That is a closed surface. The 77 earlier probes on this programme were all
+`absent`; these are the first two that answered with a server rather than a proxy.
