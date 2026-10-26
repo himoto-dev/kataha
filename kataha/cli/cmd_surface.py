@@ -9,6 +9,7 @@ from kataha.cli._platform import build_platform
 from kataha.core.errors import AdapterError, ConfigError
 import time
 
+from kataha.services.disclosure import PROFILES
 from kataha.services.disclosure import inspect as inspect_disclosure, summarise as summarise_disclosure
 from kataha.services.surface import collect, measure, report
 from kataha.services.survey import AssetSurvey, summarise, survey_asset
@@ -46,6 +47,7 @@ def add_parser(sub) -> None:
                    help="programmes to open per platform")
     d.add_argument("--max-hosts", type=int, default=20)
     d.add_argument("--delay", type=float, default=0.7)
+    d.add_argument("--profile", choices=("productive", "full"), default="full")
     d.add_argument("--config", default="config.toml")
     d.add_argument("--json", action="store_true")
     d.set_defaults(func=cmd_disclosure)
@@ -178,7 +180,7 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
             skipped += 1
             continue
         result = inspect_disclosure(
-            host, delay=args.delay, user_agent=required_user_agent(meta["policy"])
+            host, paths=list(PROFILES[args.profile]), delay=args.delay, user_agent=required_user_agent(meta["policy"])
         )
         results.append(result)
         mark = "HIT " if result.found else "    "

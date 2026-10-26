@@ -62,6 +62,25 @@ CONVENTIONAL = (
     "/.DS_Store",
 )
 
+
+# Narrow sets, chosen from what actually produced hits rather than what might.
+# Across 658 requests on 24 hosts, the conventional list returned sixteen robots and
+# sitemap files, one .env and one configuration; nothing came from .npmrc,
+# .aws/credentials or the .NET settings files. Spending seven requests per host on the
+# productive set reaches four times as many hosts in the same minute.
+PROFILES: dict[str, tuple[str, ...]] = {
+    "productive": (
+        "/.env",
+        "/.env.local",
+        "/.env.production",
+        "/config.json",
+        "/appsettings.Development.json",
+        "/.git/config",
+        "/actuator/env",
+    ),
+    "full": CONVENTIONAL,
+}
+
 # What a hit means, and how much it is worth saying.
 WEIGHT = {
     "source_map": "low",
@@ -99,7 +118,7 @@ class Disclosure:
         return bool(self.hits)
 
 
-def _fetch(host: str, path: str, limit: int = 20000, timeout: float = 20.0,
+def _fetch(host: str, path: str, limit: int = 20000, timeout: float = 7.0,
            user_agent: str | None = None):
     import urllib.error
     import urllib.request
@@ -162,18 +181,27 @@ def looks_like(kind: str, payload: str) -> bool:
     if kind == "source_map":
         if not text.startswith("{"):
             return False
-        try:
-            data = _json.loads(payload)
-        except Exception:
+        # The fetch reads a bounded slice, so a 3.7 MB map arrives truncated and
+        # json.loads fails on it. Judging by the opening bytes keeps a real map
+        # from being rejected for being large -- which is exactly what happened to
+        # the one genuine map this sweep has found.
+        head = text[:4000]
+        if not _re.match(r'\{\s*"version"\s*:', head):
             return False
-        return isinstance(data, dict) and ("mappings" in data or "sources" in data)
+        return '"mappings"' in head or '"sources"' in head
     if kind == "env_file":
         lines = [l for l in payload.splitlines() if l.strip() and not l.strip().startswith("#")]
         return any("=" in l for l in lines) and not text.startswith("<")
     if kind == "git_config":
         return "[core]" in payload
     if kind == "framework_config":
-        return text.startswith(("{", "<", "["))
+        if text.startswith(("{", "[")):
+            return True
+        # Accepting any "<" accepted every HTML page, which turned a Next.js shell
+        # served for an unknown path into two configuration-file findings on
+        # myaccount.volkskrant.nl. Only a configuration document counts.
+        head = text[:80].lower()
+        return head.startswith("<?xml") or head.startswith("<configuration") or             head.startswith("<settings") or head.startswith("<appsettings")
     if kind == "credential_file":
         return text.startswith(("{", "[", ";")) or ("=" in payload and "<" not in text[:40])
     return True
@@ -191,7 +219,7 @@ def _kind_for(path: str) -> str:
     if path.endswith((".npmrc", "/.aws/credentials", "credentials.json",
                       "service-account.json", "google-services.json")):
         return "credential_file"
-    if path in ("/config.json", "/appsettings.json", "/web.config"):
+    if path in ("/config.json", "/appsettings.json", "/web.config") or             "appsettings" in path:
         return "framework_config"
     if path in ("/actuator/env", "/actuator/health", "/server-status", "/phpinfo.php"):
         return "debug_endpoint"
@@ -205,24 +233,38 @@ def inspect(host: str, paths: list[str] | None = None, delay: float = 1.0,
 
     result = Disclosure(host=host)
     marker = baseline_path()
-    status, body, _, _ = _fetch(host, marker, user_agent=user_agent)
+    # A host that cannot answer the baseline cannot answer anything, and eight
+    # further timeouts teach nothing. One sweep spent twenty minutes on that.
+    status, body, _, _ = _fetch(host, marker, timeout=6.0, user_agent=user_agent)
     if status is None:
         result.error = "baseline failed: " + str(body)[:60]
         return result
     baseline = body
 
     targets: list[str] = []
-    status_root, html, _, _ = _fetch(host, "/", user_agent=user_agent)
+    status_root, html, _, _ = _fetch(host, "/", timeout=8.0, user_agent=user_agent)
     result.checked += 1
     time.sleep(delay)
     if include_source_maps and status_root == 200:
         for src in script_urls(html):
             targets.append(src + ".map")
-    targets.extend(paths if paths is not None else CONVENTIONAL)
+    targets.extend(paths if paths is not None else PROFILES["full"])
 
+    consecutive_failures = 0
     for path in targets:
-        code, payload, headers, _ = _fetch(host, path, user_agent=user_agent)
+        code, payload, headers, _ = _fetch(host, path, timeout=5.0, user_agent=user_agent)
         result.checked += 1
+        if code is None:
+            consecutive_failures += 1
+            # A host that times out twice is not going to answer the fifth path
+            # either. Without this cap a sweep over seventy hosts spent twenty
+            # minutes inside eight timeouts per unresponsive host.
+            if consecutive_failures >= 2:
+                result.error = "stopped after two timeouts"
+                return result
+            time.sleep(delay)
+            continue
+        consecutive_failures = 0
         verdict = judge(path, code, payload, baseline)
         edge = classify(code, headers, payload)
         kind = _kind_for(path)
