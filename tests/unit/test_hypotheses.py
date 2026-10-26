@@ -59,3 +59,33 @@ def test_no_probe_names_a_payload():
             text = h.probe + h.statement
             for token in forbidden:
                 assert token not in text, (pattern, token)
+
+
+# ---- the probes added after a coverage census -------------------------------
+# Fourteen of nineteen patterns now have a question a host can answer. The five
+# that do not -- boundary_missing, null_unchecked, send_recv_asymmetry,
+# spec_divergence, verify_consume_mismatch -- are shapes of code, not shapes of a
+# response, and pretending otherwise would produce probes that always pass.
+
+
+def test_the_web_reachable_patterns_all_have_probes():
+    for pattern in ("object_substitution", "timing_window", "sibling_omission",
+                    "error_swallowed", "default_danger", "state_desync",
+                    "authz_gap"):
+        assert for_pattern(pattern), pattern
+
+
+def test_the_unreachable_patterns_are_named_not_hidden():
+    """Five patterns describe code, not a response. Saying so is the honest state."""
+    code_shapes = {"boundary_missing", "null_unchecked",
+                   "send_recv_asymmetry", "spec_divergence",
+                   "verify_consume_mismatch"}
+    missing = set(uncovered(list(PATTERNS)))
+    assert missing == code_shapes, missing
+
+
+def test_every_added_hypothesis_can_be_refuted():
+    for pattern in ("object_substitution", "timing_window"):
+        for h in for_pattern(pattern):
+            assert h.refuted_by.strip()
+            assert h.probe.strip()

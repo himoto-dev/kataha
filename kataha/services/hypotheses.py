@@ -105,6 +105,90 @@ HYPOTHESES: dict[str, tuple[Hypothesis, ...]] = {
             weight=1.1,
         ),
     ),
+    "object_substitution": (
+        Hypothesis(
+            pattern="object_substitution",
+            statement="a request body names a type or a class the server instantiates",
+            probe="a JSON endpoint that echoes a field of a type the client chose",
+            refuted_by="the type is fixed by the route, or an unknown type is rejected",
+            weight=1.5,
+        ),
+        Hypothesis(
+            pattern="object_substitution",
+            statement="a polymorphic field accepts a sibling type the route did not intend",
+            probe="a documented field whose value carries a discriminator",
+            refuted_by="the discriminator is validated against one permitted value",
+            weight=1.4,
+        ),
+        Hypothesis(
+            pattern="object_substitution",
+            statement="a client-supplied object is merged into server state without a key filter",
+            probe="an update route that accepts a partial object",
+            refuted_by="unknown keys are dropped or rejected rather than merged",
+            weight=1.3,
+        ),
+    ),
+    "timing_window": (
+        Hypothesis(
+            pattern="timing_window",
+            statement="a resource is checked once and re-resolved when it is used",
+            probe="a route that takes an identifier and then acts on the named object",
+            refuted_by="the second step holds the validated object rather than the name",
+            weight=1.3,
+        ),
+        Hypothesis(
+            pattern="timing_window",
+            statement="a value that must stay constant is read twice and compared loosely",
+            probe="a redeem, confirm or complete route that takes a token",
+            refuted_by="the comparison is atomic, or the token is single-use and bound",
+            weight=1.2,
+        ),
+    ),
+    "sibling_omission": (
+        Hypothesis(
+            pattern="sibling_omission",
+            statement="a check applied to one spelling of a route is absent on a sibling",
+            probe="the same resource under its alternate spellings: case, trailing slash, extension, index",
+            refuted_by="every spelling answers with the same status and shape",
+            weight=1.4,
+        ),
+    ),
+    "error_swallowed": (
+        Hypothesis(
+            pattern="error_swallowed",
+            statement="a failure is reported as success, so a caller acts on a wrong result",
+            probe="a route given input it must reject, observing whether the status matches the outcome",
+            refuted_by="a rejected input yields a non-success status or leaves state unchanged",
+            weight=1.2,
+        ),
+    ),
+    "default_danger": (
+        Hypothesis(
+            pattern="default_danger",
+            statement="an unconfigured default is permissive rather than closed",
+            probe="a route with no parameters, or a listing with no filter",
+            refuted_by="the default returns an empty set or a refusal",
+            weight=1.1,
+        ),
+    ),
+    "state_desync": (
+        Hypothesis(
+            pattern="state_desync",
+            statement="two front ends disagree about the state of one resource",
+            probe="the same resource read through two of its documented spellings",
+            refuted_by="both spellings report the same state",
+            weight=1.1,
+        ),
+    ),
+    "authz_gap": (
+        Hypothesis(
+            pattern="authz_gap",
+            statement="a listing discloses objects the caller should not see",
+            probe="a public listing, checking whether every returned object is itself public",
+            refuted_by="each listed object is independently fetchable without a credential",
+            weight=1.4,
+        ),
+    ),
 }
 
 
