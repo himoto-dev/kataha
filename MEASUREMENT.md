@@ -3014,3 +3014,47 @@ are behind CDNs and frameworks that return their own shell for any unknown path.
 
 One thing is now measured that was assumed: **the three paths are not universally productive**,
 and a status-code filter overcounts them by six.
+
+## onchain.cc is Next.js and does not ship its maps
+
+The host that returned 200,000+ bytes was the only one with enough behind it to be worth
+reading. It is a Next.js application:
+
+```text
+root            200  229,619 bytes
+scripts           8  /_next/static/chunks/<id>.js
+chunk.js.map      4 checked, all 404
+```
+
+**Four of eight chunks checked, zero maps served.** The pattern that produced four findings on
+Intigriti does not apply here, and now that is measured rather than assumed.
+
+### Where this leaves the Bugcrowd work
+
+Two rounds of probing, forty-eight requests, zero findings:
+
+| check | result |
+|---|---|
+| 16 scope hosts, root only | 15 recorded, 8 answered 200 |
+| `/.env`, `/config.json`, `/api/Config` | 24 requests, 6 soft-404s, 1 real config, **0 findings** |
+| source maps on the largest host | 4 checked, all 404 |
+
+The three paths and the map check are the complete toolkit this project has built. It found
+four mediums and one critical on Intigriti hosts that served build artefacts from a web
+root. **Those hosts were misconfigured; these are not.**
+
+### What that means for the remaining rounds
+
+Bugcrowd is open — the scope is readable, the hosts are in the probe store with provenance,
+and probing is authorised. **What is exhausted is the method, not the target.**
+
+Two things would move this, and both cost more than a round:
+
+1. **A real web audit** — parameter handling, authentication flows, access control. That is
+   what the nine programmes actually reward (MATLAB P1 is $3,000–7,000) and it is not
+   something three conventional paths reach.
+2. **The filing identity** — the same page that gave scope says submissions require a
+   verified identity. Even a finding here could not be filed.
+
+**The second one is still the binding constraint**, and it is the same constraint as the five
+unfiled packets: nothing this project produces can be submitted by this project.
