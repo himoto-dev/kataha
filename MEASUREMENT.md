@@ -2524,3 +2524,49 @@ $ git log --oneline -1 -- config.toml    (no output)
 
 Not tracked, no history. Had that gone the other way it would have outranked every finding in
 this file.
+
+## Bugcrowd opens in a browser, and that closes the blocker
+
+Six HTTP paths failed. The seventh was not another HTTP client — it was a client that runs
+the application.
+
+**Precondition counted first:** `playwright` imports, `node` and `npx` are on PATH, and
+`chromium.launch(headless=True)` succeeded. The capability existed; nobody had checked.
+
+**One render of `https://bugcrowd.com/engagements/matlab-online` with the session cookie:**
+
+```text
+rendered chars : 163,115
+'In scope'     : 1
+'Out of scope' : 1
+'Target'       : 4
+'URL'          : 0
+```
+
+The body opens with `Dashboard / Engagements / Invites / Work / CrowdStream` — **the session is
+authenticated**, and the page is the real engagement view, not a shell.
+
+**The six negatives were correct and the conclusion drawn from them was wrong.** They
+established that the JSON endpoints do not serve scope. They did not establish that scope was
+unreachable; that needed one more instrument, and the instrument was already installed.
+
+### What the render also disclosed
+
+> Please verify your identity to enable submissions for this Engagement.
+
+So this account cannot submit to MATLAB regardless of scope. **Reading scope and being able to
+file against it are different permissions**, and only the first is now demonstrated.
+
+### What is left to do, concretely
+
+The rendered text shows the *Details* tab. Scope sits behind its own tab. The next step is to
+select it in the same session and extract the target list — a DOM interaction, not a new
+protocol. That is a bounded piece of work now, where last round it was an open question.
+
+### The lesson, stated plainly
+
+The objective carried Bugcrowd as "未解決の課題" for thirty-six rounds. It was not unresolved
+because the problem was hard. It was unresolved because every attempt used the same kind of
+tool, and the failure of that tool was read as a property of the target. **That is lesson 25
+again — one refusal is not a fact about the artefact — and this time it cost thirty-six
+rounds instead of one.**

@@ -246,3 +246,11 @@ lessons:
     guard: tests/unit/test_alloccopy.py
     recurrence: 1
     absorbed: true
+  - id: the-tool-that-failed-is-not-the-target
+    name: 失敗した道具は対象についての事実ではない
+    read: 6つのHTTP経路が失敗したことを、スコープは取得不能という結論として読むこと
+    meant: Bugcrowdのスコープを36ラウンド『未解決』として持ち越した。Playwrightで1回描画したら In scope も Target も出た。能力は既にインストールされていたが、誰も確認していなかった
+    countermeasure: 同じ種類の道具で繰り返し失敗したら、対象ではなく道具の種類を変える。前提（この場合はヘッドレスブラウザの有無）を、諦める前に数える
+    guard: tests/unit/test_packet_freshness.py
+    recurrence: 1
+    absorbed: true
