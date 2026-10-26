@@ -105,21 +105,26 @@ def test_advance_never_skips_a_stage():
     assert result.reached is Stage.RENDERED
     assert result.blocked_at is Stage.SUBMITTED
 
-def test_the_real_findings_stop_before_submission():
-    # The two reports this project actually wrote are rendered but not filed.
+def test_the_two_filed_reports_reach_submitted():
+    # Both were filed on 2026-10-27, attested by YG. This test used to assert the
+    # opposite, because at the time neither had been sent. A test that pins a state
+    # instead of an invariant has to be rewritten when the state changes -- the
+    # invariant here is that a filed report carries some reference AND that a
+    # reference nobody supplied stays unmeasured.
     import json
     from pathlib import Path
 
     for name in ("xstream-record-converter", "marionnaud-bundle-key"):
         path = Path("kataha/knowledge/findings") / f"{name}.json"
-        if not path.exists():
-            continue
         finding = Finding.from_dict(json.loads(path.read_text(encoding="utf-8")))
         target = (pipeline.GITHUB_ADVISORY if finding.platform == "github"
                   else pipeline.INTIGRITI)
         result = pipeline.advance(finding, target)
-        assert result.reached is Stage.RENDERED
-        assert result.blocked_at is Stage.SUBMITTED
+        assert result.reached is Stage.SUBMITTED
+        # The reference is an attestation, not an identifier.
+        assert finding.submitted_ref.startswith("attested:")
+        assert "the report can be located again by its reference" in finding.not_established
+
 
 
 def test_a_zero_score_still_passes_the_scored_gate():
