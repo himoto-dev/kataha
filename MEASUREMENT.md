@@ -634,3 +634,53 @@ invariant now returns `None` when no total is declared.
 The second version read `sort=reference` as an empty list, because the probe caught
 every exception and returned `[]`. It was a 400. An error read as an absence, for the
 fifteenth time in this project.
+
+## A listing of 144 records exposes 104 or 106 of them per sweep
+
+`/sales-portal-cms/public/Superdrug/sales-portal/asset/search` permits exactly one
+sort key. A rejected sort returns 400 carrying the permitted list:
+
+```json
+{"status":400,"message":"Validation failed for ... PublicController.searchFiles(...)",
+ "errors":[{"codes":["ValidSorts.sort"],
+            "arguments":[..., ["priority"], ...],
+            "defaultMessage":"One or more sort options were not recognised"}]}
+```
+
+`priority` is the only permitted key. `reference` -- the only field the payload
+actually contains -- is **not** sortable, and `priority` is not in the payload
+either, so the order is computed from an internal value. That value ties.
+
+Six consecutive sweeps at `pageSize=25`, each fetching 176 records:
+
+| sweep | distinct | union |
+|---|---|---|
+| 1 | 104 | 104 |
+| 2 | 106 | 144 |
+| 3 | 104 | 144 |
+| 4 | 106 | 144 |
+| 5 | 104 | 144 |
+| 6 | 106 | 144 |
+
+The union **saturates at 144** after the second sweep and never grows again, so the
+collection holds 144 records. Each sweep exposes 104 or 106 of them -- **72 to 74%**
+-- alternating between exactly two orderings rather than varying freely. Which ~38
+records are missing depends on which ordering the server happens to produce.
+
+Ascending and descending sweeps confirm the tie independently: 105 distinct against
+104, with 42 references only in ASC and 41 only in DESC, union 146.
+
+### What a client experiences
+
+Paging through this listing yields a different subset each pass, with no error and
+no indication of truncation. A client cannot enumerate the collection and cannot
+distinguish a complete result from a partial one. The class is logic, the severity
+low: content is lost, no boundary is crossed.
+
+### The measurement that had to be repaired
+
+The first version of this check compared the distinct count against the summed count
+and called the difference a violation -- two different quantities, and no total is
+declared anywhere in the response. The second version read a 400 as an empty list,
+because the probe caught every exception and returned `[]`. Both were mine, and both
+were caught by re-measuring before believing the result.
