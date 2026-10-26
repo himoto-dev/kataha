@@ -302,3 +302,28 @@ page, which is the precondition for anything else being worth a request.
 
 The pattern is general: the same engine found nothing on the hardened production
 estate and found a live API within one round of reaching the test estate.
+
+
+## 7.7% of the named scope is a test environment
+
+Reading 569 assets from 22 programmes across two platforms:
+
+| marker in the name | assets | share |
+|---|---|---|
+| acceptance / test / uat / stage | 44 | 7.7% |
+| api | 26 | 4.6% |
+| admin / backoffice / hac | 4 | 0.7% |
+| infrastructure (mail, vpn, jenkins) | 2 | 0.4% |
+
+They are not spread evenly. Port of Antwerp had 24, Uphold 13, Visma 8, Infomaniak 7.
+Nineteen of the 42 programmes opened could not be tested at all because their policy
+forbids automated requests, so the real share is somewhere above this.
+
+The number matters because of what happened when the engine followed it. Three rounds
+on superdrug's production estate produced nothing: every host was a static front end
+with a catch-all. One round on Port of Antwerp's acceptance names produced a live
+Tomcat API behind a 401.
+
+A marker is a hint, not a finding, and a name without one may still be interesting.
+But when half the named scope of the internet's bounty programmes says "test" in the
+hostname, that is where a researcher's first hours belong.
