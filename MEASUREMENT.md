@@ -1550,3 +1550,55 @@ report that cannot pay.
 
 That is the distinction this round is actually about: **severity and value are different
 questions.** A finding can be true, verified, and still not worth a submission.
+
+## 128 programmes untouched, and the top of the list is not reachable
+
+Twenty of 148 Intigriti programmes had ever been probed. All 128 remaining offer a bounty.
+Ranked by reward ceiling:
+
+| handle | ceiling | state |
+|---|---|---|
+| `captureourflag` | 51,337 | Open — CTF format, not a vulnerability hunt |
+| `altera` / `amd` | 30,000 | **Suspended** |
+| `arm` | 20,000 | Open |
+| `trustedfirmware` | 20,000 | **Suspended** |
+| `nvidiapublicbugbounty`, `capitalcom`, `grafanaossbbp`, `bmwgroup-automotive`, `privatebankdelen`, `yahoo`, `dropbox` | 15,000 | mixed |
+
+Three of the top six are suspended, and `captureourflag` is a capture-the-flag event rather
+than a target. That leaves `arm` at 20,000 as the first real candidate.
+
+### Arm is a source and firmware audit, not a web target
+
+Its whole scope is two assets:
+
+```text
+Firmware: Mali Command Stream Frontend (CSF) Firmware   mali_csffw.bin
+Software: Mali GPU Kernel Driver                        mali_kbase.ko
+```
+
+> Only vulnerabilities that are exploitable through userspace mapped Command Buffers,
+> and/or Kbase syscalls available to unprivileged userspace attackers (in EL0) are in scope.
+
+That is precisely the work this project's CVE corpus and source-audit tooling were built
+for -- 3,418 advisories, 19 patterns, `sourceaudit`, `taintscan`, `callgraph`, `siblings`.
+It is also the work that produced the XStream finding.
+
+### And the artefacts are not reachable
+
+```text
+GET https://developer.arm.com/downloads/-/mali-drivers/                -> 403
+GET https://developer.arm.com/downloads/-/mali-drivers/kernel-drivers  -> 403
+```
+
+Two requests, both refused before any content. Whether that is a bot rule or an
+account gate is not something a third request would settle.
+
+So the round ends here, and the reason is recorded rather than the finding. Arm is a
+legitimate next direction and it needs an account or a browser session to obtain
+`mali_kbase` — the same dependency as the BDES account: **an artefact only YG can supply.**
+
+### What this round is worth
+
+Not a finding. A ranked map of what is left, and one candidate moved from "promising" to
+"blocked on an artefact I cannot fetch". That is the difference between a round that
+looked busy and a round that narrowed the search.
