@@ -92,6 +92,13 @@ def judge(path: str, status: int | None, body: str, baseline_body: str,
     if status in (401, 403):
         # Refused, but with a response of its own, so the route is handled.
         return SoftVerdict(path, status, True, "refused with its own body", ratio)
+    if status in (405, 400, 422):
+        # Method Not Allowed, Bad Request and Unprocessable Entity are all answers
+        # from a route that exists. my.account.posti.fi returned
+        # 405 {"detail":"Method 'GET' is not supported."} for three API paths and the
+        # judge called them absent because 405 was not in its list -- the strongest
+        # possible evidence of existence read as absence.
+        return SoftVerdict(path, status, True, "wrong method or input, route exists", ratio)
     if 200 <= status < 400:
         return SoftVerdict(path, status, True, "differs from the catch-all", ratio)
     return SoftVerdict(path, status, False, "status " + str(status), ratio)
