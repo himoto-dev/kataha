@@ -2092,3 +2092,80 @@ the first. **The arithmetic is real; the reachability is not.**
 
 The tool that found it — `alloccopy`, comparing the allocation expression with the copy
 length — found something the previous check could not see at all. That is the durable part.
+
+## The EL0-facing surface of Mali Kbase is hardened, and that is a measurement
+
+Moving from the firmware parse (which EL0 cannot feed) to the surface EL0 actually
+controls: ioctls and user copies.
+
+### Counted first
+
+| surface | count |
+|---|---|
+| ioctl dispatch cases in `mali_kbase_core_linux.c` | 61 |
+| padding-check functions in `mali_kbase_ioctl_helpers.h` | 112 mentions |
+| `copy_from_user` / `copy_to_user` sites across the tree | 69 |
+| `size_mul` call sites (the kernel's checked multiply) | 17 |
+
+### What the helpers do
+
+```c
+BUILD_BUG_ON(sizeof(param) != _IOC_SIZE(cmd));
+err = copy_from_user(&param, uarg, sizeof(param));
+err = check_padding_##cmd(&param);
+```
+
+The size comes from the local type, not from the ioctl number, and the mismatch is a
+compile error. The padding check is generated per ioctl so uninitialised tail bytes cannot
+be echoed back to userspace.
+
+### What softjobs does with a user-supplied count
+
+`kbase_ext_res_prepare` reads `count` from a user pointer, and every step is guarded:
+
+```c
+if (copy_from_user(&count, &user_ext_res->count, sizeof(u64)) != 0)
+        return -EINVAL;
+if (!count || count > BASE_EXT_RES_COUNT_MAX)
+        return -EINVAL;
+copy_size = sizeof(*ext_res);
+copy_size += sizeof(struct base_external_resource) * (count - 1);
+ext_res = memdup_user(user_ext_res, copy_size);
+/* Overwrite the count with the first value incase it was changed after the fact. */
+ext_res->count = count;
+```
+
+The last line is a **TOCTOU defence written out in a comment**. The value the check approved
+is the value the caller gets.
+
+### And the scan for the shape that would be a bug
+
+```text
+user copies scanned: 25
+copies with a bare multiplication as the size: 0
+```
+
+Every multiplication-adjacent copy goes through `size_mul`, which is the kernel's own
+`check_mul_overflow` wrapper rather than something this tree invented. It is not defined in
+this tree at all, which is why a header-scoped search found zero definitions.
+
+### The honest limit on that number
+
+**25 of 69.** The scan splits on the last comma before the closing parenthesis, and nested
+parentheses defeat it — a copy whose size argument contains a call is skipped silently.
+
+That is the sixth time in this project that a count was smaller than it looked like it
+should be, and this time it was caught by asking why 25 and not 69. **The next tool here is
+a real C argument parser, not a better regex.**
+
+### What this round is worth
+
+Not a finding, and not a dead end either. It rules out the two largest classes on this
+surface — size mismatch in ioctl structs, and unchecked multiplication before a copy — with
+counted evidence rather than impression.
+
+**Where that leaves Mali:** the firmware parse is unreachable, the ioctl and softjob paths
+are defended. What has not been examined is the surface Arm names first — **user-mapped
+command buffers**, which the kernel validates before handing to firmware. That is where the
+next rounds go, and it is a different kind of read: the validation is on the *contents* of
+a shared buffer, not on the size of a copy.

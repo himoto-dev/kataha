@@ -238,3 +238,11 @@ lessons:
     guard: tests/unit/test_boundary_check.py::test_allocation_and_copy_must_agree
     recurrence: 1
     absorbed: true
+  - id: a-scan-that-parses-less-than-it-should
+    name: 走査が数えた数より少なく解析している
+    read: 25件走査して0件だったことを、25件が健全だったと読むこと
+    meant: user copy は69箇所あるのに走査は25件しか解析していなかった。入れ子の括弧が素朴な引数分割を壊し、警告なしに飛ばされていた
+    countermeasure: 走査は『何件見つけたか』と『何件あるはずか』を両方出す。差があれば、それは安全の証拠ではなく解析器の限界である。正規表現でCの引数を割らない
+    guard: tests/unit/test_alloccopy.py
+    recurrence: 1
+    absorbed: true
