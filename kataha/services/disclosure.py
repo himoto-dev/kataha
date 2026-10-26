@@ -150,6 +150,28 @@ def _fetch(host: str, path: str, limit: int = 20000, timeout: float = 7.0,
         return None, type(exc).__name__, {}, ""
 
 
+def source_mapping_url(script_body: str) -> str:
+    """The map a bundle names for itself, or empty when it names none.
+
+    The sweep used to guess: take each script URL and append ".map". That assumption
+    is wrong as often as it is right -- bundles name their map with a
+    sourceMappingURL comment, sometimes with a content hash, sometimes not a map at
+    all. Reading the comment replaces a guess with a fact and costs the same request.
+    """
+    import re as _re
+
+    if not script_body:
+        return ""
+    tail = script_body[-2048:]
+    match = _re.search(r"sourceMappingURL=([^\s*]+)", tail)
+    if not match:
+        return ""
+    target = match.group(1).strip().strip("\"'")
+    if target.startswith("data:"):
+        return "inline"
+    return target
+
+
 def script_urls(html: str, limit: int = 6) -> list[str]:
     """Script sources the page itself references, in order."""
     found = re.findall(r'(?:src|href)="([^"]+[.]js)"', html or "")
@@ -292,7 +314,22 @@ def inspect(host: str, paths: list[str] | None = None, delay: float = 1.0,
     time.sleep(delay)
     if include_source_maps and status_root == 200:
         for src in script_urls(html):
-            targets.append(src + ".map")
+            code, body, _h, _f = _fetch(host, src, limit=400_000, timeout=20.0,
+                                        user_agent=user_agent)
+            result.checked += 1
+            named = source_mapping_url(body) if code == 200 else ""
+            if named == "inline":
+                # The map is inside the bundle; nothing to fetch.
+                continue
+            if named and not named.startswith("http"):
+                targets.append(named if named.startswith("/") else "/" + named.lstrip("./"))
+            elif code == 200:
+                # Three live bundles -- superdrug, hyves, posti -- carried no
+                # sourceMappingURL comment at all, and their maps were found by
+                # appending .map. The comment is the better evidence when it exists
+                # and absent otherwise, so both are tried rather than one replacing
+                # the other.
+                targets.append(src + ".map")
     targets.extend(paths if paths is not None else PROFILES["full"])
 
     consecutive_failures = 0
