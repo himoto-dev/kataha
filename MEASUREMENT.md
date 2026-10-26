@@ -4339,3 +4339,50 @@ guessed at.
 No new target was touched. A rule that existed only as a sentence now exists as a function that
 takes a list of rows and returns two lists, and the next sweep that ignores it will have to do
 so deliberately.
+
+## api.infomaniak.com reflects any Origin with credentials on an authenticated endpoint
+
+The last promised technique — CORS on API hosts rather than on roots — produced a finding that
+the root sweep could not see, because on roots `check_cors` had a denominator but never the
+right endpoint.
+
+```text
+api scopes probed        85  (0 excluded)
+api hosts                77
+paths per host            /, /api, /v1, /api/v1
+requests                 308
+CORS hits                  1
+```
+
+### The hit, and the follow-up that matters
+
+```text
+/1/profile    401  ACAO=https://kataha-probe.invalid   ACAC=true
+/1/me         404  ACAO=https://kataha-probe.invalid   ACAC=true
+/2/profile    401  ACAO=-                              ACAC=-
+/1/countries  401  ACAO=-                              ACAC=-
+```
+
+**The first two reflect an arbitrary origin and allow credentials. The last two do not.** So the
+misconfiguration is not host-wide — it is specific to those routes, which is what makes it a
+finding rather than a framework default.
+
+`/1/profile` requires authentication (401), and on that same 401 it tells the browser that any
+origin may read the response with the user's cookies attached. **A logged-in user who visits a
+malicious page has that page able to read their profile response.**
+
+### The score, and the honest ceiling
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:N/A:N   ->  4.7  medium
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:N/A:N   ->  7.4  high   (if the profile is sensitive)
+```
+
+**4.7 is what can be defended.** What `/1/profile` returns to an authenticated caller was not
+measured — that needs a session, and reading a real user's profile is not something this
+project does. The claim `what the profile endpoint returns to an authenticated caller` is
+declared in `not_established`.
+
+If that response carries name, email or address, the vector is the second one and the finding
+is high. **The gap between 4.7 and 7.4 is one measurement the project cannot make without an
+account.**
