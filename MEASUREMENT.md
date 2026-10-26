@@ -3934,3 +3934,46 @@ Eighty scopes name a host that does not resolve. That is worth keeping: a declar
 hostname with no DNS record is either a stale scope entry or a **subdomain-takeover candidate**,
 and `webaudit.check_takeover` is written for exactly that shape. **It has never been run against
 a host that fails to resolve**, which is the precondition it needs.
+
+## Thirteen candidates over 156 hosts, with every denominator counted
+
+```text
+cors       applicable on  35 of 156   ->  0 candidates
+cookies    applicable on  91 of 156   ->  5 weak_cookie
+secrets    applicable on 133 of 156   ->  8 google_api_key
+takeover   applicable on 149 of 156   ->  0 candidates
+encoded    applicable on 133 of 156   ->  0 candidates
+```
+
+**Thirteen hosts carry a candidate.** The spread is the opposite of Bugcrowd's, where only
+two of five rules had a denominator worth reporting.
+
+### The negatives that now mean something
+
+`takeover` ran against **149 hosts** and found nothing. `encoded` against 133. `cors` against 35.
+**Those are real negatives over a real population**, not the `0 of 2` that round 122 had to
+apologise for. Three of the five rules can now be stated as findings of absence.
+
+### The positives, and why only one kind is worth chasing
+
+```text
+google_api_key   emag.vinci.com, ownit.se, portal.gofoodmerchant.co.id,
+                 shop.post.ch, www.onedoc.ch, www.vinci.com        (6 hosts, 8 hits)
+weak_cookie      myplutus.pinelabs.my, solutions-environnement.vinci.com,
+                 trm.pinepaymentsolutions.com, www.midtrans.com,
+                 www.pinelabs.my, www.pinelabs.us                   (6 hosts, 5 hits)
+```
+
+**Six unrestricted Google Maps keys have now been found in this project and every one scored
+0.0.** `chime-qa` and `kinepolis` were verified by calling an enabled API with no Referer; the
+other four have not been verified, and the prior is that they behave the same. Under the rule
+that unpaid findings are not wanted, this class is recorded and not chased.
+
+The weak cookies are a different question — **`weak_cookie` is a Low, and six hosts is the
+first time this rule has fired at all.** What it flagged has not been read yet.
+
+### What the round did not do
+
+No path sweep. The three conventional paths (`/.env`, `/config.json`, `/api/Config`) have not
+been run against these 156 hosts, and that is the check that produced four of this project's
+five filed findings. **It is the obvious next move and it was not made.**
