@@ -3058,3 +3058,48 @@ Two things would move this, and both cost more than a round:
 
 **The second one is still the binding constraint**, and it is the same constraint as the five
 unfiled packets: nothing this project produces can be submitted by this project.
+
+## Zero candidates from five rules, and the zero does not mean clean
+
+`webaudit` holds five rules: CORS reflection with credentials, secrets in the served
+document, base64 credential pairs, cookies a network attacker could reuse, and subdomain
+takeover. Each of the eight answering hosts was sent one GET carrying
+`Origin: https://kataha-probe.invalid`, and all five rules were run over the observation.
+
+```text
+nvio.mx                            200  candidates=0
+onchain.cc                         200  candidates=0
+matlab.mathworks.com               200  candidates=0
+webmail.optusnet.com.au            200  candidates=0
+developers.retail.lightspeed.app   200  candidates=0
+payment-connectors.vendhq.com      200  candidates=0
+store.retail.lightspeed.app        200  candidates=0
+klaviyo.com                        200  candidates=0
+```
+
+**Eight hosts, five rules, zero candidates — and that is not a clean bill of health.**
+
+### Why the zero is not a measurement of the hosts
+
+Every rule has a precondition this sweep did not check:
+
+| rule | needs | did the sweep establish it fired? |
+|---|---|---|
+| `check_cors` | the response to reflect the probe Origin | no |
+| `check_cookies` | a `Set-Cookie` on the response | no |
+| `check_takeover` | a body carrying the unclaimed-resource shape | no |
+| `scan_secrets` | a document large enough to hold one | only where the body was read |
+| `scan_encoded_credentials` | a base64-shaped value | no |
+
+**Zero candidates means no rule fired, not that no rule applied.** The difference matters:
+a host that sets no cookie cannot fail the cookie rule, and reporting it as clean would be
+the same error as reading an empty search as an absent feature.
+
+### The check that would settle it
+
+Count, per rule, how many observations satisfied its precondition, and report candidates as
+a fraction of *those*. `0 of 3 cookies checked` and `0 of 8` are different statements, and
+only the first one is about the hosts.
+
+That is the next piece of work, and it is the same shape as every correction in this
+project: **the denominator decides what the numerator means.**
