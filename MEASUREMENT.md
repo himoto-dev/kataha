@@ -2818,3 +2818,46 @@ substring.
 
 Two rounds in a row have ended with the same correction at a different layer: the structure
 carries the classification, and a keyword search over its text does not.
+
+## Twenty-three web-testable rows, counted by the page's own labels
+
+The tags column declares the testing type. Reading it — instead of matching keywords — gives
+a number that means what it says:
+
+```text
+bitso-mbb-og         in=  8  web=  2   nvio.mx, onchain.cc
+launchdarkly-mbb-og  in=  6  web=  0
+matlab-online        in=  1  web=  1   matlab.mathworks.com
+openai-safety        in=  4  web=  2   *.openai.com, openai.com
+etoro-mbb-og         in=  8  web=  0
+optus-mbb-og         in=168  web=  6   webmail.optusnet.com.au, gateway.optus.com.au/api/..., Naasapi...
+moovit-mbb-og        in=  4  web=  0
+lightspeed-retail    in=  6  web=  3   developers.retail.lightspeed.app, payment-connectors.vendhq.com, store...
+klaviyo-og           in= 51  web=  9   myklpages.com, a.klaviyo.com/api, klaviyo.com
+```
+
+**Six of nine programmes have at least one row tagged Website Testing or API Testing.
+Twenty-three such rows in total.**
+
+The tag distribution on Optus shows why this is the right instrument: 168 in-scope rows,
+of which **123 are Network Testing** and only 6 are Website or API Testing. A keyword count
+had reported 13 web-like there; the page says 6, and the page is the authority.
+
+### Three of the nine are unreachable to this tooling, and now known to be
+
+`launchdarkly-mbb-og`, `etoro-mbb-og` and `moovit-mbb-og` have zero web-tagged rows. Moovit's
+own scope text says *Every Web App is Out Of Scope*. **No request was needed to learn that.**
+
+That is the value of reading the declaration: three programmes removed from the plan without
+touching them.
+
+### What is still unmeasured
+
+The 23 rows are **names**, not yet loaded hosts. `Klaviyo Hosted Pages - myklpages.com` carries
+a display name and a domain in one cell; `*.openai.com` is a wildcard; `Naasapi.optus.com.au`
+has no scheme. Turning rows into probe targets is the next step, and it needs the same care:
+a row is a target only when its pill says in scope and its tag says Website or API Testing,
+and the host inside it still has to be extracted from the display text.
+
+Three layers now, each caught by the layer below being asked instead of guessed: pill for
+scope, tag for type, and — next — the cell for the host.
