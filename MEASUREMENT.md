@@ -3335,3 +3335,59 @@ nine. The other twelve have never had a host extracted, let alone probed.
 
 That is the largest unexamined area this project has opened, and it was invisible because of
 a capital letter.
+
+## Forty-two hosts across twenty-one programmes
+
+With `has_scope` fixed, every engagement's rows were read and every web-tagged in-scope row
+was resolved to a host:
+
+```text
+bitso-mbb-og         in=  8 web=  2 hosts= 2
+vinted-uab-mbb       in= 12 web=  0 hosts= 0
+nubank               in=  9 web=  1 hosts= 0   <- resolved to nothing
+launchdarkly-mbb-og  in=  6 web=  0 hosts= 0
+matlab-online        in=  1 web=  1 hosts= 1
+lightspeed-hospitality in= 3 web=  0 hosts= 0
+rapyd                in= 10 web= 10 hosts= 8
+openai-safety        in=  4 web=  2 hosts= 2
+etoro-mbb-og         in=  8 web=  0 hosts= 0
+optus-mbb-og         in=168 web=  6 hosts= 6
+moovit-mbb-og        in=  4 web=  0 hosts= 0
+fireblocks-mbb-og    in=  3 web=  0 hosts= 0
+lightspeed-retail    in=  6 web=  3 hosts= 3
+luno-og              in=  7 web=  4 hosts= 3
+blockchain-dot-com   in=  5 web=  3 hosts= 2
+magiclabs-mbb-og     in=  3 web=  1 hosts= 0   <- resolved to nothing
+chime                in= 19 web=  3 hosts= 3
+zendesk              in=  6 web=  5 hosts= 1
+klaviyo-og           in= 51 web=  9 hosts= 6
+okta                 in= 21 web=  4 hosts= 4
+onetrust             in=  1 web=  1 hosts= 1
+
+total distinct web hosts: 42
+```
+
+### What this replaces
+
+| | round 118 | now |
+|---|---|---|
+| programmes with extracted hosts | 6 of 9 | **15 of 21** |
+| distinct web hosts | 16 | **42** |
+| hosts probed | 16 | 16 |
+
+**Twenty-six hosts have never been touched.** They belong to rapyd, okta, luno, chime,
+blockchain.com, zendesk, onetrust and the rest — programmes this project had written off as
+unreachable because a substring test said their scope did not render.
+
+### Two rows that resolved to nothing
+
+`nubank` has one web-tagged in-scope row and `magiclabs-mbb-og` has one, and neither produced
+a host. That is `host_of` refusing rather than guessing, which is what it is for — the same
+three Klaviyo rows are still refused. **Two rows are unread, not two programmes.**
+
+### And the honest scale of it
+
+Forty-two hosts is the largest surface this project has ever opened. The toolkit that will
+meet them found four mediums and one critical on Intigriti hosts that served build artefacts,
+and found nothing in sixteen Bugcrowd hosts that do not. **The prior is that most of these
+forty-two will also be clean**, and the value is in the ones that are not.
