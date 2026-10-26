@@ -66,7 +66,8 @@ class SoftVerdict:
 
 
 def judge(path: str, status: int | None, body: str, baseline_body: str,
-          threshold: float = 0.85, baseline_status: int | None = None) -> SoftVerdict:
+          threshold: float = 0.85, baseline_status: int | None = None,
+          shell_body: str = "") -> SoftVerdict:
     """Decide whether a response describes a path that exists.
 
     The baseline decides, not the status code. ccs.superdrug.com answers 403 with the
@@ -99,6 +100,15 @@ def judge(path: str, status: int | None, body: str, baseline_body: str,
         # judge called them absent because 405 was not in its list -- the strongest
         # possible evidence of existence read as absence.
         return SoftVerdict(path, status, True, "wrong method or input, route exists", ratio)
+    if 200 <= status < 400 and shell_body:
+        # www.superdrugmobile.com answers every client route with the same 661-byte
+        # shell: /, /register/ and /activate are byte-identical. Against a 404
+        # baseline all three looked like findings. A 200 that reproduces the
+        # application shell is a client-side route, not a server endpoint.
+        if similarity(body, shell_body) >= threshold:
+            return SoftVerdict(path, status, False, "the application shell, not a route",
+                               similarity(body, shell_body))
+
     if 200 <= status < 400:
         # my.account.posti.fi/api/preverifyemail answered 200 with Content-Length 0
         # and no content type. The route exists and carries no data, which is not

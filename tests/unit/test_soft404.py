@@ -112,3 +112,36 @@ def test_the_baseline_outranks_a_successful_status():
 def test_a_200_that_differs_from_the_baseline_is_real():
     v = judge("/real", 200, ABOUT, DENY)
     assert v.exists is True
+
+
+SHELL = (
+    "<!doctype html><html><head><title>Home</title></head>"
+    "<body><div id=root></div><script src=/x.js></script></body></html>"
+)
+NOT_FOUND = "<html><body>404 Not Found</body></html>"
+
+
+def test_a_200_that_reproduces_the_shell_is_a_client_route():
+    """www.superdrugmobile.com: /, /register/ and /activate are one 661-byte shell.
+
+    Against a 404 baseline all three read as findings. The shell is the baseline
+    that settles it.
+    """
+    verdict = judge("/activate", 200, SHELL, NOT_FOUND, shell_body=SHELL)
+    assert verdict.exists is False
+    assert "shell" in verdict.reason
+
+
+def test_a_200_that_differs_from_the_shell_is_still_a_route():
+    verdict = judge("/api/data", 200, '{"a":1}', NOT_FOUND, shell_body=SHELL)
+    assert verdict.exists is True
+
+
+def test_without_a_shell_the_verdict_is_unchanged():
+    assert judge("/activate", 200, SHELL, NOT_FOUND).exists is True
+
+
+def test_an_empty_200_is_not_mistaken_for_the_shell():
+    verdict = judge("/api/empty", 200, "", NOT_FOUND, shell_body=SHELL)
+    assert verdict.exists is True
+    assert "no body" in verdict.reason

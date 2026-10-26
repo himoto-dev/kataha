@@ -58,10 +58,16 @@ def test_a_plain_refusal_without_edge_markers_still_means_a_route(monkeypatch):
     assert [r.path for r in result.found] == ["/admin"]
 
 
-def test_the_baseline_is_requested_once_before_the_paths(monkeypatch):
+def test_the_baseline_and_the_shell_are_requested_before_the_paths(monkeypatch):
+    """Two setup requests, then one per path.
+
+    The baseline answers "what does this site say to everything"; the shell answers
+    "what does a client route look like". Both are needed, and both are paid once.
+    """
     result, fake = _run(monkeypatch, {}, ["/a", "/b"])
     assert fake.calls[0].startswith("/kataha-nonexistent")
-    assert fake.calls[1:] == ["/a", "/b"]
+    assert fake.calls[1] == "/"
+    assert fake.calls[2:] == ["/a", "/b"]
 
 
 def test_a_failed_baseline_stops_the_probe(monkeypatch):

@@ -97,12 +97,21 @@ def probe(host: str, paths: list[str], delay: float = 1.0,
     result.baseline_status = status
     result.baseline_bytes = len(body)
 
+    # The site's own front page. On a single-page application every client route
+    # answers with this exact document, so a 200 that reproduces it is a route the
+    # browser renders, not an endpoint the server serves. Without this, a 404
+    # baseline makes every client route look like a finding -- which is what
+    # happened to /activate on www.superdrugmobile.com.
+    shell_status, shell_body, _ = _fetch(host, "/")
+    if shell_status is None:
+        shell_body = ""
+
     for path in paths:
         if path != marker:
             time.sleep(delay)
         code, payload, headers = _fetch(host, path)
         text = payload if isinstance(payload, str) else ""
-        verdict = judge(path, code, text, body)
+        verdict = judge(path, code, text, body, shell_body=shell_body)
         edge_class = classify(code, headers, text)
         exists = verdict.exists
         reason = verdict.reason
