@@ -1150,3 +1150,40 @@ the lever.
 
 1,020 of 3,951 probes carry a programme. The 2,931 without it are the rows written
 before the column existed, and they are now outnumbered by rows that can be traced.
+
+## The equation had a population of one, and its one case was normal
+
+`case_equivalent` was run against the hosts that carry both provenance and a recorded
+live path. That set is **six hosts**, and after requiring a canary that also answers
+200 -- needed to tell a resource from a fallback -- it is **one**.
+
+On that one host:
+
+```
+/static/js/2.320443c9.chunk.js.map   200  application/octet-stream  the map
+/static/js/2.320443c9.Chunk.js.map   200  text/html   2051B          the SPA shell
+/kataha-canary-case-9f21             200  text/html   2051B          the SPA shell
+```
+
+The flipped spelling is not a resource; it falls through to the shell, exactly like
+the canary. **A static file server being case-sensitive is correct behaviour**, and
+`case_equivalent` is the wrong equation for a file path -- it is only meaningful where
+two spellings are supposed to reach one handler, such as an API route.
+
+### Two things this round measured
+
+**The equation's population.** Before running a check, the number of hosts that
+satisfy its preconditions has to be counted. Here it was one. A result drawn from one
+host is an anecdote with a percentage sign on it.
+
+**The store's shape.** Of 560 hosts and 3,951 paths, only six carry both provenance
+and a live non-meta path. The reason is that `exists_flag` is almost always false --
+a sweep asks thirty conventional names and most answer nothing. So the population for
+any equation about *live resources* is a thin slice of the population for *hosts*, and
+the two were being confused.
+
+### What would make this equation useful
+
+Not more hosts. A larger set of live paths on hosts whose responses can be told apart
+from their fallback -- which means the equation needs to run where resources are
+plentiful, and that is inside an API, not at its edge.
