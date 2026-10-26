@@ -3530,3 +3530,50 @@ mistake finds nothing when that mistake is absent.**
 
 **Three of the four need something only YG can supply.** The fourth needs a target this
 project can log into, which is the same dependency.
+
+## The Chime key is scoped to map rendering, and the ceiling is confirmed
+
+Four Google APIs were tried with the key. Only one is enabled on its project:
+
+```text
+maps/api/js         200  served the library            <- enabled
+maps/embed/v1       403  not activated
+maps/api/staticmap 403  not activated
+maps/api/geocode    200  body: 'This API is not activated on your API project'
+maps/api/timezone   200  body: 'This API is not activated on your API project'
+```
+
+Note the last two: Google answers **HTTP 200** with an error body, so a status-code check
+alone would have read both as working keys. The body is the answer, and the body says no.
+
+**The key's project has the JavaScript Maps API and nothing else.** The impact is map-rendering
+quota, which is billing, and billing is what CVSS cannot price.
+
+### The finding is now complete
+
+| claim | held |
+|---|---|
+| both hosts serve a Google API key | true |
+| the two hosts serve the same key | true |
+| the key is unrestricted and usable by a third party | true |
+| the key reaches APIs beyond map rendering | **false** |
+| the key grants non-public map data | false |
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N   ->  0.0  none
+```
+
+Five claims, four measured, one refuted, one confirmed-and-bounded. **There is nothing left
+to measure on it**, and the score is the score.
+
+### What forty rounds of Bugcrowd produced
+
+| | |
+|---|---|
+| programmes opened | 21 of 21 |
+| web hosts extracted | 42 |
+| requests made | 113 |
+| findings | 1 class, 2 hosts, **0.0** |
+
+**One unpriced finding and a fully measured surface.** That is the honest return, and the
+next step is not another request — it is a submission, or a login.
