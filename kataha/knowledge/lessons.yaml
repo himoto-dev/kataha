@@ -109,3 +109,12 @@ lessons:
     guard: tests/unit/test_probe_scope.py
     recurrence: 1
     absorbed: true
+
+  - id: client-caused-failure
+    name: 自分の要求の不備を対象の性質として読む
+    read: 宣言長と受信長の不一致、空の応答
+    meant: "Accept: application/json を送って 406 を受け取り、その本文 0 バイトを対象の欠陷として記録した。対象は text/plain しか返さない"
+    countermeasure: "破れを見つけたら、まず自分の要求が妥当だったかを確かめる。同じ資源を別の要求でも読んで再現する"
+    guard: tests/unit/test_invariants.py::test_a_matching_length_holds
+    recurrence: 1
+    absorbed: true
