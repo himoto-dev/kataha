@@ -3577,3 +3577,42 @@ to measure on it**, and the score is the score.
 
 **One unpriced finding and a fully measured surface.** That is the honest return, and the
 next step is not another request — it is a submission, or a login.
+
+## Two refusals, two different reasons, and one of them is the blocker again
+
+The two web-tagged rows that resolved to no host were read:
+
+```text
+nubank          '*.nuinvest.com.br\nhttps://www.nuinvest.com.br/'   tags: Website Testing
+magiclabs-mbb   '██████████████'                                     tags: API Testing
+```
+
+**Nubank's refusal is correct and mundane.** The cell holds two distinct hosts — a wildcard
+and an apex — so `host_of` declined rather than picking one. Both are `.nuinvest.com.br` and a
+human would say the wildcard covers the apex, but the function does not guess and should not.
+
+**Magiclabs' refusal is not mundane.** The row's name is fourteen block characters. Bugcrowd
+served a redacted target name to this session.
+
+### What that means
+
+The platform withholds some scope detail from an account that has not verified its identity.
+The same message appears on every engagement page:
+
+> Please verify your identity to enable submissions for this Engagement.
+
+**So identity verification gates two things, not one:** filing a report, and seeing some
+programmes' targets at all. That reframes the blocker that has held for sixty rounds.
+
+It was being recorded as *"I cannot submit"*. It is also *"I cannot see"* — and the second
+part is new, measured this round, and it means the 42-host figure is a floor rather than a
+total. `magiclabs` has an API Testing row whose subject is invisible.
+
+### What it does not change
+
+No new host can be extracted from a redacted name, and guessing one would be the exact
+failure this project keeps paying for. **The row stays unread.**
+
+What it does is put a number on the invisible part: **1 of 21 programmes shows a redacted
+target to this account.** Whether others do is unmeasured — the redaction only becomes visible
+when a name fails to resolve, which is why it took until the last row to notice.
