@@ -1,0 +1,111 @@
+# Every entry here is a mistake this engine actually made, what it read, and what
+# the bytes actually meant. The list exists so that a new detector can be asked
+# which of these apply to it before it runs, and so that a lesson with no guard
+# fails the test suite instead of being rediscovered in the next round.
+
+# recurrence is how many separate times the same mistake was made before it was
+# written down. It is history and does not change; a lesson that keeps being made is
+# a fact about the past, not a status to fix.
+#
+# absorbed is whether a check now prevents the mistake. History cannot be edited, but
+# this can, and it is the only field that says whether the lesson is actually working.
+
+lessons:
+  - id: absent-read-as-present
+    name: 区別の不在を肯定的事実として読む
+    read: 応答が既定と違うこと
+    meant: 既定が何であるかを先に測らないと、違いは存在の証拠にならない
+    countermeasure: 既定（catch-all / シェル / 404）を同一ホストで1回測り、比較してから判定する
+    guard: tests/unit/test_soft404.py
+    recurrence: 3
+    absorbed: true
+
+  - id: catch-all-200
+    name: すべてに200を返す経路を発見と読む
+    read: status 200
+    meant: SPA はどの経路にも同じ殻を返す。200 は経路の存在を意味しない
+    countermeasure: アプリケーションシェルと一致する 200 は経路ではなくクライアントルート
+    guard: tests/unit/test_soft404.py::test_a_200_that_reproduces_the_shell_is_a_client_route
+    recurrence: 5
+    absorbed: true
+
+  - id: blanket-403
+    name: 一律の403を「経路は存在する」と読む
+    read: status 403 と独自本文
+    meant: WAF が全経路に同じ拒否を返しているだけだった
+    countermeasure: ベースラインが 403 のときは本文の一致で判定する。エッジ拒否は経路ではない
+    guard: tests/unit/test_soft404.py
+    recurrence: 2
+    absorbed: true
+
+  - id: wrong-method-means-absent
+    name: 405 を「存在しない」と読む
+    read: status 405 を非存在として扱った
+    meant: Method Not Allowed は経路が存在する最強の証拠だった
+    countermeasure: 405 / 400 / 422 は経路の存在として扱う
+    guard: tests/unit/test_wrong_method.py
+    recurrence: 1
+    absorbed: true
+
+  - id: empty-200-as-data
+    name: 空の200を「データがある」と読む
+    read: status 200 と本文の相違
+    meant: Content-Length 0 の 200 は経路の存在だけを示し、何も返していない
+    countermeasure: 本文が空の 200 は理由を分けて記録する
+    guard: tests/unit/test_wrong_method.py::test_an_empty_200_exists_but_carries_nothing
+    recurrence: 1
+    absorbed: true
+
+  - id: foreign-404
+    name: 別サーバーの404を自ホストの404と読む
+    read: status 404 で一律に処理した
+    meant: nginx の HTML 404 と JSON 404 は別のサーバー。同じ数字でも発信元が違う
+    countermeasure: 本文が既定と異なる 404 は別サーバーとして記録する
+    guard: tests/unit/test_soft404.py::test_a_404_from_a_different_server_is_named_as_such
+    recurrence: 1
+    absorbed: true
+
+  - id: substring-as-fact
+    name: 部分文字列の一致をシステムの事実として読む
+    read: 名前への部分一致（test, internal, password, token）
+    meant: test は latest に、internal は internal-error に一致した。文字の偶然だった
+    countermeasure: 名前ではなく、その資源が実際に何を返すかで判定する
+    guard: tests/unit/test_envmarker.py::test_latest_does_not_name_a_test_environment
+    recurrence: 4
+    absorbed: true
+
+  - id: version-of-the-wrong-thing
+    name: 別のものの版を対象の版として読む
+    read: ページ上の ver= のうち最初のもの
+    meant: jQuery 3.7.1 も imagesloaded 5.0.0 も WordPress の版ではない
+    countermeasure: コアと共に上がるファイルだけを版の根拠にする。曖昧なら何も言わない
+    guard: tests/unit/test_rescan.py::test_a_plugin_version_is_not_a_core_version
+    recurrence: 1
+    absorbed: true
+
+  - id: missing-required-parameter
+    name: 必須パラメータの欠落を「何も無い」と読む
+    read: 空配列の応答
+    meant: page が必須で、無いから空だった。行き止まりではなかった
+    countermeasure: 空の応答を見たら、まずソースで要求形を確認する
+    guard: tests/unit/test_endpoints.py
+    recurrence: 1
+    absorbed: true
+
+  - id: unset-read-as-negative
+    name: 未設定を否定として読む
+    read: None / 空文字 / 未取得
+    meant: 判定できなかったことを「問題なし」として扱っていた
+    countermeasure: 三状態（はい / いいえ / 判定できない）を必ず分ける
+    guard: tests/unit/test_sbom.py::test_an_unreadable_range_is_unknown_not_clean
+    recurrence: 6
+    absorbed: true
+
+  - id: permitted-host-refused
+    name: 許可されている対象を関所が拒否する
+    read: 手書きの文字列比較
+    meant: アセットはスキーム付き、ホストは素。テスト済みの実装があったのに使わなかった
+    countermeasure: 判定は一箇所に集約し、手書きの比較を書かない
+    guard: tests/unit/test_probe_scope.py
+    recurrence: 1
+    absorbed: true
