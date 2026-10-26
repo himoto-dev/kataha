@@ -113,3 +113,20 @@ def test_the_key_name_is_normalised_to_lower_case_for_reporting():
     source = "const PLATFORM_DEV_API_KEY = '4da23bb5da35c67ae251db13bfa0ba44';"
     found = scan_map(_map(["a.js"], [source]))
     assert found[0].key == "platform_dev_api_key"
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "The new password must not be the same as the old one",
+        "Uusi salasana ei voi olla sama kuin vanha",
+        chr(228) + chr(228) + chr(228) + "1",
+    ],
+)
+def test_a_sentence_is_not_a_credential(value):
+    """A translation string carries a space; a key does not."""
+    assert looks_like_credential(value) is False
+
+
+def test_the_prose_guard_does_not_reject_a_real_key():
+    assert looks_like_credential("ca3fa6dad2eedb6588d222ba9ac951ec") is True

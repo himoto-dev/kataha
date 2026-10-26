@@ -53,10 +53,28 @@ class Candidate:
         return "node_modules" in self.source or "/vendor/" in self.source
 
 
+def _is_prose(text: str) -> bool:
+    """A value with a space in it is a sentence, not a key.
+
+    my.account.posti.fi produced four "credentials" that were translation strings:
+    new_password_is_same_as_old_password: "The new password must not be the same as
+    the old one", and password: "aea1" from a demo page. A credential is an opaque
+    token; it does not contain a space, it does not contain letters outside ASCII,
+    and it does not end in a full stop.
+    """
+    if " " in text or "	" in text:
+        return True
+    if any(ord(ch) > 127 for ch in text):
+        return True
+    return False
+
+
 def looks_like_credential(value: str) -> bool:
     """Whether a matched value could be a credential rather than a label."""
     text = value.strip()
     if len(text) < 12:
+        return False
+    if _is_prose(text):
         return False
     if _PLACEHOLDER.match(text):
         return False

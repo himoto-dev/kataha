@@ -345,3 +345,34 @@ def summarise(results: list[Disclosure]) -> dict:
         "kinds": dict(kinds.most_common()),
         "errors": [r.error for r in results if r.error],
     }
+
+
+# A map is only worth fetching whole when it is small enough to hold. The largest
+# one that produced a real key was 19.8 MB; anything past this is almost certainly a
+# vendored bundle with nothing application-specific in it.
+MAX_MAP_BYTES = 40_000_000
+
+
+def scan_source_maps(hits: list[Hit], user_agent: str | None = None,
+                     max_bytes: int = MAX_MAP_BYTES) -> list:
+    """Fetch each source-map hit once and look inside it for credentials.
+
+    Kept separate from inspect() because a map is tens of megabytes and most contain
+    only vendored code. Running it on every map a sweep finds would be the expensive
+    half of the work for a rare payoff, so the caller decides when to pay.
+    """
+    from kataha.services.secretscan import scan_map
+
+    findings = []
+    for hit in hits:
+        if hit.kind != "source_map":
+            continue
+        status, body, _headers, _final = _fetch(
+            hit.host, hit.path, limit=max_bytes, timeout=45.0, user_agent=user_agent
+        )
+        if status is None or not body:
+            continue
+        for candidate in scan_map(body):
+            candidate.source = (candidate.source or "") + " @ " + hit.host + hit.path
+            findings.append(candidate)
+    return findings

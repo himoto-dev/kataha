@@ -10,7 +10,8 @@ from kataha.core.errors import AdapterError, ConfigError
 import time
 
 from kataha.services.disclosure import PROFILES
-from kataha.services.disclosure import inspect as inspect_disclosure, summarise as summarise_disclosure
+from kataha.services.disclosure import inspect as inspect_disclosure
+from kataha.services.disclosure import scan_source_maps, summarise as summarise_disclosure
 from kataha.services.surface import collect, measure, report
 from kataha.services.survey import AssetSurvey, summarise, survey_asset
 from kataha.services.policyparse import facts
@@ -53,6 +54,8 @@ def add_parser(sub) -> None:
     d.add_argument("--fresh", action="store_true",
                    help="re-probe paths that are already on record")
     d.add_argument("--store", default="state/probes.db")
+    d.add_argument("--scan-maps", action="store_true",
+                   help="fetch each source map and look for credentials")
     d.add_argument("--offset", type=int, default=0,
                    help="skip this many programmes, to walk the list")
     d.set_defaults(func=cmd_disclosure)
@@ -199,6 +202,7 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
             break
 
     results = []
+    secret_findings = []
     skipped = 0
     for host, meta in hosts.items():
         if not facts(meta["policy"]).allowed:
@@ -218,6 +222,10 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
         for hit in result.hits:
             probe_store.record(host, hit.path, hit.status, hit.bytes_read, hit.kind, True,
                          hit.snippet)
+        if args.scan_maps:
+            for candidate in scan_source_maps(result.hits,
+                                              user_agent=required_user_agent(meta["policy"])):
+                secret_findings.append((host, candidate))
         for path in result.rejected:
             probe_store.record(host, path, None, 0, "rejected", False)
         for path in pending:
@@ -248,6 +256,17 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
     print(f"on record: {store_counts['paths']} paths across {store_counts['hosts']} hosts, "
           f"{store_counts['interesting']} interesting ({store_counts['hit_rate']}%)")
     print(f"refused by policy: {store_counts['refused']} hosts")
+    if secret_findings:
+        print("")
+        app = [(h, c) for h, c in secret_findings if not c.is_vendor]
+        print(f"credential candidates in source maps: {len(secret_findings)} "
+              f"({len(app)} outside vendor code)")
+        for host, candidate in app[:20]:
+            print(f"  APP {host[:36]:<38} {candidate.key:<32} len={candidate.length} "
+                  f"prefix={candidate.prefix}")
+        for host, candidate in secret_findings:
+            if candidate.is_vendor:
+                print(f"  ven {host[:36]:<38} {candidate.key:<32} len={candidate.length}")
     if args.json:
         import json as _json
 
