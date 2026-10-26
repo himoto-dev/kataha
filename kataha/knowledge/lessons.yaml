@@ -230,3 +230,11 @@ lessons:
     guard: tests/unit/test_terms.py
     recurrence: 1
     absorbed: true
+  - id: a-check-must-measure-the-right-question
+    name: 検査は正しい問いを測らなければならない
+    read: memcpy の行に算術式があれば境界検査と読むこと
+    meant: 383ファイルで1件、しかも偽陽性。確保サイズと書き込みオフセットが同じ式で、コピー長は定数だった。カーネルCは長さを変数に入れてからコピーするので、この規則は構造的に発火しない
+    countermeasure: 検査を書くときは『何が近くにあるか』ではなく『何と何が一致すべきか』を測る。確保とコピーの長さが同じ式かを比べる。発火率が極端に低いときは、コードが健全なのではなく規則が盲目である可能性を先に疑う
+    guard: tests/unit/test_boundary_check.py::test_allocation_and_copy_must_agree
+    recurrence: 1
+    absorbed: true

@@ -1879,3 +1879,141 @@ advisory names does not exist under that name in g25p0.
 That is three-state territory: the function is **absent**, which is not the same as
 "the bug is absent". It was renamed, split, or absorbed into another path. Locating where
 its logic went is the next step, and it is not something to claim without looking.
+
+## sourceaudit on 383 Mali files: one candidate, and it is wrong
+
+```text
+files scanned: 383
+candidates:    1
+  boundary_missing  csf/mali_kbase_csf_firmware_core_dump.c:372
+```
+
+One hit in 383 files is not a good sign. Either the code is clean, or the check is looking
+for the wrong shape.
+
+### The candidate
+
+```c
+note_name_sz = strlen(name) + 1;
+note_sz = sizeof(struct elf32_note) + roundup(note_name_sz, 4) +
+          sizeof(struct elf_prstatus32);
+note = kmalloc(note_sz, GFP_KERNEL);
+if (!note)
+        return 0;
+...
+memcpy(note + 1, name, note_name_sz);
+memcpy((char *)(note + 1) + roundup(note_name_sz, 4), prs, sizeof(*prs));
+```
+
+**False positive.** The allocation size and the write offset are computed from the same
+expression, and the copied length is `sizeof(*prs)`, a compile-time constant. The write
+lands inside the buffer by construction. `name` is a fixed string at every call site.
+
+### Why the check cannot see that
+
+`_check_boundary` fires when a copy call and an arithmetic expression share a line:
+
+```python
+if not _C_COPY.search(line):   continue
+if not _C_ARITH.search(line):  continue
+```
+
+It measures **the presence of arithmetic near a copy**. It does not measure **whether the
+arithmetic in the copy is the same arithmetic as the allocation**. Those are different
+questions, and the second is the one that decides whether the copy is bounded.
+
+### And the shape it misses entirely
+
+Kernel C does not put its arithmetic on the copy line. It computes a length, stores it,
+checks it, and copies later:
+
+```c
+len = nents * stride;
+if (len > limit) goto bad;
+memcpy(dst, src, len);
+```
+
+The copy line holds `len` and no arithmetic, so the rule never fires. **The one class of
+defect this tool exists to find is the class it structurally cannot see in kernel code.**
+
+### What this round is worth
+
+A negative result with a mechanism. The tool's hit rate on kernel C is 0.26% (1 in 383),
+and the single hit is wrong. That is not a reason to distrust the finding it produced on
+the web targets — it is a reason to stop using it on this target until the check compares
+allocation to copy rather than looking for arithmetic nearby.
+
+## A check that asks the right question, and what it found
+
+The old boundary check fired once in 383 files and was wrong. It asked whether arithmetic
+appeared near a copy. `kataha/services/alloccopy.py` asks whether **the length handed to
+the copy derives from the same expression that sized the buffer**. That question is
+answerable and it is the one that decides whether a copy is bounded.
+
+Two things had to be handled that the old check ignored:
+
+- **Continuation lines.** Kernel C wraps long expressions, and `note_sz = a + b +` on one
+  line with `c;` on the next is invisible to a per-line parse. Statements are joined first.
+- **Name resolution.** `len = nents * stride; ... memcpy(dst, src, len);` is bounded, and
+  only substituting `len` back to its expression shows that.
+
+### Result on the Mali tree
+
+```text
+candidates: 2, both in csf/mali_kbase_csf_firmware.c
+  978  buffer 'metadata' sized by 'allocation_size', filled with 'name_len'
+  982  buffer 'metadata' sized by 'allocation_size', filled with 'data_size'
+```
+
+Both are in `parse_timeline_metadata_entry`:
+
+```c
+const u32 data_start = entry[0];
+const u32 data_size = entry[1];
+const u32 data_end = data_start + data_size;      /* u32 addition */
+...
+if (data_end > fw->size) {                        /* wraps, so it passes */
+        return -EINVAL;
+}
+metadata = kmalloc(allocation_size, GFP_KERNEL);
+...
+memcpy(metadata->data, fw->data + data_start, data_size);
+```
+
+**Established by reading:** the bound is the sum of two firmware-supplied `u32` fields, the
+sum can wrap, and the copy that follows uses the un-wrapped `data_start`. `size` is
+checked only for a lower bound at the dispatcher.
+
+**Not established:** whether this is reachable.
+
+### Why that matters more than the defect
+
+The parse runs when the firmware is loaded — device probe, module init. Arm's scope is
+explicit: *"Only vulnerabilities that are exploitable through userspace mapped Command
+Buffers, and/or Kbase syscalls available to unprivileged userspace attackers (in EL0) are in
+scope."*
+
+A wrapped `data_end` needs a crafted firmware image, and the firmware is loaded by a
+privileged path. **If that is the only route, the defect is out of scope**, however real the
+arithmetic is.
+
+### The pipeline says the same thing
+
+```text
+discovered   ok
+hypothesised ok
+measured     ok
+remediated   ok
+scored       BLOCKED  no cvss vector
+```
+
+It stops at `scored` because there is no vector, and there is no vector on purpose.
+**A severity for an unreachable defect is a number attached to nothing.** The finding sits
+at `remediated` with its reachability declared as unmeasured, which is the honest state and
+the one the gate enforces.
+
+### What the round is worth
+
+The tool found a real code shape that the previous check could not see, in the file the
+programme's own scope names. Whether it is a vulnerability depends on a question I have not
+answered, and that question is now the only thing standing between this and a report.
