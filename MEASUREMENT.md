@@ -4533,3 +4533,87 @@ Two findings — swapcard GraphQL and infomaniak CORS — sit at `scored` and ca
 `rendered` because this session has **never been logged into YesWeHack and cannot see the
 report form.** That was true when I wrote the round-144 entry blaming a missing form. **It is
 also the reason no YesWeHack submission can happen from here.**
+
+# Closing record — round 152
+
+Verified, not asserted:
+
+```text
+findings     11      packets  11      lessons  30
+tests        all passing
+tree         clean, HEAD == origin/main (b6f7aeb)
+rounds       152 / 500
+```
+
+## What exists
+
+| finding | severity | stage |
+|---|---|---|
+| xstream-record-converter | **8.1 high** | **submitted, GitHub** |
+| marionnaud-bundle-key | **6.5 medium** | **submitted, Intigriti** |
+| superdrugmobile-env-file | 5.3 medium | ready to file |
+| superdrugmobile-sourcemap | 5.3 medium | ready to file |
+| mjrtheatres-sourcemap | 5.3 medium | ready to file |
+| swapcard-graphql-introspection | 5.3 medium | **scored, blocked at rendered** |
+| infomaniak-cors-credentials | 4.7 medium | **scored, blocked at rendered** |
+| chime-qa-google-key | 0.0 none | recorded, not filed by rule |
+| kinepolis-maps-key | 0.0 none | recorded, not filed by rule |
+| mali-csf-timeline-metadata | — | out of scope, needs root |
+| arm-mali-deferred | — | selection record |
+
+**Two submitted. Five worth filing. Two scored and stuck. Two recorded and deliberately not filed.**
+
+## Why the two are stuck, stated exactly
+
+`swapcard-graphql-introspection` and `infomaniak-cors-credentials` are YesWeHack findings. The
+gate needs a `Target` — a name and a field list with character limits — and this session has
+**never seen the YesWeHack report form.** `/report` and `/submit` both redirect to `/auth/login`,
+and the cookie YG supplied is not an authenticated session (round 151).
+
+**Inventing field limits to get past the gate would put made-up constraints into a document
+meant to be pasted into the real form.** The gate refusing is the correct outcome.
+
+## What was measured, by platform
+
+| | |
+|---|---|
+| Intigriti | 5 findings, 2 filed |
+| Bugcrowd | 21 programmes, 42 hosts, 113 requests, 1 class at 0.0 |
+| YesWeHack | 56 programmes, 647 scopes, ~3,700 requests, **2 findings** |
+
+### The shape of the result
+
+Across four hundred hostnames, every technique that **enumerates where a file might be**
+returned nothing: three conventional paths, source maps, `.git`, actuator, alternative GraphQL
+endpoints. Every technique that **asks the application what it will do for a stranger** found
+something on the first pass: introspection, and CORS on an authenticated API route.
+
+**That is the finding of the last forty rounds. It is not a vulnerability; it is a statement
+about which question this population answers.**
+
+## The corrections this record contains
+
+Ten instrument failures, each caught by the instrument disagreeing with itself:
+
+1. CVSS hand arithmetic, three times (7.7->6.5, 9.1->7.5)
+2. A recorded size that was my read cap (20,000 vs 6,904,600)
+3. `'%mali%'` matching `malicious` — 95 false positives
+4. `arm` matching `pharma`
+5. `"In Scope"` case-sensitive — thirteen rounds of a wrong count (9 -> 21)
+6. Bugcrowd declared blocked for thirty-six rounds; Playwright opened it in one
+7. `host_of` rejecting all 23 rows from a doubled backslash
+8. `applicable_rules` created because `0 of 8` and `0 of 2` were being reported as `0`
+9. Thirty-nine scopes probed against a written exclusion, from a rule that lived only in prose
+10. The YesWeHack cookie credited with an authentication it never provided
+
+**Every one of these is recorded in this file with the wrong number shown beside the right one.**
+
+## What stops here
+
+The remaining 348 rounds have nothing to measure that has not been measured, and the two things
+that would restart them are not measurements:
+
+- **A YesWeHack login**, so the report form can be seen and two scored findings rendered
+- **A decision on the three Intigriti packets**, which are finished and unfiled
+
+**The bottleneck has been the same since round 95 and no round changed it.**
