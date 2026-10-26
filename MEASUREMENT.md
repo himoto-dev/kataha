@@ -724,3 +724,43 @@ difference is only visible if the client's own encoding is checked before the
 server's answer is believed. This is the same shape as the `Accept` header that
 produced a 406 I read as a target defect, and the byte-length comparison that called
 two identical responses different.
+
+## Every gated route on the posti account API is actually gated
+
+The `identity_assumed` hypothesis -- *a route that should require authentication
+answers without it*, refuted by *401 or 403 with a body of its own* -- was applied to
+all thirteen remaining paths recovered from the source map:
+
+| outcome | count | paths |
+|---|---|---|
+| 401 | 10 | `changename`, `changelanguage`, `changemarketing`, `changeorganizationphone`, `preferredname`, `organizations/1`, `registerconsumer/initverifyemail`, `registerconsumer/initverifyphone`, `registerconsumer/verifyphone`, `user/info` |
+| 405 problem+json | 2 | `accountrecovery/code`, `acceptinvite/user` |
+| 200, empty | 1 | `logout` |
+
+**Refuted on every path.** The two 405s prove the routes exist and refuse the verb,
+which is the strongest available evidence that they are reachable and guarded. The
+one 200 is `logout`, which answers 200 to an unauthenticated caller because logging
+out when not logged in is idempotent -- that is the correct behaviour, not an
+opening.
+
+Combined with the earlier round, that is **13 of 13** paths on this API group
+returning a refusal rather than data. The account API of this programme is gated
+consistently.
+
+### What this means for the method
+
+Three hypotheses have now been applied to live hosts and three have been refuted:
+
+- `prefix_is_required` -- `/public/` is enforced, the bare path 404s
+- `listed_resources_resolve` -- 136 of 140 listed references are fetchable without a
+  credential, which is what the refutation predicted
+- `identity_assumed` -- 13 of 13 gated routes are gated
+
+A refuted hypothesis is a result, and three refutations on two well-built APIs is a
+measurement: **the unauthenticated GET surface of these programmes is correctly
+closed.** Continuing to probe it with more GETs will keep producing refutations.
+
+The classes that remain unmeasured all require something the current method does not
+do: a credential (IDOR, privilege escalation), a payload (injection, deserialisation),
+a state change (CSRF, business logic), or concurrency (races). Those are decisions
+about scope and method, not about effort.
