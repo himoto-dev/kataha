@@ -163,6 +163,24 @@ class SqliteHuntStore:
         }
         out["total"] = self.conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
         out["refusals"] = self.conn.execute("SELECT COUNT(*) FROM refusals").fetchone()[0]
+        # Candidates are recorded three ways and the label alone was hiding two of
+        # them: the table held seven rows while counts() said one, because a row
+        # with confirmed=0 is neither "candidate" nor "confirmed". The same absent
+        # distinction this project keeps catching, this time in its own ledger.
+        rows = self.conn.execute(
+            "SELECT confirmed, COUNT(*) AS n FROM candidates GROUP BY confirmed"
+        ).fetchall()
+        for row in rows:
+            value = row["confirmed"]
+            if value is None:
+                out["candidate_unverified"] = row["n"]
+            elif int(value) == 1:
+                out["candidate_confirmed"] = row["n"]
+            else:
+                out["candidate_dismissed"] = row["n"]
+        out["candidates_total"] = self.conn.execute(
+            "SELECT COUNT(*) FROM candidates"
+        ).fetchone()[0]
         return out
 
     def precision(self, origin: str | None = None) -> dict[str, float | int]:

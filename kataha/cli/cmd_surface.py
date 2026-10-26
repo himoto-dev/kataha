@@ -9,6 +9,7 @@ from kataha.cli._platform import build_platform
 from kataha.core.errors import AdapterError, ConfigError
 import time
 
+from kataha.services.disclosure import inspect as inspect_disclosure, summarise as summarise_disclosure
 from kataha.services.surface import collect, measure, report
 from kataha.services.survey import AssetSurvey, summarise, survey_asset
 from kataha.services.policyparse import facts
@@ -38,6 +39,16 @@ def add_parser(sub) -> None:
     s.add_argument("--config", default="config.toml")
     s.add_argument("--out", default="runs/surface/survey.json")
     s.set_defaults(func=cmd_survey)
+
+    d = pp.add_parser("disclosure", help="check conventional files and source maps")
+    d.add_argument("--platforms", nargs="+", default=list(PLATFORMS))
+    d.add_argument("--limit", type=int, default=8,
+                   help="programmes to open per platform")
+    d.add_argument("--max-hosts", type=int, default=20)
+    d.add_argument("--delay", type=float, default=0.7)
+    d.add_argument("--config", default="config.toml")
+    d.add_argument("--json", action="store_true")
+    d.set_defaults(func=cmd_disclosure)
 
 
 def cmd_measure(args: argparse.Namespace) -> int:
@@ -134,4 +145,63 @@ def cmd_survey(args: argparse.Namespace) -> int:
     if data["servers"]:
         print(f"servers: {data['servers']}")
     print(f"written: {path}")
+    return 0
+
+def cmd_disclosure(args: argparse.Namespace) -> int:
+    """Look for configuration files and source maps, host by host."""
+    from kataha.services.policyparse import facts, required_user_agent
+
+    hosts: dict[str, dict] = {}
+    for name in args.platforms:
+        try:
+            platform = build_platform(name, config=args.config)
+        except (ConfigError, AdapterError) as exc:
+            print(f"{name}: {exc}")
+            continue
+        for item in collect(platform, limit=args.limit):
+            if item.identifier in hosts:
+                continue
+            hosts[item.identifier] = {
+                "platform": name,
+                "program": item.program,
+                "policy": item.policy,
+            }
+            if len(hosts) >= args.max_hosts:
+                break
+        if len(hosts) >= args.max_hosts:
+            break
+
+    results = []
+    skipped = 0
+    for host, meta in hosts.items():
+        if not facts(meta["policy"]).allowed:
+            skipped += 1
+            continue
+        result = inspect_disclosure(
+            host, delay=args.delay, user_agent=required_user_agent(meta["policy"])
+        )
+        results.append(result)
+        mark = "HIT " if result.found else "    "
+        print(f"{mark}{host[:46]:<48} {meta['program'][:22]:<24} checked={result.checked}")
+        for hit in result.hits:
+            print(f"      {hit.kind:<18} {hit.path[:38]:<40} {hit.status} "
+                  f"{hit.bytes_read:>6}B {hit.severity:<7}")
+            if hit.kind != "meta":
+                print(f"          {hit.snippet[:110]}")
+
+    data = summarise_disclosure(results)
+    print("")
+    print(f"hosts {data['hosts']}  checks {data['checked']}  "
+          f"with hits {data['hosts_with_hits']}  hits {data['hits']}")
+    print(f"kinds {data['kinds']}")
+    if skipped:
+        print(f"skipped by policy: {skipped}")
+    if args.json:
+        import json as _json
+
+        print(_json.dumps(
+            [{"host": r.host, "checked": r.checked,
+              "hits": [h.__dict__ for h in r.hits]} for r in results],
+            ensure_ascii=False, indent=2,
+        ))
     return 0
