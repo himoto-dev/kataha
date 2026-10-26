@@ -17,6 +17,7 @@ attempt changed the URL instead of the kind of client.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -132,3 +133,30 @@ def read_targets(slug: str, session_path: str | Path = "bugcrowd_session.json",
                     for r in rows]
         finally:
             browser.close()
+
+_HOST = re.compile(
+    r"(?:\*\.)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"(?:com|net|org|io|co|ai|dev|app|so|me|tv|mx|ar|br|uk|de|fr|nl|be|es|it|se|fi|eu|au|in|cc|sh)"
+    r"(?:\.[a-z]{2})?",
+    re.IGNORECASE,
+)
+
+def host_of(name: str) -> str | None:
+    """The single host this row names, or None when the row is ambiguous.
+
+    The first attempt required exactly one regex match and rejected all 23 rows:
+    'ddosportal.optus.com.au' matched both as '.com' and as '.com.au', so the set had
+    two members. Take the longest match at each starting point instead, then require
+    one distinct result.
+    """
+    spans = []
+    for m in _HOST.finditer(name):
+        spans.append((m.start(), m.end(), m.group(0).lower().rstrip(".")))
+    # Keep only maximal matches: drop any span contained in another.
+    maximal = [s for s in spans
+               if not any(o is not s and o[0] <= s[0] and s[1] <= o[1] and
+                          (o[0] < s[0] or s[1] < o[1]) for o in spans)]
+    found = {s[2] for s in maximal}
+    if len(found) != 1:
+        return None
+    return found.pop()

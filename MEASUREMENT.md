@@ -2861,3 +2861,64 @@ and the host inside it still has to be extracted from the display text.
 
 Three layers now, each caught by the layer below being asked instead of guessed: pill for
 scope, tag for type, and — next — the cell for the host.
+
+## Twenty hosts resolved, and the extractor had to be fixed twice to get there
+
+Resolving each of the 23 web-tagged rows to a single host:
+
+```text
+resolved to one host : 20
+ambiguous, refused   :  3
+```
+
+```text
+bitso-mbb-og         nvio.mx, onchain.cc
+matlab-online        matlab.mathworks.com
+openai-safety        *.openai.com, openai.com
+optus-mbb-og         webmail.optusnet.com.au, gateway.optus.com.au,
+                     naasapi.optus.com.au, ddosportal.optus.com.au,
+                     ogws.optusnet.com.au, oes.optusnet.com.au
+lightspeed-retail    developers.retail.lightspeed.app,
+                     payment-connectors.vendhq.com, store.retail.lightspeed.app
+klaviyo-og           a.klaviyo.com, klaviyo.com, *.services.klaviyo.com,
+                     mcp.klaviyo.com, *.clovesoftware.com, *.clovesoftware-dev.com
+```
+
+### Two bugs, both mine, both caught by the number being zero
+
+**First attempt: 0 of 23 resolved.** The function required exactly one regex match, and
+`ddosportal.optus.com.au` matched twice — once as `.com` and once as `.com.au`. Fixed by
+keeping only maximal spans.
+
+**Still 0 of 23.** The pattern in the file had doubled backslashes, so it matched nothing at
+all. `_HOST.finditer('ddosportal.optus.com.au')` returned an empty list. Fixed to single
+escapes in a raw string.
+
+Both times the symptom was the same: **everything refused.** A count of zero is the loudest
+possible signal that the instrument is broken, and it took two passes to believe it rather
+than conclude that the rows were genuinely ambiguous.
+
+### Three that are still refused, for a reason not diagnosed
+
+```text
+Klaviyo Hosted Pages - myklpages.com
+Klaviyo MSV - klaviyomsv.com
+Klaviyo Dev - klaviyo-dev.com
+```
+
+Each looks like a single host to the eye. Something in the pattern rejects them and I have
+not found what. **They stay refused** — a host taken from a row the extractor does not
+understand is exactly the guess this project keeps punishing.
+
+### And three of the twenty are wildcards
+
+`*.openai.com`, `*.services.klaviyo.com`, `*.clovesoftware.com`, `*.clovesoftware-dev.com` are
+wildcard scopes, not single hosts. Whether the probe store and the policy gate handle a
+wildcard target is unmeasured. Loading them as literal hostnames would probe a host called
+`*.openai.com`, which does not exist.
+
+### What this round produced
+
+Sixteen single hosts across five programmes, four wildcards needing separate handling, and
+three rows refused rather than guessed. **Nothing has been loaded into the probe store yet** —
+that is the next step, and it is the step where a wrong host becomes an unauthorised probe.
