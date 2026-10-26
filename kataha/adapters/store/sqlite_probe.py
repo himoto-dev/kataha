@@ -35,10 +35,22 @@ class SqliteProbeStore:
                 snippet TEXT NOT NULL DEFAULT '',
                 first_seen REAL NOT NULL,
                 last_seen REAL NOT NULL,
+                platform TEXT NOT NULL DEFAULT '',
+                programme TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY (host, path)
             )
             """
         )
+        # A host probed before provenance existed cannot be traced back to the
+        # programme it came from. The columns are added in place so old rows stay
+        # readable and are marked empty rather than guessed at.
+        columns = {row[1] for row in self.conn.execute("PRAGMA table_info(probes)")}
+        for name in ("platform", "programme"):
+            if name not in columns:
+                self.conn.execute(
+                    "ALTER TABLE probes ADD COLUMN " + name + " TEXT NOT NULL DEFAULT ''"
+                )
+        self.conn.commit()
         self.conn.execute(
             """
             CREATE TABLE IF NOT EXISTS cursors (
@@ -102,22 +114,35 @@ class SqliteProbeStore:
         return row is not None
 
     def record(self, host: str, path: str, status, bytes_read: int, kind: str,
-               exists: bool, snippet: str = "") -> None:
+               exists: bool, snippet: str = "",
+               platform: str = "", programme: str = "") -> None:
+        """Record an answer, and whose host it was.
+
+        Provenance is optional only because rows written before the column existed
+        have none. A caller that knows the programme should always pass it: without
+        it a host cannot be probed again, because there is no way to establish that
+        probing it is authorised.
+        """
         now = time.time()
         self.conn.execute(
             """
             INSERT INTO probes (host, path, status, bytes_read, kind, exists_flag,
-                                snippet, first_seen, last_seen)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                snippet, first_seen, last_seen, platform, programme)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(host, path) DO UPDATE SET
                 status = excluded.status,
                 bytes_read = excluded.bytes_read,
                 kind = excluded.kind,
                 exists_flag = excluded.exists_flag,
                 snippet = excluded.snippet,
-                last_seen = excluded.last_seen
+                last_seen = excluded.last_seen,
+                platform = CASE WHEN excluded.platform != '' THEN excluded.platform
+                                ELSE probes.platform END,
+                programme = CASE WHEN excluded.programme != '' THEN excluded.programme
+                                 ELSE probes.programme END
             """,
-            (host, path, status, bytes_read, kind, 1 if exists else 0, snippet, now, now),
+            (host, path, status, bytes_read, kind, 1 if exists else 0, snippet,
+             now, now, platform, programme),
         )
 
     def mark_rejected(self, host: str, path: str) -> None:
