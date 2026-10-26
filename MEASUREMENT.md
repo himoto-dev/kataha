@@ -1108,3 +1108,45 @@ Two API hosts on a verification programme, both fronted by an ingress, both with
 routed JSON service behind it, and no unauthenticated GET route found under either
 prefix. That is a closed surface. The 77 earlier probes on this programme were all
 `absent`; these are the first two that answered with a server rather than a proxy.
+
+## Three programmes became fifteen, and the hit rate did not move
+
+The probe store held three programmes and 25 hosts. A sweep of the next thirty
+Intigriti programmes, at a 120-host ceiling, changed that:
+
+| | before | after |
+|---|---|---|
+| programmes with provenance | 3 | **15** |
+| hosts probed | 441 | **560** |
+| paths on record | 3,107 | **3,951** |
+| probes with provenance | 176 | **1,020** |
+| interesting | 15 | **20** |
+
+1,055 checks across 119 hosts produced **five hits, all source maps** -- and all five
+are the same 276-byte file on five kruidvat hosts:
+
+```
+speelgoedfolder.kruidvat.nl   /assets/sentry.a548f24e49bd11c8d62b.js.map  276B
+depliantdejouets.kruidvat.be  /assets/sentry.a548f24e49bd11c8d62b.js.map  276B
+folder.kruidvat.be            /assets/sentry.a548f24e49bd11c8d62b.js.map  276B
+speelgoedfolder.kruidvat.be   /assets/sentry.a548f24e49bd11c8d62b.js.map  276B
+magazine.kruidvat.be          /assets/sentry.a548f24e49bd11c8d62b.js.map  276B
+```
+
+A 276-byte map is not a map. It is almost certainly a truncated or placeholder
+response, and five hosts returning the same file at the same size is one artefact
+served five times rather than five findings.
+
+### The number that matters
+
+**20 interesting of 3,951 paths is 0.51%.** Before this sweep it was 0.48%. The
+hit rate moved by three hundredths of a percent across a 27% increase in coverage.
+
+That is the useful measurement of the round: widening the corpus did not improve the
+rate, it only added volume. If the rate is the thing to improve, more hosts is not
+the lever.
+
+### Provenance is now the majority of new work
+
+1,020 of 3,951 probes carry a programme. The 2,931 without it are the rows written
+before the column existed, and they are now outnumbered by rows that can be traced.
