@@ -1228,3 +1228,54 @@ scored         ok
 rendered       ok
 submitted      BLOCKED  no submission reference
 ```
+
+## A .env file is served, and it is a localhost one
+
+The probe store held 20 paths recorded as existing. Nineteen are source maps. The
+twentieth is the only `env_file`:
+
+```text
+www.superdrugmobile.com   /.env   200   557B
+```
+
+Scope was checked before it was fetched: `www.superdrugmobile.com` is an explicit asset of
+the superdrug programme, not covered by the `*.superdrug.com` wildcard but listed on its
+own.
+
+It is real. 200, `application/octet-stream`, 557 bytes, 13 of 13 non-empty lines shaped
+`KEY=VALUE`, body beginning `REACT_APP_CONTEXT=/register`, no doctype.
+
+### And it is not what I expected
+
+The hypothesis was a leaked env file carrying credentials. Measured, every value is a
+localhost default:
+
+```text
+REACT_APP_SALES_PORTAL_API_DOMAIN     http://localhost:8080/sales-portal-api/
+REACT_APP_CMS_API_DOMAIN              http://localhost:4444/sales-portal-cms/
+REACT_APP_SALES_PORTAL_PUBLIC_URL     http://localhost:3000/sales-portal-ui/
+REACT_APP_SELFCARE_PUBLIC_URL         http://localhost:4200/dashboard/
+REACT_APP_SELFCARE_API_ENDPOINT       http://localhost:8091/dx
+REACT_APP_RESELLER_NAME               superdrug
+REACT_APP_CMS_PROJECT_NAME            sales-portal
+REACT_APP_GTM_ID                      (empty)
+REACT_APP_GTM_EVENTS                  (empty)
+REACT_APP_GTM_AUTH                    (empty)
+REACT_APP_GTM_PREVIEW                 (empty)
+```
+
+So the claim "credentials are exposed" is **refuted**. The claim that survives is smaller:
+a development env file reached the production web root, and it names the project layout.
+
+That is worth reporting and it is worth reporting as what it is. 5.3 Medium by the
+calculator, but the interesting part is not the file — it is that a build artefact nobody
+meant to publish was published. The next artefact from the same pipeline may not be
+harmless.
+
+Every name is `REACT_APP_*`, which Create React App inlines into the bundle at build time,
+so the values are already public. The defect is the file, not the values.
+
+### What this round is worth
+
+One finding, low. But it is the first one in five rounds, and it came from reading the
+store's own `exists_flag` column rather than from touching a new host.
