@@ -1279,3 +1279,84 @@ so the values are already public. The defect is the file, not the values.
 
 One finding, low. But it is the first one in five rounds, and it came from reading the
 store's own `exists_flag` column rather than from touching a new host.
+
+## The size I recorded was my own read limit
+
+The probe store held 19 source maps. Thirteen were recorded at 20,000 or 19,999 bytes --
+because 20,000 is the cap this project reads with. I had been treating that number as the
+file's size.
+
+Measured with HEAD, one of them is 6,904,600 bytes:
+
+```text
+bdese.marionnaud.fr   HEAD Content-Length 6,904,600   recorded 20,000
+```
+
+So "20,000B" in the store means "at least 20,000B, and I stopped looking". It is a lower
+bound wearing the clothes of a measurement. That is the same mistake this project keeps
+making, in a new place: an absence of distinction read as a positive fact.
+
+### And my map validator did not know indexed maps
+
+Five kruidvat files were recorded as 276 bytes and dismissed earlier as "not a map". They
+parse as `{version, file, sections}`, which is the indexed form of the source map format:
+
+```json
+{"version":3,"file":"sentry.a548f24e49bd11c8d62b.js","sections":[{"offset":{"line":0,"column":0},
+ "map":{"version":3,"file":"sentry.a548f24e49bd11c8d62b.js","mappings":"AAAA;AACA;AACA",
+ "sources":["sentry.a548f24e49bd11c8d62b.source.js"],"names":[]}}]}
+```
+
+Three lines of mapping and no content. The substance of the earlier conclusion holds -- it
+is a stub -- but the reason I gave was wrong. It is a valid map that carries nothing, not
+an invalid map.
+
+## A full source map on the superdrug registration portal
+
+`www.superdrugmobile.com/register/static/js/main.9e8a61d7.js.map` is 3,738,411 bytes:
+
+```text
+version 3 | 322 sources | 322 of 322 with non-empty sourcesContent
+121 of those sources are first-party, not node_modules
+```
+
+The first-party set includes:
+
+```text
+Api/Hybris/HybrisAuthenticationApi.ts
+Api/Sales/BraintreeApi.ts
+Utilities/SessionUtilities.ts
+ApplicationContext.tsx
+Types/Reseller.ts
+Model/Sales/SimOnlyPlan.ts
+Components/Navigation/SuperdrugNavigationBar.tsx
+```
+
+### What is in it
+
+The original TypeScript of a payment-adjacent registration portal: Braintree client-token
+generation, Hybris OAuth code exchange, session storage, and the reseller configuration
+model.
+
+Concrete endpoints disclosed:
+
+```text
+POST /hybris/exchange-token
+POST /payments/braintree/generate-client-token
+```
+
+### What is not in it
+
+**No credential.** A scan of all 121 first-party files for a secret-shaped name next to a
+high-entropy literal returned 13 candidates, and all 13 were API paths that happened to sit
+near the word "token". `SessionUtilities.ts` stores whatever it is handed in
+`sessionStorage` and holds no key material.
+
+So the claim "secrets are exposed" is refuted. The claim that survives is source-code
+disclosure with reconnaissance value.
+
+### The pattern across both findings
+
+`.env` and `main.js.map` are on the same host, from the same build. Neither belongs in a
+production artefact. The env file happened to carry localhost values and the map happened
+to carry no secrets -- that is luck about the contents, not about the exposure.

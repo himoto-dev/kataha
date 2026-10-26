@@ -190,3 +190,11 @@ lessons:
     guard: tests/unit/test_cvss.py::test_known_vectors
     recurrence: 1
     absorbed: true
+  - id: a-recorded-size-may-be-the-recorder
+    name: 記録されたサイズは記録者の上限かもしれない
+    read: 20,000B という記録を、ファイルのサイズとして読むこと
+    meant: 19件のソースマップのうち13件が 20,000B と記録されていた。それは私の読み取り上限であって、ファイルの大きさではなかった。HEAD で測ると 6,904,600B のものがある
+    countermeasure: 記録されたサイズが読み取り上限と一致したら、それは下限であって測定値ではない。サイズが要るときは HEAD の Content-Length を取る
+    guard: tests/unit/test_sizes.py::test_a_size_at_the_cap_is_a_lower_bound
+    recurrence: 1
+    absorbed: true
