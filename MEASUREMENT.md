@@ -2570,3 +2570,54 @@ because the problem was hard. It was unresolved because every attempt used the s
 tool, and the failure of that tool was read as a property of the target. **That is lesson 25
 again — one refusal is not a fact about the artefact — and this time it cost thirty-six
 rounds instead of one.**
+
+## Bugcrowd scope is readable, and the method is three steps
+
+Round 110 established that Playwright renders the engagement. This round found where the
+scope lives.
+
+```text
+links/buttons on the page : 75
+scope-shaped              : 1     ->  #targets | Targets
+/engagements/matlab-online/scope    238 chars, In scope 0
+/engagements/matlab-online/targets  238 chars, In scope 0
+```
+
+Direct routes are dead ends. **The scope is behind an in-page anchor**, and clicking it works:
+
+```text
+after click : 13,082 chars
+'In scope'  : 1     'Out of scope' : 1
+
+In Scope
+P1  $3000 - $7000
+P2  $1200 - $3000
+P3  $550  - $750
+P4  $200  - $250
+
+Target Overview
+This is a browser-based version of MATLAB. ... designed to execute user-supplied
+MATLAB code. This includes OS commands using the system ...
+```
+
+**That is the whole trick:** load with cookies, click `a[href='#targets']`, read the text.
+Committed as `kataha/services/renderscope.py` so the capability persists rather than living
+in a scratch file.
+
+### The two things this does not establish
+
+**Whether the account can submit.** The same page says *"Please verify your identity to
+enable submissions for this Engagement."* Reading scope and filing against it are different
+permissions; only the first is demonstrated.
+
+**Whether the other twenty programmes render the same way.** One engagement was measured.
+`renderscope.read_scope` takes a slug, so the count is now cheap, but it has not been run.
+
+### What it cost and what it bought
+
+Thirty-six rounds carried Bugcrowd as "未解決". It was never a hard problem; it was the same
+problem answered with the same instrument, and the instrument's failure was read as the
+target's property. **Lesson 25, paid for at a scale of thirty-six instead of one.**
+
+What it buys: a path to 21 programmes' scope, and a client that runs the application — which
+is also what the other platform blockers will need.
