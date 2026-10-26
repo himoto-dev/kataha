@@ -3103,3 +3103,50 @@ only the first one is about the hosts.
 
 That is the next piece of work, and it is the same shape as every correction in this
 project: **the denominator decides what the numerator means.**
+
+## The denominators, and what the zero finally means
+
+`webaudit.applicable_rules(obs)` answers which rules an observation could have fired. Run
+over the same eight hosts:
+
+```text
+cors       precondition met on 2 of 8 hosts
+cookies    precondition met on 2 of 8 hosts
+secrets    precondition met on 8 of 8 hosts
+takeover   precondition met on 8 of 8 hosts
+encoded    precondition met on 8 of 8 hosts
+```
+
+**Three rules had a full denominator.** Secrets, takeover and encoded-credentials ran against
+all eight hosts with their preconditions satisfied, and none fired. For those three, the zero
+is a statement about the hosts.
+
+**Two rules had a denominator of two.** CORS and cookies only had something to judge on
+`nvio.mx` and `klaviyo.com` — the only two responses carrying CORS headers and `Set-Cookie`.
+Zero there means six hosts were never tested, not that six hosts passed.
+
+### The same result, said two ways
+
+| statement | true? |
+|---|---|
+| 'five rules found nothing on eight hosts' | **misleading** |
+| 'three rules found nothing on eight hosts; two rules found nothing on two' | accurate |
+
+Both sentences report zero. Only the second one can be checked.
+
+### What the accurate version supports
+
+**No credential in the served documents of eight Bugcrowd hosts** — that is a real negative
+over a complete denominator, and it is consistent with what the same scan found on Intigriti
+(four findings, all in build artefacts, none in a root document).
+
+**No takeover shape and no base64 credential pair in those documents** — also complete.
+
+**CORS and cookie posture unmeasured on six of eight** — because the sweep only requested the
+root once, and a root page that sets no cookie cannot be judged on its cookies.
+
+### The instrument now carries its own denominator
+
+`applicable_rules()` is committed beside the rules it describes, so the next sweep reports
+`0 of 8` or `0 of 2` rather than `0`. That is the whole correction, and it is the fifth time
+in this project that a count meant something different once its denominator was known.

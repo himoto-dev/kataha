@@ -291,3 +291,32 @@ def analyse(obs: Observation) -> list[WebCandidate]:
     out.extend(check_takeover(obs))
     out.extend(scan_encoded_credentials(obs))
     return out
+
+def applicable_rules(obs: Observation) -> list[str]:
+    """Which rules this observation could possibly have fired.
+
+    A rule that cannot fire is not a rule that passed. Eight hosts scanned with five
+    rules returned zero candidates, and that zero said nothing until the denominators
+    were counted: a host that sets no cookie cannot fail the cookie rule, and calling
+    it clean would be an empty search read as an absent feature.
+
+    Returns the names of the rules whose preconditions the observation satisfies.
+    """
+    out: list[str] = []
+    # CORS needs the response to have looked at the Origin we sent.
+    if obs.header("access-control-allow-origin") or obs.header("access-control-allow-credentials"):
+        out.append("cors")
+    # Cookies need a cookie to judge.
+    if obs.header("set-cookie"):
+        out.append("cookies")
+    # Secret scanning needs a document with something in it.
+    if len(obs.body) >= 512:
+        out.append("secrets")
+    # Takeover needs a body long enough to carry the error shape.
+    if obs.body:
+        out.append("takeover")
+    # Encoded credentials need a base64-shaped run of the right length.
+    import re as _re
+    if _re.search(r"[A-Za-z0-9+/]{16,}={0,2}", obs.body):
+        out.append("encoded")
+    return out
