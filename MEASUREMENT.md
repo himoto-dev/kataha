@@ -275,3 +275,30 @@ The interesting answers were `appt-uat.healthclinics.superdrug.com` (200, no tit
 (400 "Invalid URL") and `ccs.superdrug.com` (403, "SAP Commerce Cloud").
 A UAT host answering 200 on the public internet is worth a closer look, and the run
 stopped there rather than starting to guess.
+
+
+## Acceptance environments are where the surface actually is
+
+superdrug was solid: of 34 discovered hosts surveyed, 17 were 404, 8 answered, and
+every one of the 8 was a static front end with a catch-all. Three rounds there
+produced nothing reportable.
+
+Port of Antwerp was different. Of 44 assets surveyed, 29 answered, and the names
+gave away why: `register-accpt`, `servicedesk-accpt`, `webapps-test`,
+`wiki-accpt`, `notula-accpt`, `maximo-accpt`. Every acceptance deployment is
+publicly reachable, and one of them is not even the port's own product:
+
+`notula-accpt.portofantwerpbruges.com` serves an Angular application titled
+"Green Valley Suite" from nginx/1.27.1, and `/api/health` on it returns
+
+```
+401 {"message":"Unauthorized","messageCode":"error.401 UNAUTHORIZED", ...}
+```
+
+That is a live API, behind Tomcat, on a public acceptance host, requiring
+authentication. A 401 is not a vulnerability and was not written up as one. What it
+establishes is that the acceptance tier is real infrastructure rather than a parked
+page, which is the precondition for anything else being worth a request.
+
+The pattern is general: the same engine found nothing on the hardened production
+estate and found a live API within one round of reaching the test estate.

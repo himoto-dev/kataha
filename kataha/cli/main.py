@@ -23,13 +23,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"kataha {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    from kataha.cli import cmd_cve, cmd_enum, cmd_hunt, cmd_store, cmd_surface
+    from kataha.cli import (
+        cmd_cve,
+        cmd_enum,
+        cmd_hunt,
+        cmd_probe,
+        cmd_store,
+        cmd_surface,
+    )
 
     cmd_cve.add_parser(sub)
     cmd_enum.add_parser(sub)
     cmd_hunt.add_parser(sub)
     cmd_store.add_parser(sub)
     cmd_surface.add_parser(sub)
+    cmd_probe.add_parser(sub)
     return p
 
 
