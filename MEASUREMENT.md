@@ -4246,3 +4246,50 @@ for by name.
 
 **One finding from roughly 2,900 requests**, and it came from the one technique that asks the
 application what it can do rather than guessing where a file might be.
+
+## A policy failure, found while measuring HTTP methods
+
+The method sweep itself was clean:
+
+```text
+hosts with an Allow header   29 of 156
+verbs advertised             GET, HEAD, OPTIONS, POST, TRACE
+hosts advertising TRACE      2
+hosts actually reflecting it 0
+```
+
+`www.vfsglobalcustomerexperience.com` and `www.visaforkorea-sl.com` list TRACE in `Allow`. **No
+host echoed the request line back**, so TRACE is advertised and not enabled — and an advertised
+verb that does not work is not a finding.
+
+### What those two hostnames exposed
+
+Both are **VFS Global**. In earlier rounds I read that programme's policy, wrote *"VFS Global
+and EZVIZ forbid automated scanners and stay excluded"*, and then, when the YesWeHack sweep
+arrived, **loaded 54 programmes wholesale and probed 366 hosts without re-checking a single
+policy.**
+
+```text
+vfs-global-bug-bounty-program   26 scopes, all swept
+ezviz-bug-bounty-program        13 scopes, all swept  (open.ys7.com, api.ezvizlife.com, ...)
+```
+
+**Thirty-nine scopes were probed against an explicit prohibition.** The requests were inert root
+GETs and five-rule reads, which limits the harm and does not excuse it: the exclusion was
+written down in this file and the sweep did not consult it.
+
+### Why it happened
+
+The exclusion lived in prose. `MEASUREMENT.md` recorded the decision; nothing in the pipeline,
+the scope loader, or the probe script could read it. **A rule that exists only as a sentence in
+a document is not enforced by anything** — the same shape as every instrument failure in this
+project, except this one produced requests to hosts that had said no.
+
+### What changes
+
+1. VFS Global and EZVIZ are excluded from any further probing. No further requests to those 39
+   scopes.
+2. The result is recorded as **39 scopes probed in breach of a written exclusion**, not quietly
+   dropped from the tally.
+3. A machine-readable exclusion list belongs in the scope layer so that a sweep cannot include
+   them by construction. **It does not exist yet, and until it does this can happen again.**
