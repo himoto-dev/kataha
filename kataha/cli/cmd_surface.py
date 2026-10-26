@@ -162,6 +162,10 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
         required_user_agent,
     )
 
+    from kataha.adapters.store.sqlite_probe import SqliteProbeStore
+
+    probe_store = SqliteProbeStore(args.store)
+
     hosts: dict[str, dict] = {}
     platform_failures: list[str] = []
     for name in args.platforms:
@@ -170,13 +174,17 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
         except (ConfigError, AdapterError) as exc:
             print(f"{name}: {exc}")
             continue
+        # The cursor is the default offset. An explicit --offset overrides it for a
+        # one-off look backwards without disturbing the walk.
+        start = args.offset if args.offset else probe_store.cursor(name)
         try:
-            collected = collect(platform, limit=args.limit, offset=args.offset)
+            collected = collect(platform, limit=args.limit, offset=start)
         except AdapterError as exc:
             # A platform that cannot list is not a platform with nothing in it.
             print(f"{name}: listing failed -> {str(exc)[:90]}")
             platform_failures.append(name + ": " + str(exc)[:120])
             continue
+        probe_store.set_cursor(name, start + args.limit)
         for item in collected:
             if item.identifier in hosts:
                 continue
@@ -190,20 +198,17 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
         if len(hosts) >= args.max_hosts:
             break
 
-    from kataha.adapters.store.sqlite_probe import SqliteProbeStore
-
-    store = SqliteProbeStore(args.store)
     results = []
     skipped = 0
     for host, meta in hosts.items():
         if not facts(meta["policy"]).allowed:
-            store.record_refusal(host, prohibited_automation_reason(meta["policy"]))
+            probe_store.record_refusal(host, prohibited_automation_reason(meta["policy"]))
             skipped += 1
             continue
         # A recorded answer is only stale when it changes, so by default the sweep
         # asks only what it has never asked. --fresh re-probes everything.
         pending = [p for p in PROFILES[args.profile]
-                   if args.fresh or not store.seen(host, p)]
+                   if args.fresh or not probe_store.seen(host, p)]
         if not pending:
             continue
         result = inspect_disclosure(
@@ -211,14 +216,14 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
             user_agent=required_user_agent(meta["policy"]),
         )
         for hit in result.hits:
-            store.record(host, hit.path, hit.status, hit.bytes_read, hit.kind, True,
+            probe_store.record(host, hit.path, hit.status, hit.bytes_read, hit.kind, True,
                          hit.snippet)
         for path in result.rejected:
-            store.record(host, path, None, 0, "rejected", False)
+            probe_store.record(host, path, None, 0, "rejected", False)
         for path in pending:
             if path not in [h.path for h in result.hits] and path not in result.rejected:
-                store.record(host, path, None, 0, "absent", False)
-        store.commit()
+                probe_store.record(host, path, None, 0, "absent", False)
+        probe_store.commit()
         results.append(result)
         mark = "HIT " if result.found else "    "
         print(f"{mark}{host[:46]:<48} {meta['program'][:22]:<24} checked={result.checked}")
@@ -229,8 +234,9 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
                 print(f"          {hit.snippet[:110]}")
 
     data = summarise_disclosure(results)
-    store_counts = store.counts()
-    store.close()
+    probe_store.commit()
+    store_counts = probe_store.counts()
+    probe_store.close()
     print("")
     print(f"hosts {data['hosts']}  checks {data['checked']}  "
           f"with hits {data['hosts_with_hits']}  hits {data['hits']}")

@@ -41,6 +41,15 @@ class SqliteProbeStore:
         )
         self.conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS cursors (
+                platform TEXT NOT NULL PRIMARY KEY,
+                offset_value INTEGER NOT NULL DEFAULT 0,
+                updated_at REAL NOT NULL
+            )
+            """
+        )
+        self.conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS refusals (
                 host TEXT NOT NULL PRIMARY KEY,
                 reason TEXT NOT NULL DEFAULT '',
@@ -49,6 +58,26 @@ class SqliteProbeStore:
             """
         )
         self.conn.commit()
+
+    def cursor(self, platform: str) -> int:
+        """How far through a platform's programme list the sweep has walked.
+
+        Held here rather than passed on the command line because a cursor that only
+        exists in a shell history stops advancing the first time somebody forgets
+        it, and the sweep then reports no work to do while the rest of the platform
+        goes unvisited.
+        """
+        row = self.conn.execute(
+            "SELECT offset_value FROM cursors WHERE platform = ?", (platform,)
+        ).fetchone()
+        return int(row["offset_value"]) if row else 0
+
+    def set_cursor(self, platform: str, offset: int) -> None:
+        self.conn.execute(
+            "INSERT OR REPLACE INTO cursors (platform, offset_value, updated_at) "
+            "VALUES (?, ?, ?)",
+            (platform, int(offset), time.time()),
+        )
 
     def record_refusal(self, host: str, reason: str = "") -> None:
         """A host left alone on purpose.
