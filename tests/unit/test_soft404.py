@@ -80,3 +80,35 @@ def test_the_baseline_path_is_unlikely_to_exist():
     assert path.startswith("/")
     assert "kataha" in path
     assert len(path) > 20
+
+
+DENY = (
+    "<!doctype html><html><head><title>Forbidden</title></head><body>"
+    + ("Access denied by policy. " * 30)
+    + "</body></html>"
+)
+
+
+def test_when_the_site_refuses_everything_a_403_is_not_evidence_of_a_route():
+    """ccs.superdrug.com answers 403 with one page for every unknown path."""
+    for path in ("/hac/", "/backoffice/", "/admin"):
+        v = judge(path, 403, DENY, DENY)
+        assert v.exists is False, path
+        assert "catch-all" in v.reason
+
+
+def test_a_403_with_a_different_body_still_means_a_handled_route():
+    other = "<html><body>Forbidden: HAC requires an administrator session</body></html>"
+    v = judge("/hac/", 403, other, DENY)
+    assert v.exists is True
+
+
+def test_the_baseline_outranks_a_successful_status():
+    """A 200 that reproduces the catch-all is the catch-all."""
+    v = judge("/x", 200, DENY, DENY)
+    assert v.exists is False
+
+
+def test_a_200_that_differs_from_the_baseline_is_real():
+    v = judge("/real", 200, ABOUT, DENY)
+    assert v.exists is True

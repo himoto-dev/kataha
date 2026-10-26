@@ -66,23 +66,35 @@ class SoftVerdict:
 
 
 def judge(path: str, status: int | None, body: str, baseline_body: str,
-          threshold: float = 0.85) -> SoftVerdict:
-    """Decide whether a 200 means the path exists or the app answered anyway."""
+          threshold: float = 0.85, baseline_status: int | None = None) -> SoftVerdict:
+    """Decide whether a response describes a path that exists.
+
+    The baseline decides, not the status code. ccs.superdrug.com answers 403 with the
+    same 6000-byte page for every path it does not serve, so treating 403 as evidence
+    of a handled route made /hac/, /backoffice/ and /admin all look real at once --
+    ten findings produced by one error page.
+
+    A distinct body is the evidence. A refusal whose body matches the catch-all is
+    the catch-all.
+    """
     if status is None:
         return SoftVerdict(path, status, False, "no response")
+
+    ratio = similarity(body, baseline_body)
+    same_as_baseline = normalise(body) == normalise(baseline_body) or ratio >= threshold
+
+    if same_as_baseline:
+        # Whatever the status, this is the answer the site gives to everything.
+        return SoftVerdict(path, status, False, "matches the catch-all", ratio)
+
     if status == 404:
         return SoftVerdict(path, status, False, "explicit 404")
     if status in (401, 403):
-        # A refusal is evidence the path is handled, even if it is not readable.
-        return SoftVerdict(path, status, True, "refused, so handled")
-    if status != 200:
-        return SoftVerdict(path, status, False, "status " + str(status))
-    ratio = similarity(body, baseline_body)
-    if normalise(body) and normalise(body) == normalise(baseline_body):
-        return SoftVerdict(path, status, False, "identical to the catch-all", ratio)
-    if ratio >= threshold:
-        return SoftVerdict(path, status, False, "matches the catch-all", ratio)
-    return SoftVerdict(path, status, True, "differs from the catch-all", ratio)
+        # Refused, but with a response of its own, so the route is handled.
+        return SoftVerdict(path, status, True, "refused with its own body", ratio)
+    if 200 <= status < 400:
+        return SoftVerdict(path, status, True, "differs from the catch-all", ratio)
+    return SoftVerdict(path, status, False, "status " + str(status), ratio)
 
 
 def baseline_path() -> str:
