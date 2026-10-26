@@ -60,6 +60,13 @@ def add_parser(sub) -> None:
                    help="skip this many programmes, to walk the list")
     d.set_defaults(func=cmd_disclosure)
 
+    m = pp.add_parser("maps", help="scan source maps already on record for credentials")
+    m.add_argument("--store", default="state/probes.db")
+    m.add_argument("--limit", type=int, default=20)
+    m.add_argument("--max-bytes", type=int, default=40_000_000)
+    m.add_argument("--json", action="store_true")
+    m.set_defaults(func=cmd_maps)
+
 
 def cmd_measure(args: argparse.Namespace) -> int:
     surfaces = []
@@ -275,4 +282,51 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
               "hits": [h.__dict__ for h in r.hits]} for r in results],
             ensure_ascii=False, indent=2,
         ))
+    return 0
+
+def cmd_maps(args: argparse.Namespace) -> int:
+    """Fetch only the source maps the sweep already found, and look inside them.
+
+    Fetching a map costs tens of megabytes. Doing that during a sweep means every
+    host pays it whether or not it has a map, so the two steps are separate: the
+    sweep records where the maps are, and this command spends the bytes on those.
+    """
+    from kataha.adapters.store.sqlite_probe import SqliteProbeStore
+    from kataha.services.disclosure import Hit, scan_source_maps
+    from kataha.services.secretscan import summarise as summarise_secrets
+
+    probe_store = SqliteProbeStore(args.store)
+    rows = [r for r in probe_store.hits() if r["kind"] == "source_map"][: args.limit]
+    if not rows:
+        print("no source maps on record; run surface disclosure --scan-maps or wait for a sweep")
+        probe_store.close()
+        return 0
+
+    print(f"source maps on record: {len(rows)}")
+    candidates = []
+    for row in rows:
+        hit = Hit(host=row["host"], path=row["path"], kind="source_map",
+                  status=row["status"], bytes_read=row["bytes_read"], severity="low")
+        found = scan_source_maps([hit], max_bytes=args.max_bytes)
+        app = [c for c in found if not c.is_vendor]
+        print(f"  {row['host'][:36]:<38} {row['path'][-34:]:<36} "
+              f"{len(found):>3} candidates ({len(app)} in app code)")
+        for candidate in app:
+            print(f"      APP {candidate.key:<34} len={candidate.length} "
+                  f"prefix={candidate.prefix}")
+        candidates.extend(found)
+
+    data = summarise_secrets(candidates)
+    if args.json:
+        import json as _json
+
+        print(_json.dumps(
+            [{"source": c.source, "key": c.key, "length": c.length,
+              "prefix": c.prefix, "vendor": c.is_vendor} for c in candidates],
+            ensure_ascii=False, indent=2,
+        ))
+    print("")
+    print(f"candidates {data['candidates']}  in app code {data['in_app']}  "
+          f"vendor {data['in_vendor']}")
+    probe_store.close()
     return 0
