@@ -4030,3 +4030,44 @@ misconfigured hosts, and 156 better-configured ones confirm it.
 
 That is the third time this pattern has been tried on a new surface and the third time it has
 returned nothing: 42 Bugcrowd hosts, 156 YesWeHack hosts, and the 8 live hosts inside the first.
+
+## The 80 unresolvable hosts: no dangling CNAME, no takeover
+
+`webaudit.check_takeover` had never been run against a host that fails to resolve — the one
+precondition it needs. The eighty scopes that returned URLError were the only population that
+could supply it.
+
+```text
+URLError hosts                      80
+shaped like a hostname              67    (13 are regexes, not hosts)
+resolve in DNS                      27    (so the failure was TLS/connect)
+do not resolve                      40
+  NOERROR                           14
+  NXDOMAIN                          26
+hosts with a CNAME                   0
+```
+
+**Zero CNAMEs.** A subdomain is takeover-able when it still points at a third-party service
+that nobody has claimed; with no CNAME at all there is nothing pointing anywhere, and a bare
+NXDOMAIN is a stale scope entry rather than a dangling record.
+
+**The takeover hypothesis is refuted on a population of 40, not assumed.** That is the first
+time this project has been able to say it about that rule.
+
+### And thirteen scope entries are not hostnames
+
+Scope values like `(navigate|engage|checkout|internal|cached-ap...)` and `(se|fi|uk).bingo.com`
+are **patterns written in the scope field**, not assets. `to_host` passed them through because
+they contain dots and no asterisks; they failed to resolve for the obvious reason.
+
+**So the honest count of literal hosts is 366 minus however many of those 13 were counted** —
+the 366 figure from round 138 is a slight overcount, and this is where it came from.
+
+### What this round establishes
+
+| claim | state |
+|---|---|
+| 40 declared scopes do not resolve | measured |
+| none of them has a CNAME | measured, zero of 40 |
+| no subdomain-takeover candidate exists in that set | **the null hypothesis survives** |
+| the scope field sometimes holds a pattern rather than a host | measured, 13 entries |
