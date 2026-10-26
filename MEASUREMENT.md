@@ -2318,3 +2318,46 @@ def test_severity_is_none_but_the_packet_still_says_ready():
 
 `kataha/knowledge/packets/` holds eight rendered packets. Each one is the whole submission:
 nothing has to be assembled at filing time.
+
+## The scan now reads 63 of 66, and the count itself was wrong
+
+Lesson 27 said the instrument, not the target, was the problem. So the instrument was
+replaced: `kataha/core/cargs.py` splits C arguments by parenthesis depth and skips quoted
+text, instead of splitting on the last comma.
+
+### The same scan, honestly counted
+
+```text
+                     before   after
+textual occurrences       69      66
+parsed call sites         25      63
+coverage                 36%     95%
+bare multiplication        0       0
+size is an identifier      -      23
+```
+
+**Two numbers were wrong, not one.**
+
+The population was never 69. That figure came from grepping the name anywhere, including
+declarations and comments; the true count of `name(` occurrences is **66**. Coverage went
+from 25 to 63, which is what the new parser was for.
+
+**And the negative result survives on the honest denominator.** Zero copies take a bare
+multiplication as their size, now measured over 95% of the population rather than a third
+of it. `size_mul` is used everywhere a size is computed.
+
+### The residue is the interesting part
+
+**23 of the 63 copies take a bare identifier as the size** — `memcpy(dst, src, len)`. That is
+the shape kernel C actually uses, and it is exactly the shape the original
+`boundary_missing` check could not see, because there is no arithmetic on the copy line.
+
+Those 23 are where `alloccopy` belongs: the question is not whether the copy line has
+arithmetic, but whether `len` traces back to the expression that sized the buffer. That
+link is the next measurement, and it is a different tool run rather than a longer read.
+
+### What the round produced
+
+Not a finding. A parser that made two prior numbers correct, and a list of 23 places where
+the right question can now be asked. **A scan is only as good as its denominator, and this
+one had been reporting 36% of the truth as if it were all of it.**
