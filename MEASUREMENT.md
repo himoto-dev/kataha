@@ -832,3 +832,43 @@ apex case by name.
 That is the third time in three rounds that a measurement of mine, not the target,
 produced the result. The pattern is consistent enough to state plainly: **when a probe
 reports a violation, the first hypothesis to test is the probe.**
+
+## Provenance reaches the store, and the old rows stay honest
+
+The probe store recorded what was asked and never whose it was, so
+`booking.mjrtheatres.com` sat with 84 recovered paths and no way to establish which
+programme would authorise probing them.
+
+The column existed after the last round but the callers did not fill it. All three
+`record()` call sites now pass `platform` and `programme` from the collected asset,
+and a sweep confirms it end to end:
+
+| | probes | with provenance |
+|---|---|---|
+| before the sweep | 2,931 | 0 |
+| after one sweep | 3,107 | 176 |
+
+```
+intigriti  marionnaud        92
+intigriti  veriffbugbounty   77
+intigriti  huisvesting        7
+```
+
+The one hit of the sweep carries its origin:
+
+```
+bdese.marionnaud.fr  /static/js/2.320443c9.chunk.js.map  intigriti/marionnaud
+```
+
+### The 2,931 rows that cannot be repaired
+
+They keep an empty programme. That is the correct record of a gap: filling it from
+the hostname would be a guess, and a guessed provenance is worse than a missing one
+because it would authorise a probe that was never authorised.
+
+### What the gap cost
+
+A host without provenance cannot be probed again. Not because the probe would fail,
+but because there is no way to show that it should not. The store was built to answer
+"have I asked this before" and not "was I allowed to ask", and the second question
+only became urgent once a host with 84 paths had no owner.

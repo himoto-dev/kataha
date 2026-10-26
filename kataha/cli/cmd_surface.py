@@ -226,18 +226,25 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
             host, paths=pending, delay=args.delay,
             user_agent=required_user_agent(meta["policy"]),
         )
+        # Whose host this is travels with the answer. Without it the row cannot be
+        # re-probed later, because there is no way to establish that probing it is
+        # authorised -- which is how booking.mjrtheatres.com became 84 unusable
+        # paths in a store that had forgotten where they came from.
         for hit in result.hits:
             probe_store.record(host, hit.path, hit.status, hit.bytes_read, hit.kind, True,
-                         hit.snippet)
+                               hit.snippet, platform=meta["platform"],
+                               programme=meta["program"])
         if args.scan_maps:
             for candidate in scan_source_maps(result.hits,
                                               user_agent=required_user_agent(meta["policy"])):
                 secret_findings.append((host, candidate))
         for path in result.rejected:
-            probe_store.record(host, path, None, 0, "rejected", False)
+            probe_store.record(host, path, None, 0, "rejected", False,
+                               platform=meta["platform"], programme=meta["program"])
         for path in pending:
             if path not in [h.path for h in result.hits] and path not in result.rejected:
-                probe_store.record(host, path, None, 0, "absent", False)
+                probe_store.record(host, path, None, 0, "absent", False,
+                                   platform=meta["platform"], programme=meta["program"])
         probe_store.commit()
         results.append(result)
         mark = "HIT " if result.found else "    "
