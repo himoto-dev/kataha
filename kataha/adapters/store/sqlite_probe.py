@@ -1,0 +1,101 @@
+"""Remember what has already been asked, so a sweep does not ask twice.
+
+Seventy hosts cost 552 requests and twenty minutes, and the next sweep over the same
+programme asks every one of them again. A probe answer for a given host and path is
+stable for days: a .env that was absent yesterday is not there today, and the reverse
+is the interesting event. Recording the answers turns repeat sweeps into a diff.
+
+The table also makes the denominator honest. "We have looked at 1210 paths" is
+checkable when the paths are rows, and a hit rate computed from rows cannot quietly
+count the same host twice.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import time
+from pathlib import Path
+
+
+class SqliteProbeStore:
+    def __init__(self, path: str = "state/probes.db") -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(str(self.path))
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS probes (
+                host TEXT NOT NULL,
+                path TEXT NOT NULL,
+                status INTEGER,
+                bytes_read INTEGER NOT NULL DEFAULT 0,
+                kind TEXT NOT NULL DEFAULT '',
+                exists_flag INTEGER NOT NULL DEFAULT 0,
+                snippet TEXT NOT NULL DEFAULT '',
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                PRIMARY KEY (host, path)
+            )
+            """
+        )
+        self.conn.commit()
+
+    def seen(self, host: str, path: str) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM probes WHERE host = ? AND path = ?", (host, path)
+        ).fetchone()
+        return row is not None
+
+    def record(self, host: str, path: str, status, bytes_read: int, kind: str,
+               exists: bool, snippet: str = "") -> None:
+        now = time.time()
+        self.conn.execute(
+            """
+            INSERT INTO probes (host, path, status, bytes_read, kind, exists_flag,
+                                snippet, first_seen, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(host, path) DO UPDATE SET
+                status = excluded.status,
+                bytes_read = excluded.bytes_read,
+                kind = excluded.kind,
+                exists_flag = excluded.exists_flag,
+                snippet = excluded.snippet,
+                last_seen = excluded.last_seen
+            """,
+            (host, path, status, bytes_read, kind, 1 if exists else 0, snippet, now, now),
+        )
+
+    def commit(self) -> None:
+        self.conn.commit()
+
+    def hosts(self) -> set[str]:
+        return {row["host"] for row in self.conn.execute("SELECT DISTINCT host FROM probes")}
+
+    def hits(self) -> list[sqlite3.Row]:
+        return list(
+            self.conn.execute(
+                "SELECT * FROM probes WHERE exists_flag = 1 AND kind != 'meta' "
+                "ORDER BY last_seen DESC"
+            )
+        )
+
+    def counts(self) -> dict:
+        total = self.conn.execute("SELECT COUNT(*) FROM probes").fetchone()[0]
+        hosts = self.conn.execute("SELECT COUNT(DISTINCT host) FROM probes").fetchone()[0]
+        hits = self.conn.execute(
+            "SELECT COUNT(*) FROM probes WHERE exists_flag = 1"
+        ).fetchone()[0]
+        real = self.conn.execute(
+            "SELECT COUNT(*) FROM probes WHERE exists_flag = 1 AND kind != 'meta'"
+        ).fetchone()[0]
+        return {
+            "paths": total,
+            "hosts": hosts,
+            "hits": hits,
+            "interesting": real,
+            "hit_rate": round(100.0 * real / total, 2) if total else 0.0,
+        }
+
+    def close(self) -> None:
+        self.conn.close()

@@ -50,6 +50,9 @@ def add_parser(sub) -> None:
     d.add_argument("--profile", choices=("productive", "full"), default="full")
     d.add_argument("--config", default="config.toml")
     d.add_argument("--json", action="store_true")
+    d.add_argument("--fresh", action="store_true",
+                   help="re-probe paths that are already on record")
+    d.add_argument("--store", default="state/probes.db")
     d.set_defaults(func=cmd_disclosure)
 
 
@@ -173,15 +176,34 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
         if len(hosts) >= args.max_hosts:
             break
 
+    from kataha.adapters.store.sqlite_probe import SqliteProbeStore
+
+    store = SqliteProbeStore(args.store)
     results = []
     skipped = 0
     for host, meta in hosts.items():
         if not facts(meta["policy"]).allowed:
             skipped += 1
             continue
+        # A recorded answer is only stale when it changes, so by default the sweep
+        # asks only what it has never asked. --fresh re-probes everything.
+        pending = [p for p in PROFILES[args.profile]
+                   if args.fresh or not store.seen(host, p)]
+        if not pending:
+            continue
         result = inspect_disclosure(
-            host, paths=list(PROFILES[args.profile]), delay=args.delay, user_agent=required_user_agent(meta["policy"])
+            host, paths=pending, delay=args.delay,
+            user_agent=required_user_agent(meta["policy"]),
         )
+        for hit in result.hits:
+            store.record(host, hit.path, hit.status, hit.bytes_read, hit.kind, True,
+                         hit.snippet)
+        for path in result.rejected:
+            store.record(host, path, None, 0, "rejected", False)
+        for path in pending:
+            if path not in [h.path for h in result.hits] and path not in result.rejected:
+                store.record(host, path, None, 0, "absent", False)
+        store.commit()
         results.append(result)
         mark = "HIT " if result.found else "    "
         print(f"{mark}{host[:46]:<48} {meta['program'][:22]:<24} checked={result.checked}")
@@ -192,12 +214,16 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
                 print(f"          {hit.snippet[:110]}")
 
     data = summarise_disclosure(results)
+    store_counts = store.counts()
+    store.close()
     print("")
     print(f"hosts {data['hosts']}  checks {data['checked']}  "
           f"with hits {data['hosts_with_hits']}  hits {data['hits']}")
     print(f"kinds {data['kinds']}")
     if skipped:
         print(f"skipped by policy: {skipped}")
+    print(f"on record: {store_counts['paths']} paths across {store_counts['hosts']} hosts, "
+          f"{store_counts['interesting']} interesting ({store_counts['hit_rate']}%)")
     if args.json:
         import json as _json
 
