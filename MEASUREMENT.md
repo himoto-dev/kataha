@@ -3828,3 +3828,48 @@ any number this project computed has left the building.
 The actual references — the GHSA advisory URL and the Intigriti report ID — would turn both
 `unmeasured` claims into `true` ones and let the triager's verdict be tied to a durable record.
 **They are the one thing the session does not have.**
+
+## 647 scopes, and the platform says what each one is
+
+Every paying programme's detail was fetched. **54 of 54 succeeded, zero failures, 647 scope
+entries.**
+
+```text
+web-application              353
+api                           85
+other                         40
+wildcard                      40
+application                   19
+mobile-application-android    50
+mobile-application-ios        46
+mobile-application            12
+challenge                      1
+ai-model                       1
+```
+
+**Four hundred and thirty-eight scopes are web or API**, and that number comes from
+`scope_type` — a field the platform fills in. Nothing was inferred from a substring.
+
+That is the whole difference from the Bugcrowd work. There, `host_of` had to decide whether
+`apps.apple.com` was a target, and the answer was no. Here the platform says
+`web-application` and there is no judgement to make.
+
+### The population, stated so the rate stays honest
+
+| | |
+|---|---|
+| paying programmes | 54 |
+| scope entries | 647 |
+| web or API scopes | **438** |
+| programmes containing at least one | not yet counted |
+| probed | **0** |
+
+**Nothing has been probed.** The 438 is a population, not a result, and a hit rate over it
+has no meaning until something is measured.
+
+### What the 40 wildcards are
+
+`wildcard` is its own type, which means `*.example.com` is declared rather than guessed. The
+Bugcrowd work spent a round discovering that four hosts were wildcards and could not be loaded
+as literals. **Here the platform separates them into their own bucket, and they can be handled
+before any request is made.**
