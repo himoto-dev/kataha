@@ -872,3 +872,71 @@ A host without provenance cannot be probed again. Not because the probe would fa
 but because there is no way to show that it should not. The store was built to answer
 "have I asked this before" and not "was I allowed to ask", and the second question
 only became urgent once a host with 84 paths had no owner.
+
+## A production bundle names an API host that reports itself as development
+
+`bdese.marionnaud.fr` loads `main.ff712824.chunk.js`, whose source map sets
+`baseURL: process.env.REACT_APP_API_BASE_URL`. No runtime-config file exists on the
+host (six conventional paths all return the SPA shell), because a CRA build inlines
+the value. Reading the built bundle instead gives exactly one absolute URL:
+
+```
+https://bdes-api.marionnaud.fr
+```
+
+That host is an explicit scope asset of the programme, and automation is permitted, so
+the probe is authorised. Its root answers without a credential:
+
+```json
+{"name":"bdes-api","version":"1.5.0","env":"development",
+ "instance":"fdp2np02nsl22e9ipae6uemfpbn1q5eh","request":"ynj9hn5z5gvly6mx"}
+```
+
+**A service descriptor naming `env: development` on the API the production front end
+points at.** The response says development; whether the process is genuinely configured
+that way is not established, and the wording matters -- this is a claim the server
+makes, not one I verified.
+
+### Every gated route leaks a stack trace
+
+`/me`, `/users`, `/documents`, `/sections`, `/structure` all answer 401 with 1,122
+bytes of JSON carrying a full Express stack:
+
+```json
+{"error":"HttpError","status":401,"message":"No refresh token found",
+ "data":{"env":"development"},
+ "stack":["HttpError: No refresh token found",
+  "    at exports.checkAuth (/app/helpers/sessionManager.js:52:15)",
+  "    at exports.isLogged (/app/controllers/middlewares.js:54:53)",
+  "    at wrapper (/app/helpers/asyncExpress.js:34:36)",
+  "    at Layer.handle [handle_request] (/app/node_modules/express/lib/router/layer.js:95:5)",
+  ...]}
+```
+
+Filesystem layout, internal module names, middleware order and framework version are
+all disclosed to an unauthenticated caller. `/login` and `/resetToken` answer 404 with
+an HTML body, so they are front-end routes rather than API routes -- the 404s confirm
+the API surface is the five gated paths plus the root.
+
+### Severity, honestly
+
+Information disclosure: **low at most, plausibly informational**. No credential was
+obtained, no data was read, no boundary was crossed. The programme pays from Low
+upward and excludes nothing by name, so this is reportable but marginal -- and a stack
+trace in an error body is common enough that it may be treated as by-design.
+
+The stronger reading is the combination: a production bundle, an API that calls itself
+development, and verbose errors on every refusal. That is the shape of a system whose
+error verbosity was never turned off for the deployment it ended up in.
+
+### The surface is exactly what the bundle named
+
+Sixteen conventional routes (`/health`, `/healthz`, `/readyz`, `/status`, `/version`,
+`/metrics`, `/api-docs`, `/swagger.json`, `/openapi.json`, `/robots.txt`, `/logout`,
+`/refresh`, `/token`, `/register`, `/config`, `/debug`) were probed against a canary
+baseline. **All sixteen return the catch-all 404.**
+
+So the unauthenticated surface of this API is: the root descriptor, and five routes
+that refuse with a stack trace. Nothing else. A minimal, closed surface -- which is
+the right shape, and is worth stating because "nothing else exists" is a measurement
+that took sixteen requests to earn.
