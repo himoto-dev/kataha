@@ -1399,3 +1399,81 @@ left blank without a note looks like an oversight next round.
 `SqliteProbeStore.attribute(host, platform, programme, evidence)` refuses to run without an
 evidence string. A guessed provenance would authorise a probe that was never authorised,
 which is worse than leaving the row blank, so the function cannot be called casually.
+
+## A 13.4 MB source map on a Tier 1 cinema booking host
+
+`booking.mjrtheatres.com` is a **Tier 1** asset of the Kinepolis Group programme, and it
+only became usable last round when the response cache gave it a provenance. Its eight
+recorded paths were seven misses and one map.
+
+```text
+HEAD  200  Content-Length 13,446,870  Content-Type text/plain
+GET   13,446,870 bytes
+version 3 | 2,663 sources | 2,663 of 2,663 with sourcesContent
+708 of those sources are first-party
+```
+
+The first-party set is the application: `src/services/RestUtilities.ts`,
+`src/services/JourneyService.ts`, `src/services/PeachErrorResolver.ts`,
+`src/constants/peachCodes.ts`, `src/store/ActionCreators.ts`, and 703 more.
+
+### No credential in it
+
+The scan from the previous round was corrected before it was run again: a candidate must
+be a non-path, non-URL literal next to a secret-shaped name. Twelve survived that filter and
+all twelve were noise:
+
+- eleven were the string `'password'` in `PasswordInput.tsx` and its siblings, used as a
+  form field id;
+- one was `'spreedly-cybersource-device-fingerprint'`, a `<script>` element id.
+
+So the claim "secrets are exposed" is refuted here too.
+
+### What the source does disclose
+
+Two mechanisms, both worth naming in a report even though neither is itself a defect:
+
+`RestUtilities.ts` sets no `Authorization` header at all. Requests carry a per-call
+`Turnstile-Token` and replay a server-issued `X-Turnstile-PreClearance` token, which the
+client stores in redux and resends:
+
+```ts
+turnstileToken && headers.set('Turnstile-Token', turnstileToken);
+preClearanceToken && headers.set('X-Turnstile-PreClearance', preClearanceToken);
+...
+responsePreClearanceToken = response.headers.get('X-Turnstile-PreClearance');
+```
+
+And `useMockedCypher.ts` takes two parameters straight from the URL:
+
+```ts
+const testId = searchParams.get('testId') ?? '';
+const testCaptureId = searchParams.get('testCaptureId') ?? '';
+window.sessionStorage.setItem(testIdKey, testId);
+```
+
+which `RestUtilities` then sends to the server as headers, and which `isAutomatedTest()`
+uses to suppress the Didomi consent script.
+
+### What that does and does not mean
+
+**Established:** any visitor can append `?testId=x` and put their own browser into the
+application's automated-test mode, and the client will advertise that to the server on
+every subsequent request.
+
+**Not established:** whether the server acts on it. Suppressing the consent script is a
+client-side effect on the visitor's own session and is not a defect. Whether a
+client-supplied `testId` changes server-side authorisation is a different question, and
+answering it means sending requests into a payment flow — which the programme asks be kept
+to "an absolute required minimum" and which I did not do.
+
+That question is recorded as an unmeasured claim, and the pipeline refused to let this
+finding advance until it was declared:
+
+```text
+measured  BLOCKED  unmeasured claim is not declared in not_established:
+                   'that test mode weakens server-side authorisation'
+```
+
+The first attempt at declaring it used my own paraphrase of the claim rather than the
+claim itself, and the gate refused that too. The declaration has to name the claim exactly.
