@@ -2437,3 +2437,90 @@ ninth finding without writing its packet now fails the suite.
 An artefact generated once and then left behind carries the authority of something produced
 by a tool while describing a finding that has moved. The test makes that impossible to ship
 quietly.
+
+## Credential state, measured rather than assumed
+
+Both blocked platforms were re-checked instead of being carried as prose from earlier rounds.
+
+```text
+yeswehack:  failed  AdapterError: HTTP 401 for https://api.yeswehack.com/programs?page=1
+bugcrowd:   21 programmes reachable
+```
+
+**YesWeHack is still expired.** The 54 programmes stay closed until YG re-issues the token.
+
+**Bugcrowd's session is alive** — 21 programmes list without error. The blocker there was never
+authentication; it is that no scope endpoint has been found. Those are different problems and
+were being described as one, which is why "Bugcrowd is blocked" kept sounding like
+"Bugcrowd is unavailable".
+
+### And a check on this project's own house
+
+`config.toml` holds a plaintext `token` and `capsolver_key`. Before anything else, whether
+that file is in the repository:
+
+```text
+$ git ls-files config.toml          (no output)
+$ git check-ignore -v config.toml   .gitignore:2:config.toml
+$ git log --oneline -1 -- config.toml   (no output)
+```
+
+**Not tracked, not ignored-then-committed, no history.** The credentials are local only. Had
+that check gone the other way it would have outranked every finding in this file — a
+researcher's own API tokens in a public repository is a worse outcome than any medium
+reported here.
+
+## Bugcrowd scope: six paths, and the negative is now complete
+
+Earlier rounds recorded the Bugcrowd blocker as "scope retrieval unresolved" after five
+attempts. Two more were made this round, including the one path never tried: **the
+authenticated API using the session cookie.**
+
+The cookie file holds the values at the top level rather than a nested list, which is why the
+first attempt reported "cookie present: False" — a shape assumption, corrected by reading the
+file instead of the summary of it.
+
+```text
+/engagements/matlab-online                     200  106,882 chars, in-scope 0, targets 0
+/engagements/launchdarkly-mbb-og               200  106,739 chars, in-scope 0, targets 0
+/programs/matlab-online                        404
+/engagements/matlab-online.json                406
+/engagements/matlab-online/target_groups.json  200  but 5,996 chars of SPA HTML
+```
+
+**The public page is a shell** — 106 KB with zero occurrences of `in scope` or `targets`.
+**The authenticated JSON endpoints do not serve it either**: one 404s, one is refused with 406
+in the format the earlier rounds also saw, and the third falls through to the catch-all and
+returns the shell.
+
+### What that means
+
+Bugcrowd's scope is reachable only by executing the page's JavaScript with a live session, or
+through a token type this project does not hold. **Six paths, six negatives, and the
+conclusion is no longer "unresolved" but "not retrievable by a client that does not run the
+application".**
+
+That is worth stating plainly because the objective text carries Bugcrowd as a *pending
+task*. It is not pending on effort — it is pending on a capability this tool does not have.
+A headless browser would close it; twelve more HTTP clients would not.
+
+### The other platform, re-measured rather than remembered
+
+```text
+yeswehack:  HTTP 401 for https://api.yeswehack.com/programs?page=1
+```
+
+Still expired. 54 programmes stay closed until the token is re-issued.
+
+### And this project's own house is clean
+
+`config.toml` holds a plaintext `token` and `capsolver_key`. Checked before anything else:
+
+```text
+$ git ls-files config.toml               (no output)
+$ git check-ignore -v config.toml        .gitignore:2:config.toml
+$ git log --oneline -1 -- config.toml    (no output)
+```
+
+Not tracked, no history. Had that gone the other way it would have outranked every finding in
+this file.
