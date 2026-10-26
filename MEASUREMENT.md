@@ -4071,3 +4071,43 @@ the 366 figure from round 138 is a slight overcount, and this is where it came f
 | none of them has a CNAME | measured, zero of 40 |
 | no subdomain-takeover candidate exists in that set | **the null hypothesis survives** |
 | the scope field sometimes holds a pattern rather than a host | measured, 13 entries |
+
+## Six weak cookies, measured, and none of them is a finding
+
+`weak_cookie` fired for the first time in this project. What it flagged:
+
+| host | cookie | missing |
+|---|---|---|
+| myplutus.pinelabs.my | JSESSIONID | SameSite |
+| trm.pinepaymentsolutions.com | JSESSIONID | SameSite |
+| www.pinelabs.my | PHPSESSID | SameSite |
+| www.pinelabs.us | PHPSESSID | SameSite |
+| **solutions-environnement.vinci.com** | PHPSESSID | **Secure, HttpOnly, SameSite** |
+| **www.midtrans.com** | midtrans_website_session | **Secure** |
+
+Four miss only `SameSite`, which browsers have defaulted to `Lax` since 2020 — **noise, not a
+defect.** Two miss `Secure`, and that is the only outcome that could matter.
+
+### The refutation condition, written before the measurement
+
+> A missing `Secure` flag is a finding only if the site is reachable over plaintext HTTP and
+> the cookie is actually served there.
+
+Measured:
+
+```text
+solutions-environnement.vinci.com   http://  ->  301 to https, no Set-Cookie
+www.midtrans.com                    http://  ->  404,          no Set-Cookie
+```
+
+**Both refuted.** Neither host serves anything over HTTP, so no session cookie can be
+observed in plaintext, and the flag's absence costs nothing.
+
+### What that makes the round
+
+**Zero findings from six candidates, by measurement rather than by judgement.** The test was
+decidable, the condition was written first, and it failed.
+
+Worth stating plainly because it is the cheapest possible outcome to get wrong: `check_cookies`
+produces a Low-severity candidate from a single missing attribute, and six of those would look
+like a productive sweep if nobody asked whether the attribute mattered here.
