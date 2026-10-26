@@ -1673,3 +1673,88 @@ as "no permission", a Static Maps error read as a referrer verdict, and now `mal
 
 **A substring match is not a match.** Every one of these was a query whose result set was
 plausible in shape and wrong in content.
+
+## Reverse engineering becomes a standing capability
+
+YG's direction: source and binary reverse engineering joins the field. That needs a tool,
+not a round of enthusiasm, so this round built one and measured it.
+
+### What the machine can actually do
+
+```text
+objdump / readelf / nm / strings / gdb / r2 / rizin / ghidra / binwalk   absent
+gcc / clang / ld / as / arm-none-eabi-gcc                               absent
+java, python                                                            present
+capstone, pyelftools, pefile, unicorn, keystone                         present
+```
+
+No external RE toolchain, but a complete Python one: disassembly, ELF parsing, PE parsing,
+emulation and assembly. That is enough to build on, and building on it is cheaper than
+installing a toolchain that this machine has no compiler for anyway.
+
+### The technique the tool exists for
+
+A vendor ships v1, then v2. The advisory names a function, or names nothing. **Diff the two
+builds and the code that moved is where the fix is — and where the unfixed sibling usually
+still is.** That is how a two-row corpus becomes a hypothesis about a specific function.
+
+`kataha/services/firmdiff.py` compares two ELF builds section by section in fixed windows
+and reports offsets, not verdicts. Two design choices keep the output useful:
+
+- **Similarity is computed on mnemonics only.** An operand that shifts by four bytes is not
+  a change of behaviour. Comparing operands makes every build look entirely different, and
+  a diff that reports everything locates nothing.
+- **A change carries evidence on both sides** — size, digest, and the disassembled
+  mnemonics. `by_similarity(0.6)` separates "this was patched" from "this was rewritten".
+
+### Verified end to end
+
+No compiler exists here, so the tests build ELF files byte by byte and assemble the code
+with keystone. Six tests, all passing, and the CLI was run for real:
+
+```text
+$ python -m kataha.cli.main firmdiff compare old.elf new.elf
+before ...\old.elf
+after  ...\new.elf
+  sections compared: 1
+
+changes: 1
+
+    offset    before     after   similar
+         0         8         8      1.00
+```
+
+One instruction differs in its operand; similarity 1.00 says "patched", not "rewritten".
+That is the output the Mali work will need.
+
+### Two defects the round caught in its own code
+
+`arrgs.arch` — a typo that `--help` does not reach. Caught by running the command on real
+fixtures rather than trusting that it parsed.
+
+`compare(a, b, args.arch)` — `arch` is keyword-only in the service, so passing it
+positionally raised `TypeError` at runtime. Caught the same way.
+
+Both are the same lesson: **a command that parses is not a command that runs.**
+
+### Field scope, counted twice
+
+The first count of programmes in the firmware/embedded/kernel field returned **2**, because
+the keyword list held artefacts (`firmware`, `kernel`, `gpu`) and not vendors — so Arm was
+not in its own field.
+
+The second returned **9**, and included `newpharma` and `shopapothekesites` because `arm`
+matches `pharma`. That was one step after writing lesson 24 about exactly this.
+
+The third used `Term(..., identifier=True)` and returned **4**:
+
+```text
+altera              30,000  Suspended
+amd                 30,000  Suspended
+arm                 20,000  Open
+bmwgroup-automotive 15,000  Open
+```
+
+Four is the honest number, and two of them are suspended. The field is narrower than it
+looks, which matters for planning: Arm is not one of several options, it is half of what is
+reachable.

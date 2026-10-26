@@ -26,6 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     from kataha.cli import (
         cmd_cve,
         cmd_enum,
+        cmd_firmdiff,
         cmd_hunt,
         cmd_pipeline,
         cmd_probe,
@@ -40,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmd_surface.add_parser(sub)
     cmd_probe.add_parser(sub)
     cmd_pipeline.add_parser(sub)
+    cmd_firmdiff.add_parser(sub)
     return p
 
 
