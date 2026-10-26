@@ -416,3 +416,53 @@ host and compared, and `/activate` stopped being a finding.
 A 404 whose body differs from the catch-all is not the catch-all either. It is a
 different server saying the same number, and that is how the second backend above
 was found.
+
+## The CMS names its assets to anyone who asks
+
+`/sales-portal-cms/public/Superdrug/sales-portal/asset/search` answers without
+authentication, 176 assets in 10,414 bytes:
+
+```
+tags: image 137, pdf 30, stylesheet 4, body-javascript 2, javascript 1, favicon 1
+```
+
+Each row carries only a reference and its tags -- no bodies, no URLs, no
+metadata. Two rows name an environment:
+
+```
+gnatta-chatbot-jscript5-uat   [javascript]
+test-reference                [pdf]
+```
+
+A production host serving a UAT-tagged chatbot script reference and a
+test-reference asset is worth noting and is not worth reporting on its own. The
+tags are the honest description of the impact: the list is a list.
+
+### The part that took reading the source
+
+The first call to this endpoint returned `[]` and looked like a dead end. The
+map's `CmsResourceApi.ts` says otherwise:
+
+```ts
+const formattedReseller = reseller.charAt(0).toUpperCase() + reseller.slice(1)
+const endpoint = joinUrl(cmsDomain, `/public/${formattedReseller}/${cmsProjectName}/asset/search`)
+const withQueryParams = `${endpoint}?page=${search.pageNumber}&sort=priority&direction=DESC` + ...
+```
+
+`page` is not optional. Without it the endpoint answers `[]`, which is
+indistinguishable from an endpoint with nothing to say. One required parameter was
+the whole difference between a dead end and 176 assets.
+
+### What the `/public/` prefix does and does not mean
+
+| request | status |
+|---|---|
+| `/sales-portal-cms/public/superdrug/sales-portal/asset/search` | 200 |
+| `/sales-portal-cms/superdrug/sales-portal/asset/search` | 404 |
+| `/sales-portal-cms/public/Superdrug/sales-portal/asset/search` | 200 |
+
+The prefix is enforced, so the resource is public by design, and the capitalised
+and lowercase spellings both work, so the capitalisation in the source is a
+convention rather than a control. Neither is a finding. Recording both matters
+because the difference between "public by design" and "public by accident" is the
+only thing that separates a report from a note.
