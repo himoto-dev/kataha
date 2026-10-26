@@ -3616,3 +3616,59 @@ failure this project keeps paying for. **The row stays unread.**
 What it does is put a number on the invisible part: **1 of 21 programmes shows a redacted
 target to this account.** Whether others do is unmeasured — the redaction only becomes visible
 when a name fails to resolve, which is why it took until the last row to notice.
+
+## Round 134: the state, and why the goal stops here
+
+Everything is green and everything that can be measured without a credential has been.
+
+```text
+rounds      134 / 200
+tree        clean, HEAD == origin/main (b7659f6)
+findings     9
+packets      9
+tests        all passing
+```
+
+### The complete inventory of what was produced
+
+| | |
+|---|---|
+| findings worth filing | **5** (8.1 high, 6.5 medium, three 5.3 medium) |
+| findings recorded, not filed | 2 (0.0, billing only) |
+| selection records | 2 (Arm deferred, Mali out of scope) |
+| programmes opened | Intigriti 20, Bugcrowd 21 |
+| hosts probed | 576 |
+| lessons, all guarded | 28 |
+| tool modules | 12 |
+| **submissions** | **0** |
+
+### The three paths left, and what each is waiting on
+
+| path | blocked by | whose |
+|---|---|---|
+| file the 5 packets | a verified submitting identity | YG |
+| YesWeHack, 54 programmes | token re-issue (HTTP 401 since round 96) | YG |
+| authenticated testing on 42 hosts | one account per programme | YG |
+
+**All three wait on the same class of thing, and it is not something a round can produce.**
+
+### Why more rounds would not help
+
+The unauthorised surface is measured to exhaustion, and the measurement is not a guess:
+
+- 113 requests across 42 Bugcrowd hosts; 3 conventional paths, 9 hosts checked for source
+  maps, 5 web rules with denominators counted
+- one finding class, on two hosts, scoring **0.0**
+- the Intigriti surface that produced five findings is the one where hosts served build
+  artefacts from a web root; the Bugcrowd hosts do not
+
+Another round would produce another negative with a better denominator. **That is record-
+keeping, not research, and the record is already more rigorous than the findings warrant.**
+
+### The one thing this project never did
+
+It never received an answer from a programme. Every severity in these nine packets is a
+model of what a triager will do, built from a specification, never corrected by a human who
+grades reports for a living.
+
+**That is the gap, and no number of rounds closes it.**
