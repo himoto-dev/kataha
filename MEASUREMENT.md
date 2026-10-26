@@ -3150,3 +3150,40 @@ root once, and a root page that sets no cookie cannot be judged on its cookies.
 `applicable_rules()` is committed beside the rules it describes, so the next sweep reports
 `0 of 8` or `0 of 2` rather than `0`. That is the whole correction, and it is the fifth time
 in this project that a count meant something different once its denominator was known.
+
+## The denominator carries a guard
+
+Seven tests over `applicable_rules`, including the one that states why the function exists:
+
+```python
+def test_the_denominator_differs_between_two_hosts():
+    # The point of the function: the same zero means different things.
+    thin = webaudit.applicable_rules(obs())
+    rich = webaudit.applicable_rules(
+        obs(headers={"set-cookie": "s=1", "access-control-allow-origin": "*"},
+            body="x" * 600))
+    assert len(rich) > len(thin)
+    assert len(thin) == 0
+```
+
+The last assertion is the one that matters: a response with no headers and no body applies
+**no rule at all**. Any future sweep that reports `0 candidates` without also reporting which
+rules applied is now contradicting a test.
+
+### Where the Bugcrowd thread stands after nine rounds
+
+| | |
+|---|---|
+| scope readable | 9 of 21 programmes, 252 in-scope rows |
+| hosts probed | 16, recorded with provenance |
+| path sweep | 24 requests, 6 soft-404s, 1 real config, 0 findings |
+| source maps | 4 checked, all 404 |
+| web rules | 3 of 5 with a full denominator of 8, all zero |
+| web rules | 2 of 5 with a denominator of 2, unmeasured on 6 hosts |
+
+**Zero findings in nine rounds, and the last of them produced the instrument that says why
+the zero is trustworthy for three rules and silent for two.**
+
+That is not the same as a productive round. It is the same as an honest one: the target was
+opened, measured, and found to be configured the way it should be on every rule that could
+be applied to it.
