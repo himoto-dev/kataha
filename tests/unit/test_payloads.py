@@ -63,14 +63,26 @@ def test_a_redirect_to_the_same_origin_is_not_offsite():
     assert result.offsite is False
 
 
-def test_a_redirect_to_another_host_is_offsite():
-    result = judge_redirect("next", "https://evil.invalid/", "https://evil.invalid/",
-                             "https://a.example")
+def test_a_redirect_carrying_the_marker_host_is_offsite():
+    result = judge_redirect("next", "https://abcd1234.invalid/redirected",
+                            "https://abcd1234.invalid/redirected", "https://a.example")
     assert result.offsite is True
 
 
-def test_a_protocol_relative_redirect_is_offsite():
-    result = judge_redirect("next", "//evil.invalid/", "//evil.invalid/", "https://a.example")
+def test_the_sites_own_apex_is_not_an_open_redirect():
+    """app.basecamp.com redirects to basecamp.com whatever you pass it.
+
+    Seven parameters were reported offsite in one run because the judge compared
+    against the request origin instead of the marker the probe actually sent.
+    """
+    result = judge_redirect("next", "https://abcd1234.invalid/redirected",
+                            "https://basecamp.com/", "https://app.basecamp.com")
+    assert result.offsite is False
+
+
+def test_a_protocol_relative_redirect_carrying_the_marker_is_offsite():
+    result = judge_redirect("next", "https://abcd1234.invalid/redirected",
+                            "//abcd1234.invalid/redirected", "https://a.example")
     assert result.offsite is True
 
 

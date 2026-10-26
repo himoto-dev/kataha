@@ -163,3 +163,12 @@ lessons:
     guard: tests/unit/test_payloads.py::test_a_verbatim_reflection_is_reported_as_unencoded
     recurrence: 1
     absorbed: true
+
+  - id: origin-is-not-the-test
+    name: 「外部に出た」を「外部を指定できた」と読む
+    read: "Location が要求元とは異なること"
+    meant: "app.basecamp.com はどのパラメータでも basecamp.com に送る。マーカーホストは一度も現れていない。七件の誤検出になった"
+    countermeasure: "外部に出たかではなく、自分が指定したホストが Location に現れたかで判定する"
+    guard: tests/unit/test_payloads.py::test_the_sites_own_apex_is_not_an_open_redirect
+    recurrence: 1
+    absorbed: true

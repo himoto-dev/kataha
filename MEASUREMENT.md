@@ -798,3 +798,37 @@ inject into.
 `drop table`, `sleep(`, `benchmark(` and `/etc/passwd`. The test asserts each of
 those is refused, so the boundary between a question and an attack is enforced by
 the suite rather than by my intention.
+
+## 124 hosts redirect, and none of them carry the marker
+
+`cross_site_authority` was applied for the first time. Of 416 recorded hosts, **124
+return a redirect on `/`** (74 unreachable). Eight of those were probed with an inert
+outside target across seven parameter names (`next`, `return_to`, `redirect`,
+`returnUrl`, `redirect_uri`, `continue`, `url`):
+
+```
+held    portal.exoscale.com
+held    platform.cloud.coveo.com
+held    my.pressable.com
+held    register.capital.com
+held    www.superdrugmobile.com
+held    app.fizzy.do
+held    money.x.com
+```
+
+**Not one parameter moved the Location to the marker host.**
+
+### The seven false findings that were mine
+
+`app.basecamp.com` reported **all seven** parameters as offsite. Every Location was
+`https://basecamp.com/` -- the site's own apex, reached from `app.basecamp.com`
+whatever the query string says. The marker host `kataha….invalid` never appeared.
+
+The judge compared the Location against the **request origin**, so any apex redirect
+looked like an escape. The correct test is whether the host the probe named appears
+in the Location. With that fixed the same seven become `held`, and the suite pins the
+apex case by name.
+
+That is the third time in three rounds that a measurement of mine, not the target,
+produced the result. The pattern is consistent enough to state plainly: **when a probe
+reports a violation, the first hypothesis to test is the probe.**

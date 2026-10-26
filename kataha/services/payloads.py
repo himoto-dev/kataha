@@ -85,10 +85,22 @@ class Redirect:
 
 
 def judge_redirect(parameter: str, requested: str, location: str, origin: str) -> Redirect:
-    """A Location that leaves the origin means the parameter was not constrained."""
+    """Whether the Location carries the marker host the probe asked for.
+
+    Leaving the origin is not the test. app.basecamp.com redirects to
+    https://basecamp.com/ whatever you pass it -- a site's own apex is not an open
+    redirect, and calling it one produced seven false findings in a single run.
+    The test is whether the host the probe named appears in the Location.
+    """
     loc = (location or "").strip()
     if not loc:
         return Redirect(parameter, requested, loc, False)
+    mark_host = ""
+    if requested.lower().startswith(("http://", "https://")):
+        mark_host = requested.split("://", 1)[1].split("/")[0].lower()
+    if mark_host:
+        carried = mark_host in loc.lower()
+        return Redirect(parameter, requested, loc, carried)
     host = origin.lower()
     for scheme in ("https://", "http://"):
         if host.startswith(scheme):
