@@ -3482,3 +3482,51 @@ recording and not worth filing.
 
 The packet exists and reports `ready to file` with severity `none`, because readiness and
 value are different questions and the packet answers only the first.
+
+## The Bugcrowd surface is exhausted with this toolkit
+
+The five answering hosts that had not been checked for source maps:
+
+```text
+checkout.rapyd.net          200  scripts=2  maps=0
+verify.rapyd.net            200  scripts=1  maps=0
+app.staging.luno.com        200  scripts=1  maps=0
+pentest-app.onetrust.com    200  scripts=3  maps=0
+admin.oktapreview.com       200  scripts=1  maps=0
+```
+
+**Eight scripts across five hosts, zero maps.** Together with the four checked on
+`onchain.cc`, that is nine hosts and no build artefact exposed anywhere.
+
+### The complete tally across forty-two hosts
+
+| check | requests | findings |
+|---|---|---|
+| root, 42 hosts | 42 | 26 answered 200 |
+| `/.env`, `/config.json`, `/api/Config` | 24 | 6 soft-404s, 1 config, **0 findings** |
+| source maps | 13 | **0** |
+| five web rules | 34 | **2** (the same unrestricted Maps key on two hosts) |
+
+Both candidates score **0.0**. They are real, verified, and unpriced.
+
+### What that means, stated without softening
+
+**The toolkit this project built found four mediums and one critical on Intigriti hosts that
+served build artefacts from a web root.** On forty-two Bugcrowd hosts it found one class of
+issue that CVSS scores at zero.
+
+The difference is not effort or coverage. It is that the Intigriti hosts were misconfigured
+in a way this toolkit is shaped to see, and these are not. **A tool that finds one kind of
+mistake finds nothing when that mistake is absent.**
+
+### What is left, and what each costs
+
+| direction | needs |
+|---|---|
+| authenticated testing on 42 hosts | **an account per programme** |
+| filing the 6 packets | **a verified submitting identity** |
+| YesWeHack's 54 programmes | **a re-issued token** |
+| a deeper web audit (params, authz, logic) | several rounds and a real session |
+
+**Three of the four need something only YG can supply.** The fourth needs a target this
+project can log into, which is the same dependency.
