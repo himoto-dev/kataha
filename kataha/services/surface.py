@@ -161,16 +161,17 @@ def collect(platform, limit: int = 40, bounty_only: bool = True) -> list[Collect
     getting a different answer.
     """
     out: list[Collected] = []
-    try:
-        programs = []
-        for kwargs in ({"page_size": 100}, {"limit": 500}, {}):
-            try:
-                programs = list(platform.iter_programs(**kwargs))
-                break
-            except TypeError:
-                continue
-    except Exception:
-        return out
+    programs = []
+    for kwargs in ({"page_size": 100}, {"limit": 500}, {}):
+        try:
+            programs = list(platform.iter_programs(**kwargs))
+            break
+        except TypeError:
+            continue
+    # A failure to list programmes is not an empty programme list. YesWeHack
+    # answered 401 with an expired token and collect() returned [], which the
+    # sweep reported as "no assets here" -- an auth failure wearing the shape of
+    # an empty scope. That exception propagates now.
 
     paying = [p for p in programs if p.offers_bounty] if bounty_only else programs
     for program in paying[:limit]:

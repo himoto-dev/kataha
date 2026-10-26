@@ -163,7 +163,7 @@ def script_urls(html: str, limit: int = 6) -> list[str]:
     return out
 
 
-def looks_like(kind: str, payload: str) -> bool:
+def looks_like(kind: str, payload: str, source_path: str = "") -> bool:
     """Whether the body is the kind of file the path claims to be.
 
     app.fing.com answered 200 for /web/assets/index-BtEslLIn.js.map with an HTML
@@ -202,6 +202,23 @@ def looks_like(kind: str, payload: str) -> bool:
         # myaccount.volkskrant.nl. Only a configuration document counts.
         head = text[:80].lower()
         return head.startswith("<?xml") or head.startswith("<configuration") or             head.startswith("<settings") or head.startswith("<appsettings")
+    if kind == "debug_endpoint":
+        # servicedesk-accpt.portofantwerp.com answered /actuator/env with an HTML
+        # page whose script posts a form -- a SAML handoff, not a Spring Boot
+        # actuator. Every kind needs its shape checked, not just the ones that had
+        # already produced a false positive.
+        if text.startswith("<"):
+            lowered = text[:200].lower()
+            if lowered.startswith("<?xml") or "<server-status" in lowered or                     "<!doctype html" in lowered or "<html" in lowered:
+                return False
+        if "/actuator/" in source_path:
+            try:
+                data = _json.loads(payload)
+            except Exception:
+                return False
+            return isinstance(data, dict)
+        return len(text) > 0
+
     if kind == "credential_file":
         return text.startswith(("{", "[", ";")) or ("=" in payload and "<" not in text[:40])
     return True
@@ -268,7 +285,7 @@ def inspect(host: str, paths: list[str] | None = None, delay: float = 1.0,
         verdict = judge(path, code, payload, baseline)
         edge = classify(code, headers, payload)
         kind = _kind_for(path)
-        if verdict.exists and edge != "blocked" and not looks_like(kind, payload):
+        if verdict.exists and edge != "blocked" and not looks_like(kind, payload, path):
             # Right path, wrong file. Recorded, not reported.
             result.rejected.append(path)
             verdict.exists = False

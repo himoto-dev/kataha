@@ -154,16 +154,28 @@ def cmd_survey(args: argparse.Namespace) -> int:
 
 def cmd_disclosure(args: argparse.Namespace) -> int:
     """Look for configuration files and source maps, host by host."""
-    from kataha.services.policyparse import facts, required_user_agent
+    from kataha.services.policyparse import (
+        facts,
+        prohibited_automation_reason,
+        required_user_agent,
+    )
 
     hosts: dict[str, dict] = {}
+    platform_failures: list[str] = []
     for name in args.platforms:
         try:
             platform = build_platform(name, config=args.config)
         except (ConfigError, AdapterError) as exc:
             print(f"{name}: {exc}")
             continue
-        for item in collect(platform, limit=args.limit):
+        try:
+            collected = collect(platform, limit=args.limit)
+        except AdapterError as exc:
+            # A platform that cannot list is not a platform with nothing in it.
+            print(f"{name}: listing failed -> {str(exc)[:90]}")
+            platform_failures.append(name + ": " + str(exc)[:120])
+            continue
+        for item in collected:
             if item.identifier in hosts:
                 continue
             hosts[item.identifier] = {
@@ -183,6 +195,7 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
     skipped = 0
     for host, meta in hosts.items():
         if not facts(meta["policy"]).allowed:
+            store.record_refusal(host, prohibited_automation_reason(meta["policy"]))
             skipped += 1
             continue
         # A recorded answer is only stale when it changes, so by default the sweep
@@ -222,8 +235,11 @@ def cmd_disclosure(args: argparse.Namespace) -> int:
     print(f"kinds {data['kinds']}")
     if skipped:
         print(f"skipped by policy: {skipped}")
+    for failure in platform_failures:
+        print(f"platform unavailable: {failure}")
     print(f"on record: {store_counts['paths']} paths across {store_counts['hosts']} hosts, "
           f"{store_counts['interesting']} interesting ({store_counts['hit_rate']}%)")
+    print(f"refused by policy: {store_counts['refused']} hosts")
     if args.json:
         import json as _json
 

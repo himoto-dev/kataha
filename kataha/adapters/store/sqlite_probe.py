@@ -39,7 +39,32 @@ class SqliteProbeStore:
             )
             """
         )
+        self.conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS refusals (
+                host TEXT NOT NULL PRIMARY KEY,
+                reason TEXT NOT NULL DEFAULT '',
+                seen_at REAL NOT NULL
+            )
+            """
+        )
         self.conn.commit()
+
+    def record_refusal(self, host: str, reason: str = "") -> None:
+        """A host left alone on purpose.
+
+        "not looked at" and "not allowed to look" are different facts, and a
+        denominator that merges them understates how much of the scope is simply
+        closed to an automated engine. Nineteen of forty-two programmes in an
+        earlier sample forbade automated requests outright.
+        """
+        self.conn.execute(
+            "INSERT OR REPLACE INTO refusals (host, reason, seen_at) VALUES (?, ?, ?)",
+            (host, reason[:200], time.time()),
+        )
+
+    def refused(self) -> set[str]:
+        return {row["host"] for row in self.conn.execute("SELECT host FROM refusals")}
 
     def seen(self, host: str, path: str) -> bool:
         row = self.conn.execute(
@@ -89,9 +114,11 @@ class SqliteProbeStore:
         real = self.conn.execute(
             "SELECT COUNT(*) FROM probes WHERE exists_flag = 1 AND kind != 'meta'"
         ).fetchone()[0]
+        refused = self.conn.execute("SELECT COUNT(*) FROM refusals").fetchone()[0]
         return {
             "paths": total,
             "hosts": hosts,
+            "refused": refused,
             "hits": hits,
             "interesting": real,
             "hit_rate": round(100.0 * real / total, 2) if total else 0.0,

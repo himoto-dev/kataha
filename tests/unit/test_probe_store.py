@@ -61,8 +61,8 @@ def test_an_empty_store_reports_a_zero_rate_not_a_crash(tmp_path):
     store = _store(tmp_path)
     counts = store.counts()
     store.close()
-    assert counts == {"paths": 0, "hosts": 0, "hits": 0, "interesting": 0,
-                      "hit_rate": 0.0}
+    assert counts == {"paths": 0, "hosts": 0, "refused": 0, "hits": 0,
+                      "interesting": 0, "hit_rate": 0.0}
 
 
 def test_hits_list_excludes_meta_rows(tmp_path):
