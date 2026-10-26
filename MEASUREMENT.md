@@ -2764,3 +2764,57 @@ is made. **Reading the marker is cheaper than probing and then discovering the s
 
 The 72 is now known to be an overcount by construction, and the correction is not a better
 regex — it is asking the page which rows it considers in scope.
+
+## The row read works; the web-shaped classifier does not
+
+All eight remaining engagements returned rows:
+
+```text
+bitso-mbb-og         rows= 27  in=  8  web-like= 8
+launchdarkly-mbb-og  rows= 12  in=  6  web-like= 1
+matlab-online        rows=  1  in=  1  web-like= 1
+openai-safety        rows=  5  in=  4  web-like= 2
+etoro-mbb-og         rows=  8  in=  8  web-like= 8
+optus-mbb-og         rows=233  in=168  web-like=13
+lightspeed-retail    rows= 15  in=  6  web-like= 6
+klaviyo-og           rows= 51  in= 51  web-like= 9
+```
+
+**Two hundred and fifty-two in-scope rows across eight programmes.** The row walk holds up
+everywhere, including Optus at 233 rows.
+
+### The classifier that produced those web-like numbers is not usable
+
+It marks a row web-shaped if its name or tags contain `url`, `web`, `api`, `domain` or
+`http`. Look at what that admits on Optus:
+
+```text
+'Optus android app\nhttps://play.google.co...'   -> web-like
+'Optus iOS App\nhttps://apps.apple.com/au/...'   -> web-like
+```
+
+**Those are mobile apps.** They contain the substring `app`, and the word `app` is inside
+`api` is inside the keyword list. The classifier is counting app-store links as web targets —
+the same mistake round 113 caught in the host regex, made one layer up.
+
+So `8 of 9 programmes have web targets` is **not a finding**. It is what a keyword list says
+when one of its keywords is `api` and the subject is mobile software.
+
+### What is actually established
+
+| claim | state |
+|---|---|
+| 9 of 21 engagements render a scope section | measured (round 112, zero failures) |
+| the row walk returns rows with their in/out pill on every one of them | measured, 252 rows |
+| the `web_like` count identifies web targets | **refuted** — it counts mobile apps |
+| how many programmes are worth probing | **unmeasured** |
+
+### What the next classifier has to do
+
+The tags column already carries the answer. Moovit's rows said `Java Mobile Application` in
+the tags. The pill says in or out; the tag says what kind. **Reading the tag is the same move
+as reading the pill** — ask the page what it already declares, rather than inferring from a
+substring.
+
+Two rounds in a row have ended with the same correction at a different layer: the structure
+carries the classification, and a keyword search over its text does not.
