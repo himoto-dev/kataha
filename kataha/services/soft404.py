@@ -100,6 +100,12 @@ def judge(path: str, status: int | None, body: str, baseline_body: str,
         # possible evidence of existence read as absence.
         return SoftVerdict(path, status, True, "wrong method or input, route exists", ratio)
     if 200 <= status < 400:
+        # my.account.posti.fi/api/preverifyemail answered 200 with Content-Length 0
+        # and no content type. The route exists and carries no data, which is not
+        # the same as a route that returns something -- a reader chasing an
+        # unauthenticated endpoint deserves to know which one this is.
+        if not (body or "").strip():
+            return SoftVerdict(path, status, True, "empty 200, route exists, no body", ratio)
         return SoftVerdict(path, status, True, "differs from the catch-all", ratio)
     return SoftVerdict(path, status, False, "status " + str(status), ratio)
 

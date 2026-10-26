@@ -37,3 +37,24 @@ def test_the_catch_all_still_outranks_a_successful_status():
 def test_a_405_that_is_actually_the_catch_all_is_still_the_catch_all():
     """Some proxies answer everything with 405; the body is what settles it."""
     assert judge("/api/x", 405, SHELL, SHELL).exists is False
+
+
+def test_an_empty_200_exists_but_carries_nothing():
+    """my.account.posti.fi/api/preverifyemail: 200, Content-Length 0, no type.
+
+    The route is real. Saying only "exists" would let a reader assume it returns
+    data, and the whole point of probing it was to find out whether it does.
+    """
+    verdict = judge("/api/preverifyemail", 200, "", SHELL)
+    assert verdict.exists is True
+    assert "no body" in verdict.reason
+
+
+def test_a_200_with_a_body_keeps_the_stronger_reason():
+    verdict = judge("/api/data", 200, '{"a":1}', SHELL)
+    assert verdict.exists is True
+    assert "differs" in verdict.reason
+
+
+def test_an_empty_200_that_matches_the_catch_all_is_still_the_catch_all():
+    assert judge("/api/x", 200, "", "").exists is False
