@@ -1817,3 +1817,65 @@ next round's job is to locate them and read the alias and user-buffer pin paths.
 The driver version is g25p0; the CVEs are from 2021 and 2022. **The fixes may already be
 present**, which would make this a study of a patched function rather than a live defect.
 That is the first thing to establish, and it is measurable by reading the code.
+
+## The Mali source is on disk, and the first CVE is already fixed in it
+
+```text
+runs/repos/mali2/drivers/gpu/arm/bifrost   C 179, H 204
+MALI_RELEASE_NAME = "g25p0-00eac0"          Bifrost
+```
+
+### Getting it took three attempts, and the first two were my fault
+
+| attempt | result | cause |
+|---|---|---|
+| `--depth 1 --filter=blob:none --sparse` | checkout failed, then a re-checkout ran **970 seconds** before I killed it | the blob filter makes the checkout fetch every file individually |
+| `--depth 1 --sparse` without the filter | clone **24.9 s**, but 0 files checked out | `git sparse-checkout set` did not materialise the tree |
+| plus `git checkout HEAD -- drivers/gpu/arm/bifrost` | **C 179, H 204** | the explicit path checkout is what actually writes files |
+
+The 970-second job is the one that made the missing time budget obvious. Of 51 jobs this
+project has run, nine exceeded ten minutes and the longest ran 1,572 seconds; waiting on
+those is not work.
+
+`kataha/core/budget.py` now states the policy: **600 s default, no single wait over 240 s**,
+and `verdict()` returns `kill` rather than `wait` once the budget is spent. A job that has
+already finished is always collected, whatever the clock says, because the work is done.
+
+### CVE-2022-20186: fixed
+
+The advisory names `kbase_mem_alias` in `mali_kbase_mem_linux.c`. It is there, at line
+1745, and the overflow it describes is guarded:
+
+```c
+max_stride = div64_u64(U64_MAX, nents);
+
+if (stride > max_stride)
+        goto bad_size;
+
+if ((nents * stride) > (U64_MAX / PAGE_SIZE))
+        /* 64-bit address range is the max */
+        goto bad_size;
+
+*num_pages = nents * stride;
+
+if (!kbase_alias_size_is_valid(kctx->kbdev, *num_pages))
+        goto bad_size;
+```
+
+Two independent checks before the multiplication is trusted, plus a validity call on the
+result. **The multiplication is bounded, so the "improper input validation" the advisory
+describes is no longer present in g25p0.**
+
+That is the expected outcome, and it is the reason this was measured first: the driver is
+g25p0, the CVE is from 2022, and a fix was likely. **Finding that a two-year-old CVE is
+patched is a result, not a failure** — it means the code that was fixed is the code worth
+reading for the sibling that was not.
+
+### CVE-2021-39793: the function is gone
+
+`kbase_jd_user_buf_pin_pages` returns **0 matches** across 383 files. The function the
+advisory names does not exist under that name in g25p0.
+
+That is three-state territory: the function is **absent**, which is not the same as
+"the bug is absent". It was renamed, split, or absorbed into another path. Locating where
+its logic went is the next step, and it is not something to claim without looking.
