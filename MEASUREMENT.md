@@ -940,3 +940,86 @@ So the unauthenticated surface of this API is: the root descriptor, and five rou
 that refuse with a stack trace. Nothing else. A minimal, closed surface -- which is
 the right shape, and is worth stating because "nothing else exists" is a measurement
 that took sixteen requests to earn.
+
+## A public bundle carries the key that decrypts user records
+
+`bdese.marionnaud.fr` serves `main.ff712824.chunk.js` (50,129 bytes). The CRA build
+inlines `REACT_APP_*` values at compile time, and this is what landed in the bundle:
+
+```js
+{secretKey:"vBwLT7hUiWVXDsUw8y3U", secretIv:"u6og3KkUkMXMKnpVVucr",
+ encryptionMethod:"aes-256-cbc"}
+```
+
+The map's `utils/encryption.ts` says what that key is for:
+
+```ts
+decryptUser(user: User | undefined): User | undefined {
+    const oldPasswords = !ObjectUtils.isNullOrUndefined(user!.oldPasswords)
+      ? user!.oldPasswords!.map((oldPassword) => this.decryptData(oldPassword))
+      : ArrayUtils.empty();
+    return {
+      createdAt: user!.createdAt,
+      email: this.decryptData(user!.email),
+      firstName: this.decryptData(user!.firstName),
+      id: user!.id,
+      lastName: this.decryptData(user!.lastName),
+      password: this.decryptData(user!.password),
+      phone: this.decryptData(user!.phone),
+      position: this.decryptData(user!.position),
+      role: this.decryptData(user!.role) as Roles,
+      oldPasswords,
+    };
+}
+```
+
+and `apiTypes.ts` confirms what the API returns:
+
+```ts
+interface User {
+    id: string;
+    firstName: string;
+    lastName: string;
+    role: Roles;
+    position: string;
+    email: string;
+    password: string;
+    oldPasswords?: string[];
+    phone?: string;
+    createdAt: Date;
+}
+```
+
+### The chain, stated plainly
+
+1. The API returns user records with `password` and `oldPasswords[]` encrypted.
+2. The front end decrypts them in the browser to render them.
+3. The key and IV that do the decrypting are in a file any visitor can fetch.
+4. Key derivation is `sha512(secretKey).substring(0,32)` for the key and
+   `sha512(secretIv).substring(0,16)` for the IV -- both fully specified in the
+   public source, so the derivation adds nothing an attacker does not already have.
+
+Anyone who can read one encrypted record can read it in clear. That is reversible
+encryption of credentials, keyed by a public value.
+
+### What I did not do
+
+**I did not decrypt anything.** Decrypting a record means reading a real person's
+password, and that is not a step a probe takes to prove a point -- the proof is the
+key sitting in a public file next to the code that uses it.
+
+No user record was fetched: `/users` and `/me` both return 401, and obtaining one
+would require an authenticated session, which is on hold.
+
+### Severity, honestly
+
+This is the strongest thing found in this project. The exposure is not the stack
+trace and not the `env: development` string; it is that the API treats passwords as
+recoverable data and ships the means to recover them.
+
+What is **established**: the key, the IV, the method and the derivation are public;
+the API's own type declares `password` and `oldPasswords`; the client decrypts them.
+
+What is **not established**: that a record can be obtained without authentication.
+The gated routes refuse. So this is a critical design defect whose exploitability
+depends on one missing piece I have not taken.
