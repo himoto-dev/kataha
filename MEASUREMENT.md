@@ -4206,3 +4206,43 @@ would put made-up constraints into a document meant to be pasted into the real f
 
 **The gate refusing is the correct outcome.** The finding is scored and stops there until the
 form is seen.
+
+## .git, actuator and alternative GraphQL paths: nothing in 936 requests
+
+Continuing the axis that produced the swapcard finding — a new path with a new technique —
+against the same 156 hosts:
+
+```text
+hosts        156
+paths        /.git/config, /actuator/env, /actuator/health, /api/graphql, /gql
+requests     936
+hits         0
+```
+
+The soft-404 guard was applied unchanged: 200, content type not HTML, body different from the
+host's root, **and** a format check per path — `[core]` for a git config, `propertySources` or
+`status` for actuator, `__schema` or `errors` for GraphQL.
+
+**Zero on all five.**
+
+### Why that is a real negative and not a missed one
+
+`/.git/config` exposed on a production host is one of the oldest findings in the field, and it
+is absent from all 156. Spring Boot actuator, which leaks environment and can carry database
+credentials in `propertySources`, is absent too. Neither was assumed clean — both were asked
+for by name.
+
+### The shape of the whole YesWeHack effort, now
+
+| technique | requests | findings |
+|---|---|---|
+| root liveness | 366 | 156 live |
+| five web rules | 156 | 0 valid |
+| three conventional paths | 624 | 0 |
+| source maps | 156 | 0 |
+| subdomain takeover | 40 | 0 |
+| graphql / api-docs | 624 | **1** |
+| .git / actuator / gql | 936 | 0 |
+
+**One finding from roughly 2,900 requests**, and it came from the one technique that asks the
+application what it can do rather than guessing where a file might be.
