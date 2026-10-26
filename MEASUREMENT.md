@@ -3695,3 +3695,39 @@ listing the four occasions the instrument was wrong is a sales document, not a r
 `MEASUREMENT.md` was written for a reader who already knows the project. The webhook reaches
 YG without one having to open the repository, and it should have been used every few rounds
 rather than at the end of a blocked run.
+
+## Identity verified, and submission is open
+
+YG's verification (JPN) completed while this round was running. What it changed, measured:
+
+```text
+chime          verify-banner: False   submit form: OPEN   6 of 6 submissions remaining
+matlab-online  verify-banner: False   submit form: OPEN
+magiclabs      verify-banner: False   target rows still redacted: 3 of 4
+```
+
+**Two claims were about to be made and only one is true.** The banner that said *"Please
+verify your identity to enable submissions"* is gone and `/engagements/<slug>/submissions/new`
+loads a real form: caption, target select, VRT, bug URL, file. **Submission is open.**
+
+**The redaction is not.** `magiclabs-mbb-og` still shows three of four target rows as block
+characters after verification. Round 133 predicted that identity would unlock both; it
+unlocked one. **The redaction is a separate gate — most likely the programme restricting
+target disclosure — and it was wrong of me to conflate them.**
+
+### YesWeHack opened too
+
+The cookie set YG supplied works, but not at `www.yeswehack.com` — that host returns a 680-byte
+404 shell. The correct host is **`yeswehack.com` without the `www`**:
+
+```text
+https://yeswehack.com/programs    7,812 chars, 86 programme links, Login=0 (authenticated)
+https://www.yeswehack.com/programs          680 chars, 404 shell
+```
+
+**Forty-two distinct public programmes listed**, including vfs-global, ezviz, teamviewer,
+swiss-post, gojek, decathlon and tencent.
+
+Note this confirms what `kataha/adapters/platforms/yeswehack.py` already said in its own
+docstring: the cookies drive the browser, and `api.yeswehack.com` still needs the Bearer token.
+The browser path works without it.
