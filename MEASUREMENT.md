@@ -3873,3 +3873,64 @@ has no meaning until something is measured.
 Bugcrowd work spent a round discovering that four hosts were wildcards and could not be loaded
 as literals. **Here the platform separates them into their own bucket, and they can be handled
 before any request is made.**
+
+### The pairing, stated so it cannot be misread
+
+```text
+xstream-record-converter  ->  github     x-stream/xstream   (GitHub Security Advisory)
+marionnaud-bundle-key     ->  intigriti  marionnaud         (Intigriti report)
+```
+
+**XStream did not go to Intigriti.** A summary written at round 135 put "Intigriti / GitHub"
+in the XStream row and YG corrected it. The finding files were right the whole time —
+`platform=github, programme=x-stream/xstream` — and a grep across `kataha/knowledge` finds no
+document that pairs them wrongly. **The mistake was in the prose I wrote to YG, not in the
+record.**
+
+That is worth keeping because it is the opposite of the usual failure in this file. Every
+other correction has been the record being wrong and the summary being trusted. Here the
+record was right and the summary was wrong, and only a reader who checked could tell.
+
+## 366 hosts probed, 156 answered
+
+The 438 web/API scopes normalise to **366 literal hosts** — 72 were wildcards, URLs with paths,
+or values without a dot. One root request each, twenty in parallel, six-second timeout:
+
+```text
+probed            366
+200               156
+URLError (DNS)     80
+403                66
+404                31
+503                17
+400                 6
+401                 3
+302                 2
+```
+
+**156 live hosts is the largest responding surface this project has had.** Bugcrowd yielded 8
+of 16; Intigriti, over three sweeps, yielded a few dozen. This is a different order.
+
+### The budget lesson, applied
+
+The first attempt ran these 408 hosts serially with a 12-second timeout and was still running
+at 600 seconds. `core/budget.py` exists precisely for this and I did not use it on the first
+pass. Killed, rewritten with `ThreadPoolExecutor(max_workers=20)` and a 6-second timeout: **the
+same work finished in under three minutes.**
+
+Same pattern as the CVSS arithmetic and the `Size` cap — the tool was in the repository and the
+script bypassed it.
+
+### What 156 does not mean
+
+**A 200 at the root says a host is alive, not that it is interesting.** The Bugcrowd pass
+produced 8 live hosts and one finding class that scored zero. What has changed is not the
+method but the denominator: 156 chances for the same three paths and five rules to fire,
+instead of 8.
+
+### The 80 URLErrors
+
+Eighty scopes name a host that does not resolve. That is worth keeping: a declared in-scope
+hostname with no DNS record is either a stale scope entry or a **subdomain-takeover candidate**,
+and `webaudit.check_takeover` is written for exactly that shape. **It has never been run against
+a host that fails to resolve**, which is the precondition it needs.
