@@ -2665,3 +2665,54 @@ chart alone runs P1 $3,000–7,000 down to P4 $200–250.
 It also settles the question that started this: Bugcrowd's scope was never unavailable. It was
 behind a click, and the client that could click it had been installed on this machine the whole
 time.
+
+## All nine parse, and the parse is not yet safe to load
+
+Extracting hosts from the In Scope block of each engagement:
+
+```text
+bitso-mbb-og          block= 1,974  hosts= 3
+launchdarkly-mbb-og   block= 4,053  hosts= 6
+matlab-online         block=10,137  hosts= 3
+openai-safety         block= 4,705  hosts= 1
+etoro-mbb-og          block=10,372  hosts= 6
+optus-mbb-og          block= 9,428  hosts=32
+moovit-mbb-og         block= 1,403  hosts= 3
+lightspeed-retail     block= 1,201  hosts= 7
+klaviyo-og            block=11,686  hosts=11
+```
+
+**Seventy-two hosts across nine programmes, and not one of them should be loaded into the
+probe store yet.**
+
+### Why
+
+The extracted set includes:
+
+```text
+apps.apple.com     play.google.com     www.owasp.org     bugcrowdninja.com
+```
+
+**None of those are targets.** They are an App Store link, a Play Store link, a reference to
+OWASP, and Bugcrowd's own testing domain. A regex over a text block finds host-shaped
+strings; it does not find *in-scope assets*.
+
+Loading them would put apps.apple.com into the probe store with a programme attached --
+precisely what `attribute()` was written to prevent: a provenance that authorises a
+probe nobody authorised.
+
+### What would make it safe
+
+The scope rows carry their own markers: a target line sits inside an In Scope or Out of
+scope section with a type (URL, API, Android, iOS) and a reward flag. **The parse has to
+follow the row structure, not scan the block.** That is a DOM walk over the rendered scope
+table rather than a regex over its text.
+
+### The count that is trustworthy
+
+- **9 of 21 engagements render a scope section** (round 112, zero failures)
+- **all 9 blocks contain host-shaped strings**, between 1 and 32 of them
+- **the naive filter admits non-targets**, so 72 is an upper bound, not a scope list
+
+Three states again: the extraction succeeded, the classification is unmeasured, and no host
+has been loaded.
