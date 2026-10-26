@@ -2970,3 +2970,47 @@ five that refuse at the edge.
 The same page that gave the scope says *"Please verify your identity to enable submissions for
 this Engagement."* **Probing is now possible; filing is not**, and nothing this round changed
 that. A finding here would still need a submitting identity.
+
+## Twenty-four requests on the Bugcrowd hosts: zero findings, and six false hits
+
+The eight hosts that answered 200 were swept for the three paths that produced every
+finding this project has: `/.env`, `/config.json`, `/api/Config`.
+
+```text
+nvio.mx                          /.env         1,426B  text/html   <- SPA shell
+nvio.mx                          /config.json  1,426B  text/html   <- SPA shell
+nvio.mx                          /api/Config   1,426B  text/html   <- SPA shell
+matlab.mathworks.com             /config.json  2,151B  application/json  <- REAL
+developers.retail.lightspeed.app /config.json  1,157B  text/html   <- SPA shell
+developers.retail.lightspeed.app /api/Config   1,157B  text/html   <- SPA shell
+payment-connectors.vendhq.com    /config.json 13,860B  text/html   <- SPA shell
+```
+
+**Seven look like hits and six are the site's own shell.** The tell is the content type and
+the size: `nvio.mx` returns 1,426 bytes for all three paths, which is its home page. That is
+the soft-404 pattern this project has a `judge()` for, and this sweep did not use it — the
+count of 7 is what a naive status check produces.
+
+### The one real response
+
+`matlab.mathworks.com/config.json` is genuine JSON, 12 keys, and contains **no credential**:
+
+```text
+altDomainMap, dduxEnv=prod, enableOpenDesktopApp, explicitOptInFormUrl,
+featureRolloutFlags, freemiumFormUrl, logConfig, loginEndpointOverride,
+matlabUiLoadTimeout=60000, mosServiceEndpoint=https://mosh-lkg.mathworks.com,
+recentArtifacts, resourceConfig
+```
+
+What it discloses is internal service hostnames: `mosh-lkg.mathworks.com`,
+`signin.mathworks.com/start?cid=mlhome`, a remote JS path. **Reconnaissance value, not a
+defect** — a browser front end has to be told where its back end is.
+
+### The honest result
+
+**Zero findings from 24 requests.** The pattern that produced four mediums on Intigriti does
+not transfer here unchanged: those hosts served build artefacts from a web root, and these
+are behind CDNs and frameworks that return their own shell for any unknown path.
+
+One thing is now measured that was assumed: **the three paths are not universally productive**,
+and a status-code filter overcounts them by six.
