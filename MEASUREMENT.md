@@ -2232,3 +2232,89 @@ reading hardened code and reporting that I read it.
 Five written findings that no programme has seen is a worse position than one more round of
 source reading. **The bottleneck is not discovery any more; it is that nothing has been
 filed.**
+
+## bypassCaptchaCookieName exists and no reachable circuit sets it
+
+Round 96's correction: my config filter had kept 9 of 56 fields and I reported the 9 as if
+they were the payload. Full enumeration found two things the filter had dropped —
+`payment` (27 boolean feature flags, all benign) and `bypassCaptchaCookieName`, a setting
+whose name alone matters.
+
+**The mechanism is real.** A config field named `bypassCaptchaCookieName` exists, it is
+returned to an unauthenticated caller, and `enableCaptcha` is `true` on the same payload.
+If any circuit set it, that circuit's CAPTCHA would be bypassable by sending one cookie.
+
+**Measured:**
+
+```text
+booking.mjrtheatres.com  circuitId 60   bypassCaptchaCookieName = None
+tickets.kinepolis.be                    POST /api/Config -> 403
+www.kinepolis.com                       POST /api/Config -> 403
+```
+
+The refutation condition was written before the measurement: *if the value is null on every
+host I can reach, the mechanism is unused and there is no finding.*
+
+It is null, and the other two hosts do not serve that endpoint at all — their ticketing app
+is a different stack, so the sales-portal config path is not where to look. **The line
+closes.**
+
+### What remains true
+
+The key name is still in the public payload, and the code behind it still exists. That is a
+latent capability, not a vulnerability: reporting "a setting exists that is not set" is not
+a report.
+
+One observation is worth keeping for the file: **the config endpoint itself has no
+authentication**, which is by design for a storefront, and it is the same endpoint that
+returns the unrestricted Maps key. The endpoint being public is not the defect; what it
+returns is.
+
+## The filing packets, because the bottleneck is that nothing is filed
+
+Round 95 named the problem: five findings written and verified, none filed. A paragraph
+asking someone to find the right field on the right page is a reminder, not an action.
+
+`kataha/services/packet.py` renders one packet per finding: destination, URL, every field
+with its character count against the target's limit, what was established, what was
+refuted, what was not established, and — if anything blocks — what blocks.
+
+`python -m kataha.cli.main pipeline packet <finding.json>`
+
+### The eight findings, triaged by the gate
+
+```text
+finding                            reached      blocked      ready
+arm-mali-deferred                  remediated   scored       False
+kinepolis-maps-key                 rendered     submitted    True
+mali-csf-timeline-metadata         remediated   scored       False
+marionnaud-bundle-key              rendered     submitted    True
+mjrtheatres-sourcemap              rendered     submitted    True
+superdrugmobile-env-file           rendered     submitted    True
+superdrugmobile-sourcemap          rendered     submitted    True
+xstream-record-converter           rendered     submitted    True
+```
+
+**Six are fileable. Four are worth filing.**
+
+The two Mali records stop at `scored` because neither has a CVSS vector and neither should:
+one is out of scope, the other is a selection record.
+
+And one of the six fileable is `kinepolis-maps-key` at severity **none** — the unrestricted
+Maps key whose impact is billing, which CVSS cannot express. **"Ready to file" and "worth
+filing" are different questions**, and the packet answers only the first. That distinction
+has its own test, so the tool cannot quietly conflate them:
+
+```python
+def test_severity_is_none_but_the_packet_still_says_ready():
+    # Ready and worth filing are different questions. The packet answers only
+    # the first, and must not pretend the second.
+    p = packet.build(make(cvss_vector="CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N"))
+    assert p.ready is True
+    assert p.finding.severity == "none"
+```
+
+### What is now on disk
+
+`kataha/knowledge/packets/` holds eight rendered packets. Each one is the whole submission:
+nothing has to be assembled at filing time.

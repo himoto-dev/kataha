@@ -76,6 +76,26 @@ def _cmd_list(args) -> int:
         print(f"{name:<{width}}  {stage:<12} {severity}")
     return 0
 
+def _cmd_packet(args) -> int:
+    from kataha.services import packet
+
+    path = Path(args.path)
+    if not path.exists():
+        print(f"no such finding: {path}", file=sys.stderr)
+        return 2
+    finding = _load(path)
+    built = packet.build(finding, _target_for(finding, args.target))
+    text = packet.render(built)
+    if args.write:
+        out = Path(args.write)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n", encoding="utf-8")
+        print(f"wrote {out}")
+    else:
+        print(text)
+    return 0
+
+
 def add_parser(sub) -> None:
     p = sub.add_parser("pipeline", help="carry a finding from observation to submission")
     sp = p.add_subparsers(dest="pipeline_command", required=True)
@@ -87,6 +107,13 @@ def add_parser(sub) -> None:
     check.add_argument("--write", action="store_true",
                        help="write the advanced stage back to the file")
     check.set_defaults(func=_cmd_check)
+
+    pk = sp.add_parser("packet", help="render everything needed to file one finding")
+    pk.add_argument("path", help="path to a finding JSON file")
+    pk.add_argument("--target", default=None)
+    pk.add_argument("--write", default=None,
+                    help="write the packet here instead of stdout")
+    pk.set_defaults(func=_cmd_packet)
 
     lst = sp.add_parser("list", help="list known findings and their stages")
     lst.set_defaults(func=_cmd_list)
