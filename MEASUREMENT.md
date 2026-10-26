@@ -2017,3 +2017,78 @@ the one the gate enforces.
 The tool found a real code shape that the previous check could not see, in the file the
 programme's own scope names. Whether it is a vulnerability depends on a question I have not
 answered, and that question is now the only thing standing between this and a report.
+
+## The Mali candidate is closed, and the answer was two questions not one
+
+The open question was "is this reachable from EL0". It turned out to be two questions, and
+they have opposite answers.
+
+### Reachable: yes
+
+```text
+mali_kbase_core_linux.c:687   static int kbase_open(struct inode *inode, struct file *filp)
+mali_kbase_core_linux.c:706       ret = kbase_device_firmware_init_once(kbdev);
+mali_kbase_device_csf.c:486               ret = kbase_csf_firmware_deferred_init(kbdev);
+mali_kbase_device_csf.c:462                   err = kbase_csf_firmware_load_init(kbdev);
+                                              -> parse_timeline_metadata_entry()
+```
+
+`kbase_open` is the `.open` handler for `/dev/mali0`. The comment at
+`mali_kbase_device_csf.c:450` says it outright:
+
+> Called when a device file is opened for the first time. To meet Android GKI vendor
+> guideline, firmware load is deferred at the time when `kbase_open` is called for the
+> first time.
+
+**Any process that opens the device runs the parsing code.** No privilege, no ioctl, no
+command buffer.
+
+### Supplyable: no
+
+```c
+#ifdef CONFIG_MALI_CSF_INCLUDE_FW
+        mcu_fw->size = &mali_csffw_end - &mali_csffw;
+        mcu_fw->data = (u8 *)(&mali_csffw);          /* built into the module */
+#else
+        ret = of_property_read_string(kbdev->dev->of_node, "firmware-name", &fw_name);
+        if (request_firmware(&firmware, fw_name, kbdev->dev) != 0) {   /* /lib/firmware */
+#endif
+```
+
+Either the image is a symbol compiled into `mali_kbase.ko`, or `request_firmware` reads it
+from `/lib/firmware` — a root-owned path, with the name taken from the device tree. **An
+unprivileged process supplies neither.**
+
+### So the defect needs a crafted image, and a crafted image needs root
+
+| claim | held | evidence |
+|---|---|---|
+| `data_end` is a u32 sum used as the only bound | true | `mali_kbase_csf_firmware.c:954,960,982` |
+| the parse is reachable from EL0 | **true** | `open("/dev/mali0")` |
+| the attacker can supply the parsed image | **false** | module symbol, or `/lib/firmware` |
+
+Five claims true, one false, and the false one is the one that decides.
+
+**Arm's scope line is explicit** — *"exploitable through ... Kbase syscalls available to
+unprivileged userspace attackers (in EL0)"*. A defect that requires the attacker to replace
+a root-owned firmware file is not that, however real the arithmetic is.
+
+### The pipeline left it unscored on purpose
+
+```text
+measured     ok
+remediated   ok
+scored       BLOCKED  no cvss vector
+```
+
+It cannot advance past `scored` without a vector, and no vector was written. A severity for
+an unreachable defect is a number attached to nothing, and the gate will not let one in.
+
+### What this round is worth
+
+Not a finding. A candidate taken from "this looks wrong" to "this is wrong and cannot be
+reached", with the two claims separated so the second could be answered independently of
+the first. **The arithmetic is real; the reachability is not.**
+
+The tool that found it — `alloccopy`, comparing the allocation expression with the copy
+length — found something the previous check could not see at all. That is the durable part.
