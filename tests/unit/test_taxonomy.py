@@ -133,3 +133,52 @@ def test_taxonomy_reproduces_our_own_findings(label, cwes, summary, expected):
     """Ground truth: the classifier must describe defects we already found."""
     scored = dict(classify(cwes, summary))
     assert expected in scored, f"{label}: got {sorted(scored)}"
+
+
+# ---- the corpus census of 3,418 advisories --------------------------------
+# 307 distinct CWEs, 286 of which mapped to no pattern. Only 101 advisories
+# (3.0%) carried a classification and the 3,066 OSV rows were 0.1% classified.
+# Nine patterns were added from that census. They are marked in taxonomy.py as
+# earned from frequency rather than from a defect this project verified, because
+# frequency is not evidence.
+
+CENSUS_CWES = (
+    "CWE-79", "CWE-22", "CWE-502", "CWE-94", "CWE-287",
+    "CWE-918", "CWE-78", "CWE-89", "CWE-352", "CWE-601",
+    "CWE-362", "CWE-1333",
+)
+
+
+def test_the_census_classes_are_covered():
+    """The CWEs that dominated the corpus and mapped to nothing."""
+    for cwe in CENSUS_CWES:
+        assert classify_cwe(cwe), cwe
+
+
+def test_every_pattern_states_what_to_look_for_and_how_to_walk():
+    for key, pattern in PATTERNS.items():
+        assert pattern.name.strip(), key
+        assert pattern.observable.strip(), key
+        assert pattern.traversal.strip(), key
+        assert pattern.cwes or pattern.prose, key
+
+
+def test_a_cwe_hit_is_floor_evidence():
+    """Prose cannot erase what the CWE already established."""
+    scored = dict(classify(["CWE-476"], ""))
+    assert "null_unchecked" in scored
+
+
+def test_prose_can_add_a_pattern_the_cwe_did_not_name():
+    scored = dict(classify([], "the server fetches an arbitrary URL supplied by the caller"))
+    assert "server_fetches_url" in scored
+
+
+def test_the_score_rises_with_the_number_of_alternatives_hit():
+    one = dict(classify_text("xss"))
+    many = dict(classify_text("xss and html injection and unescaped output"))
+    assert many["markup_injection"] > one["markup_injection"]
+
+
+def test_the_pattern_count_reflects_the_census_work():
+    assert len(PATTERNS) >= 19

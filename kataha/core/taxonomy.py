@@ -232,7 +232,210 @@ PATTERNS: dict[str, Pattern] = {
             ),
             weight=1.1,
         ),
-    ]
+        # ---- added after a corpus census of 3,418 advisories -------------------
+        # These carry observable and traversal like the rest, but their provenance
+        # differs: they were earned from the census, not from a defect this project
+        # verified itself. The distinction is recorded so a later reader does not
+        # mistake frequency in a corpus for evidence of having found one.
+        Pattern(
+            key="markup_injection",
+            name="Data placed into a markup context without the context encoding it",
+            observable=(
+                "A value that reaches HTML, an attribute, a URL or a script body "
+                "without the encoding that context requires: HTML-escaped into a "
+                "script, URL-encoded into an attribute, or escaped once and "
+                "inserted twice."
+            ),
+            traversal=(
+                "For each sink, name the context it writes into, then find the "
+                "encoder applied on the path that reaches it. A sink reached by two "
+                "paths with different encoders is the same defect as a missing check "
+                "on a sibling path."
+            ),
+            cwes=("CWE-79", "CWE-80", "CWE-116", "CWE-74"),
+            prose=(
+                r"cross[- ]site scripting|\bxss\b",
+                r"html injection|markup injection|script injection",
+                r"unescaped|not escaped|without (?:html )?escaping",
+                r"sanitiz(?:ed|ation) (?:is )?(?:missing|incomplete|bypass)",
+            ),
+            weight=1.3,
+        ),
+        Pattern(
+            key="path_escape",
+            name="A path is checked before it is resolved",
+            observable=(
+                "A path built from user input is compared against a prefix or a "
+                "blocklist before it is canonicalised, so a traversal, an encoded "
+                "separator, or a symlink resolves to somewhere the check never saw."
+            ),
+            traversal=(
+                "Find the order of canonicalise and compare on every entry point. "
+                "Then take each sibling that accepts a name -- archive member, "
+                "template, module, static file -- and check whether it does either."
+            ),
+            cwes=("CWE-22", "CWE-23", "CWE-36", "CWE-59", "CWE-29", "CWE-61"),
+            prose=(
+                r"path traversal|directory traversal",
+                r"outside (?:of )?(?:the )?(?:root|base|document|web)",
+                r"symlink|symbolic link",
+                r"(?:not|without) (?:canonical|normalis|normaliz)",
+            ),
+            weight=1.3,
+        ),
+        Pattern(
+            key="object_substitution",
+            name="A serialised payload chooses the type that is instantiated",
+            observable=(
+                "Deserialisation, a polymorphic binding, or a template expression "
+                "lets the payload name the class or the expression that runs, so the "
+                "allowlist is bypassed by choosing a permitted type with a dangerous "
+                "constructor or by reaching a gadget the check did not consider."
+            ),
+            traversal=(
+                "Enumerate every type the deserialiser can instantiate and every "
+                "constructor that runs during construction, then check which of them "
+                "are reachable from a permitted entry."
+            ),
+            cwes=("CWE-502", "CWE-94", "CWE-470", "CWE-915", "CWE-1321"),
+            prose=(
+                r"deseriali[sz]|unmarshal|pickle|readObject|fromXML|XStream",
+                r"arbitrary (?:code|class|type) (?:execution|instantiation)",
+                r"(?:allow|deny|block) ?list (?:bypass|circumvent)",
+                r"prototype pollution",
+            ),
+            weight=1.4,
+        ),
+        Pattern(
+            key="identity_assumed",
+            name="Identity is taken from the request rather than established by it",
+            observable=(
+                "A value the client supplies decides who it is: a header, a cookie, "
+                "a token claim, a path segment, or a field in the body. The check "
+                "exists but validates the shape of the claim, not its origin."
+            ),
+            traversal=(
+                "For every authorisation decision, name the value it trusts and the "
+                "route by which that value arrived. Then ask what else can write it."
+            ),
+            cwes=("CWE-287", "CWE-306", "CWE-284", "CWE-269", "CWE-639", "CWE-807"),
+            prose=(
+                r"authentication bypass|auth(?:entication)? bypass",
+                r"without (?:authentication|authorisation|authorization)",
+                r"trusts? (?:the )?(?:client|request|header|cookie|claim)",
+                r"spoof|impersonat|forge",
+            ),
+            weight=1.3,
+        ),
+        Pattern(
+            key="server_fetches_url",
+            name="The server fetches an address the caller chose",
+            observable=(
+                "A URL, host, or address from the request is fetched, resolved, or "
+                "connected to without a check that survives resolution: a blocklist "
+                "on the literal string, a redirect that leaves it, or a DNS answer "
+                "that changes between check and connect."
+            ),
+            traversal=(
+                "For each outbound fetch, check where the decision is made relative "
+                "to the resolution, and whether redirects and alternate schemes are "
+                "re-checked."
+            ),
+            cwes=("CWE-918", "CWE-441", "CWE-610"),
+            prose=(
+                r"server[- ]side request forgery|\bssrf\b",
+                r"fetch(?:es)? (?:an? )?(?:arbitrary|user[- ]supplied|attacker)",
+                r"internal (?:network|service|metadata|endpoint) (?:reach|access)",
+                r"169\.254\.169\.254",
+            ),
+            weight=1.4,
+        ),
+        Pattern(
+            key="interpreter_receives_data",
+            name="Data reaches an interpreter that will parse it as code",
+            observable=(
+                "A value is concatenated into a query, a shell string, a template, "
+                "or a regular expression, so the interpreter parses it as syntax. "
+                "Escaping the wrong dialect, or escaping once for two layers, leaves "
+                "it parseable."
+            ),
+            traversal=(
+                "For each interpreter, find every concatenation into it and name the "
+                "quoting dialect applied. Two layers means two encoders, applied in "
+                "the order the data travels."
+            ),
+            cwes=("CWE-89", "CWE-78", "CWE-77", "CWE-94", "CWE-1336", "CWE-943"),
+            prose=(
+                r"sql injection|command injection|injection vulnerability",
+                r"(?:os|shell) command",
+                r"template injection|ssti|expression language",
+                r"unsanitised|unsanitized|not (?:escaped|quoted|parameteris)",
+            ),
+            weight=1.4,
+        ),
+        Pattern(
+            key="cross_site_authority",
+            name="The browser is asked to act on authority it should not carry",
+            observable=(
+                "A state change that a cross-site request can trigger, or a redirect "
+                "that leaves the origin while carrying the origin trust. The "
+                "defence is on the credential, not on the action."
+            ),
+            traversal=(
+                "For every state-changing route, check what proves the request came "
+                "from the site, and for every redirect, check what restricts the "
+                "target to the site."
+            ),
+            cwes=("CWE-352", "CWE-601", "CWE-346"),
+            prose=(
+                r"cross[- ]site request forgery|\bcsrf\b",
+                r"open redirect|unvalidated redirect",
+                r"no (?:csrf|anti[- ]forgery) token|missing csrf",
+            ),
+            weight=1.2,
+        ),
+        Pattern(
+            key="timing_window",
+            name="A check and the action it guards are separated in time",
+            observable=(
+                "A resource is validated, then used later, and something can change "
+                "between the two: a path, a permission, a file, a balance. The "
+                "second use reads the name, not the validated object."
+            ),
+            traversal=(
+                "For each validate-then-use pair, ask whether the second step takes "
+                "the object or re-resolves the name, and whether the window is "
+                "observable to another actor."
+            ),
+            cwes=("CWE-362", "CWE-367", "CWE-364"),
+            prose=(
+                r"race condition|time[- ]of[- ]check|toctou",
+                r"concurren|simultaneous|in parallel",
+                r"between the (?:check|validation) and the (?:use|write)",
+            ),
+            weight=1.2,
+        ),
+        Pattern(
+            key="work_factor_absent",
+            name="Input size decides how much work is done",
+            observable=(
+                "A parse, a match, or a sort whose cost grows faster than the input, "
+                "reached by a caller who chooses the input. The bound exists for "
+                "normal use and not for adversarial use."
+            ),
+            traversal=(
+                "For each parser and each regular expression, find the input the "
+                "caller controls and ask what happens at the size the caller is "
+                "allowed to send."
+            ),
+            cwes=("CWE-1333", "CWE-407", "CWE-400", "CWE-1050"),
+            prose=(
+                r"regular expression denial|redos|catastrophic backtracking",
+                r"algorithmic complexity|quadratic|exponential",
+                r"crafted (?:input|request|payload) (?:caus|lead)",
+            ),
+            weight=1.1,
+        ),    ]
 }
 
 _CWE_INDEX: dict[str, list[str]] = {}
