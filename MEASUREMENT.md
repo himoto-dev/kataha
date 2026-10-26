@@ -2716,3 +2716,51 @@ table rather than a regex over its text.
 
 Three states again: the extraction succeeded, the classification is unmeasured, and no host
 has been loaded.
+
+## The row marker changes what the host means
+
+Round 113 refused to load 72 host-shaped strings because the filter admitted non-targets.
+This round read the row structure instead of the text, and the refusal was correct.
+
+The rendered scope is a list of target-group panels. Each carries a pill saying whether the
+group is in or out of scope, and a table beneath it:
+
+```text
+div.cc-target-grp   -> one target group
+span.cc-scope-pill  -> 'In scope' or 'Out of scope'
+tr > td             -> Name | Tags | Known issues
+```
+
+`renderscope.read_targets()` walks that structure and returns rows with the pill attached.
+Moovit, the smallest of the nine:
+
+```text
+rows: 7   in scope: 4   out of scope: 3
+
+[In scope]      Moovit Android App    https://play.google.com/store/app...
+[In scope]      Moovit iOS App        https://apps.apple.com/us/app/moovit-...
+[In scope]      WayFinder - Augmented Reality helper
+[Out of scope]  Every Web App is Out Of Scope.
+[Out of scope]  Every app not related to the Moovit mobile application
+[Out of scope]  Any WebView sources or web application rendered with...
+```
+
+### What that proves
+
+**`apps.apple.com` and `play.google.com` were the store URLs of the app under test, not
+targets.** The regex had them as in-scope hosts because they sit inside the In Scope block.
+A row-aware read shows them in a row named *Moovit Android App* — the row is the target, the
+URL is where to get it.
+
+**And Moovit has no web targets at all.** Every web app is explicitly out of scope. This
+project's tooling probes HTTP hosts; Moovit is unreachable to it not because of a permission
+but because of a shape.
+
+### What it changes for the plan
+
+The row marker is what decides whether a programme is worth a round at all. Nine programmes
+render scope; some of them will be mobile-only, and the pill says so before a single request
+is made. **Reading the marker is cheaper than probing and then discovering the scope note.**
+
+The 72 is now known to be an overcount by construction, and the correction is not a better
+regex — it is asking the page which rows it considers in scope.
