@@ -145,3 +145,34 @@ def test_an_empty_200_is_not_mistaken_for_the_shell():
     verdict = judge("/api/empty", 200, "", NOT_FOUND, shell_body=SHELL)
     assert verdict.exists is True
     assert "no body" in verdict.reason
+
+
+NGINX_404 = (
+    "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found"
+    "</h1></center><hr><center>nginx/1.30.5</center></body></html>"
+)
+SPRING_404 = (
+    chr(123) + chr(34) + "timestamp" + chr(34) + ":" + chr(34) + "x" + chr(34)
+    + "," + chr(34) + "path" + chr(34) + ":" + chr(34) + "/sales-portal-api/"
+    + chr(34) + "," + chr(34) + "status" + chr(34) + ":404,"
+    + chr(34) + "requestId" + chr(34) + ":" + chr(34) + "a2f" + chr(34) + chr(125)
+)
+
+
+def test_a_404_from_a_different_server_is_named_as_such():
+    """nginx HTML and a Spring JSON body are both 404 and are not the same server."""
+    verdict = judge("/sales-portal-api/", 404, SPRING_404, NGINX_404)
+    assert verdict.exists is False
+    assert "another server" in verdict.reason
+
+
+def test_the_sites_own_404_stays_explicit():
+    verdict = judge("/missing", 404, NGINX_404, NGINX_404)
+    assert verdict.exists is False
+    assert "catch-all" in verdict.reason
+
+
+def test_an_empty_404_is_not_called_another_server():
+    verdict = judge("/empty", 404, "", NGINX_404)
+    assert verdict.exists is False
+    assert "another server" not in verdict.reason

@@ -355,3 +355,64 @@ has built was wrong the first time it ran, and wrong in the same direction: it r
 an absence of distinction as a positive fact. A 200 that was a catch-all. A 403 that
 was a WAF. A resolution failure that was a multi-host row. A comment-free bundle that
 was assumed to name no map. A token that was a CSS class.
+
+## A runtime config file named the API the bundle never did
+
+`www.superdrugmobile.com/register/env-config.js` is served publicly, 737 bytes, and
+it carries the production values:
+
+```
+REACT_APP_SALES_PORTAL_API_DOMAIN: https://www.superdrugmobile.com/sales-portal-api/
+REACT_APP_CMS_API_DOMAIN:          https://www.superdrugmobile.com/sales-portal-cms/
+REACT_APP_SELFCARE_API_ENDPOINT:   https://www.superdrugmobile.com/dx/
+REACT_APP_GTM_AUTH:                r8pffMy1NTUGB29e22P2PA
+REACT_APP_GTM_PREVIEW:             env-1
+```
+
+The `.env` beside it is a build-time leftover holding localhost defaults, which is
+why it looked harmless. This file is the one the browser actually reads, and it
+names three API roots that the 1.4 MB bundle never spells out. That is the useful
+part: a minified bundle builds its URLs at runtime, so the endpoints it talks to
+are invisible, and the config file that supplies them is often public.
+
+### The roots answer from a second server
+
+| path | status | body |
+|---|---|---|
+| `/kataha-canary-check` | 404 | nginx 1.30.5 HTML, 153 bytes |
+| `/sales-portal-api/` | 404 | `application/json`, 132 bytes, `requestId` |
+| `/sales-portal-api/health` | 404 | `application/json`, 138 bytes, `requestId` |
+| `/sales-portal-cms/` | 404 | empty, 0 bytes |
+
+```
+{"timestamp":"Oct 26, 2026, 6:01:04 AM","path":"/sales-portal-api/",
+ "status":404,"error":"Not Found","requestId":"a2fc38f4-1073185"}
+```
+
+A JSON 404 with a request identifier is not nginx. A Spring-shaped service answers
+behind the same hostname, reached through a path prefix, and it is not the static
+site. That distinction was invisible until the 404 bodies were compared: the path
+probe had recorded all four as `404` and moved on.
+
+### What was and was not established
+
+- The config file is public and discloses internal API layout and a non-empty
+  `GTM_AUTH` paired with `GTM_PREVIEW`. Container preview access is the consequence;
+  its severity is low and its exploitability was not tested.
+- A second backend answers under `/sales-portal-api/`. Its root and a guessed health
+  path both return a structured 404, so the prefix is routed but those two names are
+  not resources.
+- No endpoint was found that answers without authentication. The path list that
+  reached this point was 49 names recovered from a source map, of which zero
+  resolved as server routes.
+
+### The measurement that changed
+
+A 200 that reproduces the application shell is a client-side route. On this host
+`/`, `/register/` and `/activate` are one 661-byte document, so against a 404
+baseline every client route reads as a finding. The shell is now fetched once per
+host and compared, and `/activate` stopped being a finding.
+
+A 404 whose body differs from the catch-all is not the catch-all either. It is a
+different server saying the same number, and that is how the second backend above
+was found.

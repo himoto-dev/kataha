@@ -89,6 +89,12 @@ def judge(path: str, status: int | None, body: str, baseline_body: str,
         return SoftVerdict(path, status, False, "matches the catch-all", ratio)
 
     if status == 404:
+        # www.superdrugmobile.com answers unknown paths with nginx HTML, but
+        # /sales-portal-api/ answers with a JSON body carrying a requestId. Both are
+        # 404 and both mean "no resource here", yet the second one comes from a
+        # different server, and knowing that is how a hidden backend gets noticed.
+        if body and not same_as_baseline:
+            return SoftVerdict(path, status, False, "404 from another server", ratio)
         return SoftVerdict(path, status, False, "explicit 404")
     if status in (401, 403):
         # Refused, but with a response of its own, so the route is handled.
