@@ -327,3 +327,31 @@ Tomcat API behind a 401.
 A marker is a hint, not a finding, and a name without one may still be interesting.
 But when half the named scope of the internet's bounty programmes says "test" in the
 hostname, that is where a researcher's first hours belong.
+
+
+## Thirty rounds, one candidate, and a hit rate that finally means something
+
+| measure | round 1 | round 30 |
+|---|---|---|
+| platforms connected | 0 | 3 of 4 (Bugcrowd scope still unresolved) |
+| programmes opened | 0 | ~200 |
+| paths probed | 0 | 2,931 |
+| hosts probed | 0 | 416 |
+| hosts refused by policy | 0 | 33 |
+| credential candidates, raw | 0 | 8 |
+| credential candidates that survived scrutiny | 0 | 3 |
+| confirmed findings | 0 | 0 |
+
+The three survivors are three Amplitude keys in a published source map on
+`knowledge.cloud.coveo.com`, filed as a candidate and written up.
+
+Thirteen source maps have now been fetched in full and scanned. Twelve contain
+nothing. That is the honest rate: **one map in thirteen carries a credential**, and
+finding it required eight raw matches, five of which were CSS class names, a library
+placeholder, and four translation strings.
+
+The lesson that repeats is not about secrets. It is that every detector this project
+has built was wrong the first time it ran, and wrong in the same direction: it read
+an absence of distinction as a positive fact. A 200 that was a catch-all. A 403 that
+was a WAF. A resolution failure that was a multi-host row. A comment-free bundle that
+was assumed to name no map. A token that was a CSS class.
