@@ -2922,3 +2922,51 @@ wildcard target is unmeasured. Loading them as literal hostnames would probe a h
 Sixteen single hosts across five programmes, four wildcards needing separate handling, and
 three rows refused rather than guessed. **Nothing has been loaded into the probe store yet** —
 that is the next step, and it is the step where a wrong host becomes an unauthorised probe.
+
+## Bugcrowd is in the probe store, thirty-six rounds after it was declared blocked
+
+Sixteen single hosts, one request each, recorded with platform and programme:
+
+```text
+nvio.mx                            200    1,426B  nvio mexico
+onchain.cc                         200  200,000B  onchain | every market. one terminal
+matlab.mathworks.com               200    1,638B  matlab login | matlab & simulink
+openai.com                         403
+webmail.optusnet.com.au            200   11,844B  webmail
+gateway.optus.com.au               403
+naasapi.optus.com.au               URLError (DNS)
+ddosportal.optus.com.au            403
+ogws.optusnet.com.au               403
+oes.optusnet.com.au                403
+developers.retail.lightspeed.app   200    1,157B  developers | lightspeed retail
+payment-connectors.vendhq.com      200    1,831B  sign in to lightspeed retail pos
+store.retail.lightspeed.app        200    1,831B  sign in to lightspeed retail pos
+a.klaviyo.com                      200  200,000B  klaviyo: ai email marketing
+klaviyo.com                        200  200,000B  klaviyo: ai email marketing
+mcp.klaviyo.com                    404
+```
+
+**15 recorded, 1 transport failure.** Eight answered 200, five 403, one 404, one did not
+resolve.
+
+### Three of the 200s are at my read cap again
+
+`onchain.cc`, `a.klaviyo.com` and `klaviyo.com` all recorded exactly 200,000 bytes. That is
+lesson 21 — a recorded size that equals the reader's cap is a lower bound, not a size. It was
+caught this time because the number is recognisable; the fix is the `Size` type that already
+exists and that this script did not use.
+
+### What this milestone is and is not
+
+**Is:** the probe store now holds Bugcrowd hosts with provenance, so they can be probed again
+without re-deriving authorisation. The gate that made them unusable is open.
+
+**Is not:** a single finding. One request per host, root only, no path discovery, no
+differential. What exists is a floor to build on — eight hosts that answer, with titles, and
+five that refuse at the edge.
+
+### And the two account limits still stand
+
+The same page that gave the scope says *"Please verify your identity to enable submissions for
+this Engagement."* **Probing is now possible; filing is not**, and nothing this round changed
+that. A finding here would still need a submitting identity.
