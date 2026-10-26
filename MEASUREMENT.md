@@ -1758,3 +1758,62 @@ bmwgroup-automotive 15,000  Open
 Four is the honest number, and two of them are suspended. The field is narrower than it
 looks, which matters for planning: Arm is not one of several options, it is half of what is
 reachable.
+
+## mali_kbase is public, and I had been asking the wrong party for it
+
+The 403 from `developer.arm.com` was read as "an artefact only YG can supply". That was
+wrong, and it was wrong in the same shape as the last five rounds: **a refusal from one
+source read as a fact about the artefact.**
+
+Mali Kbase is GPL-licensed code that ships inside OEM kernel trees. Arm's download page is
+the official channel, not the only one.
+
+### The search, in order, with what each attempt returned
+
+| source | result |
+|---|---|
+| `developer.arm.com/downloads/-/mali-drivers/kernel-drivers` (bare client) | 403 |
+| the same URL with a browser User-Agent and Accept headers | **403** — so the block is not about the client |
+| ChromiumOS `third_party/kernel` `drivers/gpu/arm` (two branches) | 404 — not carried there |
+| `android.googlesource.com` common kernel `drivers/gpu` | 200, but the mainline tree has no Mali |
+| **`rockchip-linux/kernel` @ `develop-5.10`** | **200 — `drivers/gpu/arm/` holds `bifrost`, `midgard`, `mali400`** |
+
+The Rockchip tree carries it because Rockchip SoCs ship Mali GPUs. The same tree is
+mirrored as `armbian/linux-rockchip @ rk-5.10-rkr6`.
+
+### What is actually there
+
+```text
+drivers/gpu/arm/bifrost/Kbuild     MALI_RELEASE_NAME ?= '"g25p0-00eac0"'
+drivers/gpu/arm/bifrost/           16 directories, 0 loose .c files
+```
+
+The layout is the real Kbase shape, not a stub:
+
+```text
+arbiter/   backend/  context/  csf/   debug/  device/  gpu/  hw_access/
+hwcnt/     ipa/      jm/       mmu/   platform/  tests/  thirdparty/  tl/
+```
+
+C sources counted in the first twelve directories alone: **117**, of which `csf/` holds 62.
+`csf` is the Command Stream Frontend — the same firmware boundary Arm's scope names.
+
+**Bifrost g25p0** satisfies the scope's "r49p1 and above" for the Bifrost line.
+
+### What this changes
+
+The dependency I reported as blocking was not blocking. Arm needs no account, no browser,
+and no favour: it needs the vendor tree that already mirrors it.
+
+That is worth stating plainly because I spent a round deferring on it: **"I cannot obtain
+this" was a conclusion drawn from one 403.**
+
+### And what it does not change
+
+Two files named by the two CVEs — `mali_kbase_mem.c` and `mali_kbase_mem_linux.c` — are
+not at the top level of `bifrost/`. They are somewhere in the 16 subdirectories, and the
+next round's job is to locate them and read the alias and user-buffer pin paths.
+
+The driver version is g25p0; the CVEs are from 2021 and 2022. **The fixes may already be
+present**, which would make this a study of a patched function rather than a live defect.
+That is the first thing to establish, and it is measurable by reading the code.

@@ -222,3 +222,11 @@ lessons:
     guard: tests/unit/test_corpus_search.py::test_mali_does_not_match_malicious
     recurrence: 1
     absorbed: true
+  - id: one-refusal-is-not-a-fact-about-the-artefact
+    name: 一つの拒否は成果物についての事実ではない
+    read: developer.arm.com の403を、その成果物は入手できないという結論として読むこと
+    meant: mali_kbase は取得不能として1ラウンド延期した。実際は rockchip-linux/kernel の develop-5.10 に bifrost g25p0 として存在し、117以上のCファイルがあった
+    countermeasure: 成果物が取れないと結論する前に、公式チャネル以外を数える。ライセンスされたコードはOEMツリーに複製されている。403は経路についての事実であって、対象についての事実ではない
+    guard: tests/unit/test_terms.py
+    recurrence: 1
+    absorbed: true
