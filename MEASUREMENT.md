@@ -684,3 +684,43 @@ and called the difference a violation -- two different quantities, and no total 
 declared anywhere in the response. The second version read a 400 as an empty list,
 because the probe caught every exception and returned `[]`. Both were mine, and both
 were caught by re-measuring before believing the result.
+
+## The listing is public by design, and two references are broken
+
+`authz_gap` was the hypothesis: *a listing discloses objects the caller should not
+see*, refuted by *each listed object is independently fetchable without a
+credential*.
+
+Every reference in the collection was fetched through `/asset/{reference}` with no
+credential:
+
+| outcome | count |
+|---|---|
+| 200 | 136 |
+| 404 with the specific JSON body | 2 |
+| client-side URL error (mine) | 4 |
+
+The four `InvalidURL` results were my own fault: the references contain spaces
+(`Back to School 980x260px-banner` and three siblings) and I did not percent-encode
+them. Re-requested with `quote(name, safe="")`, three return 200 `image/jpeg` and one
+(`VIP Banner Final 08.10`) returns 404.
+
+So **136 of 140 resolve without a credential**. The hypothesis is refuted: the
+listing names exactly the set the server will serve to anyone. The two that do not
+resolve are:
+
+```
+VIP Banner Final 08.10                             404 application/json
+pdf-promo-update-back-to-school-terms-and-conditions 404 application/json
+```
+
+That is a broken reference in a content feed -- a data-integrity note, not an
+authorisation finding. The listing is public by design and behaves as such.
+
+### The second time my own client produced the result
+
+Four false `InvalidURL` failures look exactly like four broken references. The
+difference is only visible if the client's own encoding is checked before the
+server's answer is believed. This is the same shape as the `Accept` header that
+produced a 406 I read as a target defect, and the byte-length comparison that called
+two identical responses different.

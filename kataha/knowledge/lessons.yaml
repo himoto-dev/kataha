@@ -145,3 +145,12 @@ lessons:
     guard: tests/unit/test_invariants.py::test_an_unknown_invariant_is_an_error_not_a_silent_pass
     recurrence: 1
     absorbed: true
+
+  - id: client-encoding-fabricates
+    name: 自分のエンコード不備が形式の形を偶装する
+    read: "クライアント側の InvalidURL やパース失敗"
+    meant: "空白を含む参照 4 件を「壊れた参照」と読んだ。エンコードすれば 3 件は 200 で返った"
+    countermeasure: "異常の原因が自分の側にある可能性を、対象の性質だと結論する前に検討する。パスは必ず quote する"
+    guard: tests/unit/test_invariants.py::test_a_holding_invariant_is_not_retaken
+    recurrence: 2
+    absorbed: true
