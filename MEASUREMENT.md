@@ -764,3 +764,37 @@ The classes that remain unmeasured all require something the current method does
 do: a credential (IDOR, privilege escalation), a payload (injection, deserialisation),
 a state change (CSRF, business logic), or concurrency (races). Those are decisions
 about scope and method, not about effort.
+
+## The first inert payloads, and five refusals to reflect
+
+YG authorised payloads and put authenticated testing on hold. The line kept is: a
+probe carries a payload but never fires one, changes no state, and is a GET.
+
+The marker is a random token **wrapped in angle brackets**, because an alphanumeric
+marker cannot be escaped and a probe that sends only the token learns nothing. The
+first version of the module made that mistake and its own test caught it.
+
+Five parameters of the CMS asset search, each given `<kataha8b6ea15ed9aa>`:
+
+| parameter | status | reflected |
+|---|---|---|
+| `reference` | 200 | no |
+| `tags` | 200 | no |
+| `sort` | 400 | no |
+| `direction` | 400 | no |
+| `page` | 200 | no |
+
+**Nothing is reflected.** Not encoded, not verbatim -- absent. The JSON responses carry
+structured fields, and the 400 bodies name the permitted values rather than echoing
+the rejected one, which is the correct way to reject input.
+
+A JSON API that does not echo its input has no reflection surface to measure. That is
+a result: `markup_injection` cannot be tested here because there is nothing to
+inject into.
+
+### What the module now refuses to do
+
+`is_inert()` rejects `<script`, `javascript:`, `onerror=`, `onload=`, `union select`,
+`drop table`, `sleep(`, `benchmark(` and `/etc/passwd`. The test asserts each of
+those is refused, so the boundary between a question and an attack is enforced by
+the suite rather than by my intention.

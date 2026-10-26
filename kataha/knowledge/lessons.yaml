@@ -154,3 +154,12 @@ lessons:
     guard: tests/unit/test_invariants.py::test_a_holding_invariant_is_not_retaken
     recurrence: 2
     absorbed: true
+
+  - id: payload-without-a-wrapper
+    name: 符号化されないマーカーで符号化を測ろうとする
+    read: "英数字のマーカーが素通り返ってくること"
+    meant: "マーカー自体は符号化されない。符号化を見るには、マーカーをメタ文字で包む必要がある"
+    countermeasure: "測りたいのが符号化なら、符号化され得る部分をペイロードに含める。トークンは取っ手であってペイロードではない"
+    guard: tests/unit/test_payloads.py::test_a_verbatim_reflection_is_reported_as_unencoded
+    recurrence: 1
+    absorbed: true
