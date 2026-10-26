@@ -254,3 +254,11 @@ lessons:
     guard: tests/unit/test_packet_freshness.py
     recurrence: 1
     absorbed: true
+  - id: a-prose-rule-is-not-enforced
+    name: 散文の規則は何にも強制されない
+    read: MEASUREMENT.md に「VFS Global と EZVIZ は自動スキャンを禁じているので除外」と書き、その後のスイープで54プログラムを一括処理すること
+    meant: 書かれた除外を参照できるコードがどこにも無く、21ホスト・22スコープを禁止に反して探査した。決定は記録され、実行は記録を読まなかった
+    countermeasure: 禁止・除外・上限は、スイープが構造的に回避できないデータとして実装する（kataha/core/exclusions.py）。文書に書いた時点では強制されていない
+    guard: tests/unit/test_exclusions.py
+    recurrence: 1
+    absorbed: true

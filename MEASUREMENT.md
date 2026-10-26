@@ -4293,3 +4293,49 @@ project, except this one produced requests to hosts that had said no.
    dropped from the tally.
 3. A machine-readable exclusion list belongs in the scope layer so that a sweep cannot include
    them by construction. **It does not exist yet, and until it does this can happen again.**
+
+## The exclusion is now code, and it corrects two numbers
+
+`kataha/core/exclusions.py` holds the prohibition as data:
+
+```python
+@dataclass(frozen=True)
+class Exclusion:
+    programme: str      # matched by substring against the slug
+    reason: str
+    evidence: str       # where the policy was read, and where it was broken
+
+def exclusion_for(programme: str) -> Exclusion | None: ...
+def filter_excluded(rows, key="program") -> tuple[list, list]: ...
+```
+
+Six tests, including one that pins the distinction the docstring makes: **`None` from
+`exclusion_for` means "no exclusion is recorded", never "the policy was read".** That is the
+same two-state collapse this project keeps catching, pre-empted this time by naming it in the
+docstring and asserting it.
+
+### What it corrects
+
+```text
+web/api scopes       438  ->  416   (22 excluded)
+programmes           52   ->  50
+hosts belonging to excluded programmes   21
+of those, actually probed                21
+host population      366  ->  345
+```
+
+**Round 146 said thirty-nine scopes; the measured figure is twenty-two scopes across twenty-one
+hosts.** The earlier number counted every VFS and EZVIZ scope, not only the web and API ones
+that could become hosts. **The breach is smaller than I first reported and it is still a
+breach.**
+
+Every host figure this project has quoted for YesWeHack — 366 probed, 156 live — includes
+those 21. The corrected denominators are **345 probed**, and the live count has not been
+recomputed without them, so it stays as recorded with that caveat attached rather than being
+guessed at.
+
+### Why this is the round
+
+No new target was touched. A rule that existed only as a sentence now exists as a function that
+takes a list of rows and returns two lists, and the next sweep that ignores it will have to do
+so deliberately.
