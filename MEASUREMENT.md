@@ -466,3 +466,48 @@ and lowercase spellings both work, so the capitalisation in the source is a
 convention rather than a control. Neither is a finding. Recording both matters
 because the difference between "public by design" and "public by accident" is the
 only thing that separates a report from a note.
+
+## The content API holds exactly what the site shows
+
+`/sales-portal-cms/public/Superdrug/sales-portal/content/search` answers without
+authentication and pages cleanly to exhaustion:
+
+| page | items | bytes |
+|---|---|---|
+| 0 | 100 | 317,357 |
+| 1 | 100 | 138,106 |
+| 2 | 9 | 3,714 |
+| 3 | 0 | 2 |
+
+**209 unique content references**, each carrying `reference`, `tags`, `hexColor`,
+`jsonContent` and a rendered `htmlContent`. The HTML is the site's own markup, and
+the image URLs inside it point back at the public asset endpoint:
+
+```html
+<div class="blog-post-card"><a href="/register/blog/blog-save-money-phone-bill"
+  class="sp-card-blog-link">
+  <div class="blog-post-card-image"
+       style="background-image: url('.../public/Superdrug/sales-portal/asset/
+blog-blog-save-money-phone-bill')"></div>
+```
+
+No draft, no unpublished block, no UAT-only page. The endpoint returns the public
+content set and nothing else. That is the correct behaviour and it is worth
+recording as such: the absence of a leak is a measurement, not a silence.
+
+### The filter that lied
+
+Scanning the 209 references for environment markers returned three:
+
+```
+sp-page-internal-error
+sp-pane-latest-blog-post
+sp-pane-latest-blog-post-home
+```
+
+All three are false. `internal` matched `internal-error`, an error page that is
+public by definition, and `test` matched `latest`. A substring search over names
+is the same mistake this project keeps making in different clothes: a coincidence
+of characters read as a fact about a system.
+
+The honest count of environment-named content is **zero**.
