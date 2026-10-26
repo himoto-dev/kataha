@@ -3291,3 +3291,47 @@ the only thing built on the broken test, and it was wrong.
 Re-running all 21 with the fixed predicate would give the real number, and it costs 21 page
 loads. Until then the honest statement is: **at least 12 of 21 render a scope section, since
 the 9 that worked and the 3 that were re-checked all do.**
+
+## Twenty-one of twenty-one, and the number it replaces was nine
+
+The fixed predicate was run over every engagement the session can list:
+
+```text
+programmes     : 21
+scope rendered : 21
+no scope       :  0
+failed         :  0
+```
+
+**Every Bugcrowd engagement renders a scope section.** The '9 of 21' reported in round 112
+was not a fact about the platform; it was the count of pages whose heading happened to be
+capitalised the way my substring test expected.
+
+### The correction, in one table
+
+| round | claim | status |
+|---|---|---|
+| 112 | '9 of 21 engagements render scope' | **withdrawn** |
+| 112 | '12 render no scope' | **withdrawn** |
+| 125 | 'at least 12 of 21' | superseded |
+| 126 | **'21 of 21'** | measured, zero failures |
+
+### What was actually lost
+
+Nothing downstream. The row-level work — 252 in-scope rows, 23 web-tagged, 20 hosts resolved,
+16 probed — never used `has_scope`. **Only the headline count was built on the broken test,**
+and the headline count was the one thing that was wrong.
+
+That is worth stating plainly because it is the failure mode this project keeps meeting in a
+new place: a cheap predicate standing in for a structural fact, returning a plausible number,
+and being believed for thirteen rounds. **The fix was two lines and the re-measurement took
+149 seconds.**
+
+### What it changes for the plan
+
+Twelve engagements were being treated as unreachable. They are not. **The Bugcrowd surface is
+21 programmes, not 9**, and the only work done on any of them is the 16 hosts from the first
+nine. The other twelve have never had a host extracted, let alone probed.
+
+That is the largest unexamined area this project has opened, and it was invisible because of
+a capital letter.
