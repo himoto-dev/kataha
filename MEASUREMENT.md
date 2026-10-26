@@ -3977,3 +3977,56 @@ first time this rule has fired at all.** What it flagged has not been read yet.
 No path sweep. The three conventional paths (`/.env`, `/config.json`, `/api/Config`) have not
 been run against these 156 hosts, and that is the check that produced four of this project's
 five filed findings. **It is the obvious next move and it was not made.**
+
+## 624 requests, three apparent hits, no secret
+
+The three conventional paths were swept across all 156 live hosts, **with the soft-404 guard
+this project learned the hard way** — a response counts only if the status is 200, the content
+type is not HTML, and the body differs from the host's own root page.
+
+```text
+hosts probed     : 156
+requests         : 624
+hosts with a hit :   3
+```
+
+### Two of the three are API error bodies, not files
+
+```text
+open.ys7.com              /.env, /config.json   43B  {"retcode":1000,"msg":"请登录后重试"}
+ota.onecloud.harman.com   /config.json, /api/Config  129B  {"code":"-1","message":"appId or project..."}
+```
+
+Both are catch-all JSON errors — one asks for a login, one asks for an appId. **Without the
+content-type guard they would have been two more phantom hits**, and the Bugcrowd round counted
+six of those.
+
+### The one real file
+
+`player-radio.infomaniak.com/config.json` — 521 bytes, genuine JSON, eight keys:
+
+```text
+env                     prod
+storage                 https://radiocover.storage5.infomaniak.com/static/
+urlConfig               https://radioutils.infomaniak.com/player/
+urlConfigV2             https://api.infomaniak.com/1/radios/players/
+urlAccess               https://radioutils.infomaniak.com/access/stream/
+urlAccessMountpoint     .../access/stream/mountpoint/
+urlAccessHLS            .../access/hls/
+urlAccessHLSMountpoint  .../access/hls/mountpoint/
+```
+
+**Every value is a public endpoint. There is no credential in it.** A player front end has to
+be told where the API lives, exactly as MATLAB's did in round 119.
+
+### The measured conclusion
+
+**Zero findings from 624 requests across 156 hosts.**
+
+The three paths produced four of this project's five filed findings on Intigriti, where hosts
+served build artefacts and environment files from a web root. **Across 156 YesWeHack hosts they
+produced one public config.** The Intigriti result was not a method, it was a set of
+misconfigured hosts, and 156 better-configured ones confirm it.
+
+That is the third time this pattern has been tried on a new surface and the third time it has
+returned nothing: 42 Bugcrowd hosts, 156 YesWeHack hosts, and the 8 live hosts inside the first.
