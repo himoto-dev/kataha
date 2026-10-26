@@ -1023,3 +1023,40 @@ the API's own type declares `password` and `oldPasswords`; the client decrypts t
 What is **not established**: that a record can be obtained without authentication.
 The gated routes refuse. So this is a critical design defect whose exploitability
 depends on one missing piece I have not taken.
+
+## The reset and login routes validate, and still leak the stack
+
+Two POST routes probed once each, with an address that cannot exist
+(`kataha-probe@kataha-probe.invalid`, reserved by RFC 2606 so nothing is mailed) and a
+password that cannot be anyone's:
+
+| route | status | outcome |
+|---|---|---|
+| `/resetToken` | 400 | `{"validation":{"email":{"message":"Adresse email incorrecte"}}}` |
+| `/login` | 400 | `child "email" fails because ["email" must be a valid email]` |
+
+Both refuse on syntax before touching an account, which is correct and means neither
+request reached any record. **Account enumeration was therefore not testable**: a
+syntactically invalid address never gets far enough for the answer to differ by
+account.
+
+### What they do leak
+
+Both 400s carry a stack:
+
+```
+at exports.resetPasswordToken (/app/controllers/user.js:147:15)
+at errorHandler (/app/helpers/errors.js:62:15)
+at async wrapper (/app/helpers/asyncExpress.js:38:28)
+```
+
+That is a sixth and seventh route disclosing internal layout -- controller file,
+function name, line number, helper module -- on top of the five gated routes already
+recorded. The error handler is the common origin: `errors.js:62` formats every error
+into a response that includes the stack.
+
+### Why this matters more than the count
+
+A single error formatter is the reason. Fixing it is one change, and the same change
+closes `/me`, `/users`, `/documents`, `/sections`, `/structure`, `/resetToken` and
+`/login` at once. That is a better report than seven separate notes.
