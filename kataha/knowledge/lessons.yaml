@@ -214,3 +214,11 @@ lessons:
     guard: tests/unit/test_pipeline.py::test_a_zero_score_still_passes_the_scored_gate
     recurrence: 1
     absorbed: true
+  - id: a-substring-match-is-not-a-match
+    name: 部分文字列の一致は一致ではない
+    read: LIKE '%mali%' が95件返したことを、Mali の助言が見つかったと読むこと
+    meant: 95件すべて malicious であった。語境界を入れると0件。ingest は stored=400 と報告し、実際の Mali 助言は0件のままだった
+    countermeasure: 固有名詞の検索は語境界か識別子全体で行う。件数は『格納した数』であって『見つけた数』ではない。ingest の stored を発見数として読まない
+    guard: tests/unit/test_corpus_search.py::test_mali_does_not_match_malicious
+    recurrence: 1
+    absorbed: true

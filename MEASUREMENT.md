@@ -1602,3 +1602,74 @@ legitimate next direction and it needs an account or a browser session to obtain
 Not a finding. A ranked map of what is left, and one candidate moved from "promising" to
 "blocked on an artefact I cannot fetch". That is the difference between a round that
 looked busy and a round that narrowed the search.
+
+## Preparing for Arm, and the keyword search was lying
+
+YG is obtaining the Mali artefacts, so this round was spent getting the ground ready.
+The corpus is the first thing that has to be right: source-audit findings are hypotheses
+about *patterns*, and a pattern census built on the wrong rows is worse than none.
+
+### The corpus had no Mali at all, and a search that said it did
+
+```sql
+SELECT ... WHERE lower(summary) LIKE '%mali%'
+```
+
+returned **95 advisories**. Every one of them was about something *malicious*.
+`mali` is a substring of `malicious`, so the query was matching the wrong word entirely.
+
+With word boundaries instead:
+
+```sql
+WHERE summary GLOB '*[^a-zA-Z]Mali[^a-zA-Z]*' OR summary GLOB '*Kbase*' ...
+```
+
+the answer was **0**.
+
+Then `cve ingest --keyword mali --limit 400` ran and reported `stored=400`. The count grew
+from 3,418 to 3,818 and the real answer was still **0** — of the new rows, 493 contain
+`malicious`.
+
+**The ingest command reports what it stored, not what it found.** `stored=400` reads like
+success and means "400 rows were written", which is true and useless.
+
+### What actually worked
+
+`--keyword mali_kbase`, an identifier rather than a word:
+
+```text
+nvd: seen=2 stored=2 classified=2
+```
+
+Two advisories, and both are real:
+
+| ident | severity | location | impact |
+|---|---|---|---|
+| CVE-2021-39793 | high | `kbase_jd_user_buf_pin_pages` in `mali_kbase_mem.c` | out-of-bounds write from a logic error, local privilege escalation |
+| CVE-2022-20186 | high | `kbase_mem_alias` in `mali_kbase_mem_linux.c` | arbitrary code execution from improper input validation, local privilege escalation |
+
+Both are in the memory-management ioctl surface, which is exactly what the Arm scope
+describes: *"Kbase syscalls available to unprivileged userspace attackers (in EL0)"*.
+
+Classified patterns: `boundary_missing` for the first; `object_substitution`,
+`send_recv_asymmetry` and `sibling_omission` for the second.
+
+### What two advisories are worth
+
+Not much, and that is the honest number. Two rows cannot support a pattern census, and
+they are Android-coordinated disclosures that name the function but publish no diff.
+
+What they do provide is **where to look first**: `mali_kbase_mem.c` and
+`mali_kbase_mem_linux.c`, around the user-buffer and alias paths. When the artefact
+arrives, the first question is whether those functions have sibling paths that repeat the
+same shape — which is what `siblings` and `analog` exist for.
+
+### The pattern that keeps recurring
+
+This is the fifth time in six rounds that a search returned a confident wrong answer:
+`'programme' in s` matched a docstring, a size matched my read cap, "no provenance" read
+as "no permission", a Static Maps error read as a referrer verdict, and now `mali` matching
+`malicious`.
+
+**A substring match is not a match.** Every one of these was a query whose result set was
+plausible in shape and wrong in content.
