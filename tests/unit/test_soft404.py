@@ -1,0 +1,82 @@
+"""A 200 from a catch-all is not a path that exists.
+
+appt-uat.healthclinics.superdrug.com returned 200 with the same 4165-byte shell for
+/.env, /api/health, /_next/static/, /login and /api/. Judging by status alone would
+have produced five findings out of one HTML file.
+
+The fix is to compare against the site's own answer to a path that cannot exist.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from kataha.services.soft404 import baseline_path, fingerprint, judge, normalise, similarity
+
+SHELL = (
+    "<!doctype html><html><head><title>App</title></head>"
+    "<body><div id=root></div><script src=/a.js></script></body></html>"
+)
+ABOUT = (
+    "<!doctype html><html><head><title>About us</title></head><body>"
+    + ("We are a pharmacy. " * 40)
+    + "</body></html>"
+)
+
+
+def test_a_path_answering_with_the_shell_does_not_exist():
+    v = judge("/.env", 200, SHELL, SHELL)
+    assert v.exists is False
+    assert "catch-all" in v.reason
+
+
+def test_a_path_with_its_own_body_exists():
+    v = judge("/about", 200, ABOUT, SHELL)
+    assert v.exists is True
+
+
+def test_a_refusal_proves_the_path_is_handled():
+    """403 is not existence of content, but it is evidence of a route."""
+    v = judge("/admin", 403, "Forbidden", SHELL)
+    assert v.exists is True
+
+
+def test_an_explicit_404_does_not_exist():
+    assert judge("/nope", 404, "", SHELL).exists is False
+
+
+def test_no_response_is_not_existence():
+    assert judge("/x", None, "", SHELL).exists is False
+
+
+def test_the_same_body_under_a_different_length_is_still_the_shell():
+    v = judge("/x", 200, SHELL + " ", SHELL)
+    assert v.exists is False
+
+
+def test_a_near_copy_of_the_shell_is_caught_by_similarity():
+    noisy = SHELL.replace("</body>", "<div>promo</div></body>")
+    v = judge("/promo", 200, noisy, SHELL, threshold=0.8)
+    assert v.exists is False
+    assert v.similarity >= 0.8
+
+
+def test_fingerprints_ignore_volatile_tokens():
+    a = '<input name="csrf" value="abc123"> body'
+    b = '<input name="csrf" value="zzz999"> body'
+    assert fingerprint(a) == fingerprint(b)
+
+
+def test_normalisation_collapses_whitespace():
+    assert normalise("a  \n b") == "a b"
+
+
+def test_similarity_is_zero_when_nothing_is_shared():
+    assert similarity("aaaa", "zzzz") == 0.0
+
+
+def test_the_baseline_path_is_unlikely_to_exist():
+    path = baseline_path()
+    assert path.startswith("/")
+    assert "kataha" in path
+    assert len(path) > 20
