@@ -127,3 +127,12 @@ lessons:
     guard: tests/unit/test_invariants.py::test_the_same_status_and_shape_holds_even_when_the_body_differs
     recurrence: 1
     absorbed: true
+
+  - id: violation-is-not-a-finding
+    name: 破れをそのまま発見として扱う
+    read: 一回の測定で式が壊れたこと
+    meant: "壊れたと主張した2件はどちらも、再測定では再現しない自分の測定ミスだった"
+    countermeasure: "破れは仮説として扱い、再測定してから確定する。再現しなければ反証、判定できなければ未確定として記録する"
+    guard: tests/unit/test_confirm.py::test_a_break_that_does_not_reproduce_is_refuted
+    recurrence: 3
+    absorbed: true
