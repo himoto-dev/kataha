@@ -4430,3 +4430,58 @@ session or a DNS zone transfer there is no way in from here.
 
 **The enumeration worked and the reachability did not.** 87 names remain unprobed, and that is a
 population worth one more pass rather than a result.
+
+## The 93 wildcard hosts: 78 reachable, three keys, nothing priced
+
+```text
+new names from round 149   93
+reachable                  78
+candidates                  3
+  cors      applicable on  3 of 78  -> 0
+  cookies   applicable on 10 of 78  -> 0
+  secrets   applicable on 38 of 78  -> 3 hosts
+  takeover  applicable on 38 of 78  -> 0
+  encoded   applicable on 38 of 78  -> 0
+```
+
+Three hosts serve a Google API key: `app.gobiz.co.id`, `www.ownit.se`, `beta.ownit.se`.
+
+**One was verified.** The key on `app.gobiz.co.id` is 39 characters and the JavaScript API
+answered 200 with `window.google ... google.maps` when called with no Referer:
+
+```text
+maps/api/js?key=<key>  ->  200  ->  window.google = window.google || {}; google.maps = ...
+```
+
+**Unrestricted, and worth nothing.** That is the seventh Maps key this project has found, and
+the five that were tested all behaved identically: the impact is quota, quota is billing, and
+CVSS has no metric for money. **Recorded, not filed** — the same ruling as `chime-qa` and
+`kinepolis`.
+
+### Every axis of the YesWeHack surface is now measured
+
+| axis | population | findings |
+|---|---|---|
+| root liveness, listed hosts | 366 | 156 live |
+| five web rules, listed hosts | 156 | 0 valid |
+| three conventional paths | 156 | 0 |
+| source maps | 156 | 0 |
+| subdomain takeover | 40 | 0 |
+|<|place_holder_mm_span_0442|> graphql / api-docs | 156 | **1** |
+| .git / actuator / gql | 156 | 0 |
+| HTTP methods | 156 | 0 |
+| **CORS on API paths** | 77 | **1** |
+| **wildcard enumeration** | 93 new | 0 priced |
+| **five web rules on wildcard hosts** | 78 | 0 priced |
+
+**Two findings from roughly 3,700 requests**, and both came from asking the application a
+question rather than guessing at a path: introspection and CORS.
+
+### The pattern is now the result
+
+Every technique that enumerates *where a file might be* returned nothing across four hundred
+hosts. Both findings came from techniques that ask *what the application will do for a
+stranger* — and each of those found something on the first pass.
+
+**That is the shape of this population, measured. Further path-guessing on these hosts has a
+prior of zero.**
