@@ -163,6 +163,21 @@ def script_urls(html: str, limit: int = 6) -> list[str]:
     return out
 
 
+# Every kind named in WEIGHT must appear here. A kind without a shape rule is a
+# kind that accepts anything, and four separate false-positive classes came from
+# exactly that: framework_config accepting HTML, meta accepting anything, a
+# truncated map failing to parse, and debug_endpoint never being checked at all.
+SHAPE_CHECKED = frozenset({
+    "source_map",
+    "env_file",
+    "git_config",
+    "framework_config",
+    "credential_file",
+    "debug_endpoint",
+    "meta",
+})
+
+
 def looks_like(kind: str, payload: str, source_path: str = "") -> bool:
     """Whether the body is the kind of file the path claims to be.
 
@@ -218,6 +233,19 @@ def looks_like(kind: str, payload: str, source_path: str = "") -> bool:
                 return False
             return isinstance(data, dict)
         return len(text) > 0
+
+    if kind == "meta":
+        # robots.txt, sitemap.xml and security.txt each have an unmistakable opening.
+        # A single-page application answers every unknown path with its shell, and
+        # those shells were reaching the hit list as meta files.
+        head = text[:400].lower()
+        if "/robots.txt" in source_path:
+            return head.startswith(("user-agent", "#", "sitemap:"))
+        if "/sitemap" in source_path:
+            return head.startswith("<?xml") or "<urlset" in head or "<sitemapindex" in head
+        if "security.txt" in source_path:
+            return "contact:" in head or head.startswith("#")
+        return True
 
     if kind == "credential_file":
         return text.startswith(("{", "[", ";")) or ("=" in payload and "<" not in text[:40])

@@ -91,6 +91,20 @@ class SqliteProbeStore:
             (host, path, status, bytes_read, kind, 1 if exists else 0, snippet, now, now),
         )
 
+    def mark_rejected(self, host: str, path: str) -> None:
+        """A hit recorded before the shape rules improved.
+
+        The table keeps what the sweep believed at the time, and a belief that a
+        later rule contradicts has to be corrected rather than left in the count.
+        The hit rate is computed from these rows, so leaving one stale row makes the
+        number wrong forever.
+        """
+        self.conn.execute(
+            "UPDATE probes SET exists_flag = 0, kind = 'rejected', last_seen = ? "
+            "WHERE host = ? AND path = ?",
+            (time.time(), host, path),
+        )
+
     def commit(self) -> None:
         self.conn.commit()
 
