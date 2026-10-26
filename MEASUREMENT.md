@@ -2621,3 +2621,47 @@ target's property. **Lesson 25, paid for at a scale of thirty-six instead of one
 
 What it buys: a path to 21 programmes' scope, and a client that runs the application — which
 is also what the other platform blockers will need.
+
+## Nine of twenty-one engagements render scope
+
+The method from round 111 was run against every programme the session can list, not just the
+one that worked.
+
+```text
+programmes     : 21
+scope rendered :  9
+no scope       : 12
+failed         :  0
+```
+
+**Zero failures.** Every engagement loaded, every `#targets` anchor was present, and the
+difference is in the page content rather than in the client. That matters: a failure here
+would have been ambiguous between "this programme hides its scope" and "my click missed", and
+there are none to disambiguate.
+
+```text
+with scope: bitso-mbb-og, launchdarkly-mbb-og, matlab-online, openai-safety,
+            etoro-mbb-og, optus-mbb-og, moovit-mbb-og, lightspeed-retail, klaviyo-og
+```
+
+### What the twelve are, and what they are not
+
+Twelve rendered the page without an `In Scope` section. **That is not yet explained.** Three
+possibilities, none measured:
+
+- their scope lives under a different tab,
+- they are VDP-style with no asset list,
+- the section loads lazily and 2.5 s was not enough.
+
+**Reporting "12 have no scope" would be the exact mistake this project keeps making** — an
+absence of a section read as a fact about the programme. What is established is narrower:
+*the text rendered after clicking `#targets` contained no `In Scope` heading.*
+
+### What nine buys
+
+Nine engagements with readable asset lists, and the reward bands that come with them. MATLAB's
+chart alone runs P1 $3,000–7,000 down to P4 $200–250.
+
+It also settles the question that started this: Bugcrowd's scope was never unavailable. It was
+behind a click, and the client that could click it had been installed on this machine the whole
+time.
