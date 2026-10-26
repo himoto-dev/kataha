@@ -32,7 +32,18 @@ class Engagement:
 
     @property
     def has_scope(self) -> bool:
-        return "In Scope" in self.text
+        """Whether a scope section rendered at all.
+
+        The first version was `"In Scope" in self.text`, a case-sensitive substring
+        test. It reported 0 for vinted-uab-mbb, a page whose body contains
+        'Out of scope', 'Scope' three times and a P1..P4 reward chart -- a scope
+        section that rendered under a different heading.
+
+        So the test is now on markers only a scope section produces, and it does
+        not depend on capitalisation.
+        """
+        low = self.text.lower()
+        return "out of scope" in low or "in scope" in low
 
     def reward_chart(self) -> dict[str, str]:
         """The P1..P4 bands, as written. Empty when the page shows none."""

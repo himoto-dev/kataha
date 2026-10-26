@@ -3229,3 +3229,65 @@ nothing; the three conventional paths produce six soft-404s and one config with 
 
 **Not established:** why 12 render no scope; whether CORS and cookies are sound on 6 hosts;
 whether any of these programmes has a defect this toolkit can see.
+
+## The '9 of 21' was my detector, not the platform
+
+Round 112 reported that 9 of 21 engagements render a scope section and 12 do not. The 12
+were carried as an open question through rounds 124 and 125.
+
+Reading one of them settled it in the wrong direction:
+
+```text
+vinted-uab-mbb   chars=15,791
+  'In Scope'     : 0     <- the detector
+  'Out of scope' : 1     <- a scope section is present
+  'Scope'        : 3
+  'P1'           : 3     <- the reward chart rendered
+  'reward'       : 7
+```
+
+**The scope section was there. The heading was not `In Scope`.**
+
+`Engagement.has_scope` was:
+
+```python
+return "In Scope" in self.text          # case-sensitive substring
+```
+
+A case-sensitive substring standing in for a structural fact. **Lesson 24, in my own
+detector, in the round after I wrote the lesson down for the third time.**
+
+### Corrected
+
+```python
+low = self.text.lower()
+return "out of scope" in low or "in scope" in low
+```
+
+Re-checked:
+
+```text
+vinted-uab-mbb has_scope= True chars= 15791
+nubank         has_scope= True chars= 18043
+rapyd          has_scope= True chars= 17818
+```
+
+**Three of three that were counted as having no scope have scope.**
+
+### What that does to the numbers I have been reporting
+
+| figure | status |
+|---|---|
+| '9 of 21 engagements render scope' | **withdrawn** — the complement was never scope-less |
+| '12 render no scope' | **refuted for 3 of 3 checked** |
+| '252 in-scope rows across 8 programmes' | **still stands** — it counted rows, not the flag |
+| '23 web-tagged rows, 20 hosts resolved' | **still stands** — same reason |
+
+The row-level work is unaffected because it never used `has_scope`. The headline count was
+the only thing built on the broken test, and it was wrong.
+
+### The correct count is now unmeasured
+
+Re-running all 21 with the fixed predicate would give the real number, and it costs 21 page
+loads. Until then the honest statement is: **at least 12 of 21 render a scope section, since
+the 9 that worked and the 3 that were re-checked all do.**
