@@ -2361,3 +2361,51 @@ link is the next measurement, and it is a different tool run rather than a longe
 Not a finding. A parser that made two prior numbers correct, and a list of 23 places where
 the right question can now be asked. **A scan is only as good as its denominator, and this
 one had been reporting 36% of the truth as if it were all of it.**
+
+## The residue produces nothing new, and that closes the Mali source audit
+
+Rounds 99-100 left 23 copies whose size is a bare identifier — the shape kernel C uses and
+the one a line-based rule cannot see. Those were handed to `alloccopy`, which resolves the
+identifier back to the expression that sized the buffer:
+
+```text
+alloccopy candidates over the whole tree: 2
+  csf/mali_kbase_csf_firmware.c:978   metadata sized by allocation_size, filled with name_len
+  csf/mali_kbase_csf_firmware.c:982   metadata sized by allocation_size, filled with data_size
+```
+
+**The same two sites as before.** The 23 bare-identifier copies add no candidate of their own:
+every one of them resolves to the expression that sized its buffer.
+
+So the audit reaches a definite end at this tool depth, and the tally is:
+
+| surface | outcome |
+|---|---|
+| firmware parse | reachable from EL0, **input not supplyable** → out of scope (round 93) |
+| ioctl struct sizes | 61 dispatches, `BUILD_BUG_ON` against `_IOC_SIZE` |
+| uninitialised padding | 112 generated checks |
+| user copies | 63 of 66 parsed; **0 bare multiplications** |
+| bare-identifier sizes | 23, all resolve correctly |
+| softjobs user count | bounded, with an explicit TOCTOU rewrite |
+| CPU queue dump | bounded before rounding, rounds up |
+
+**Across rounds 86-101: one candidate, and it needs root to trigger.**
+
+### What is true and what is not
+
+It is true that the arithmetic in `parse_timeline_metadata_entry` can wrap. It is also true
+that nothing an unprivileged EL0 process can do will put a crafted image in front of it.
+Both of those are measurements, and the second is the one that decides.
+
+The honest summary of sixteen rounds on Mali is that a well-reviewed driver survived a
+regex-and-heuristic audit, and the audit's own instrument had to be rebuilt twice before
+that sentence could be said with a denominator behind it.
+
+### Where the rounds go instead
+
+Not more Mali. Not more web build-artefact leaks either — that pattern produced four
+mediums across three rounds and then stopped producing.
+
+**Six findings are fileable and four are worth filing, and none has been sent.** Until a
+programme answers, every severity I compute is an unvalidated model of what a triager will
+do. That is the gap worth closing, and only YG can close it.
