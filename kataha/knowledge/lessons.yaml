@@ -198,3 +198,11 @@ lessons:
     guard: tests/unit/test_sizes.py::test_a_size_at_the_cap_is_a_lower_bound
     recurrence: 1
     absorbed: true
+  - id: no-provenance-is-not-no-permission
+    name: 出所が無いことを権限が無いと読むこと
+    read: programme が空の行を、触ってはいけない行として片付けること
+    meant: 6ホスト54パスがprogramme無しで数ラウンド使えなかった。応答キャッシュを検索したら5ホストの所属が既にディスク上にあった。46パスが使えるようになった
+    countermeasure: 出所が無い行は、結論を出す前に応答キャッシュを検索する。「未確認」と「権限なし」は別物である。帰属は evidence 文字列無しには書けない
+    guard: tests/unit/test_attribution.py::test_attribution_without_evidence_is_refused
+    recurrence: 1
+    absorbed: true

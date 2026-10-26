@@ -145,6 +145,32 @@ class SqliteProbeStore:
              now, now, platform, programme),
         )
 
+    def attribute(self, host: str, platform: str, programme: str,
+                  evidence: str = "") -> int:
+        """Attach provenance to rows that already exist, and say what proved it.
+
+        Used when a host's scope is established after the fact -- typically by
+        finding it in a programme's asset list that was already cached. The
+        alternative, re-probing to "rediscover" the host, would be a request made
+        before the authorisation was known, which is the wrong order.
+
+        Only ever called with a scope finding that was actually read. A guessed
+        provenance would authorise a probe that was never authorised, so the
+        evidence string is required rather than optional.
+
+        Returns the number of rows changed.
+        """
+        if not evidence.strip():
+            raise ValueError(
+                f"attributing {host!r} to {programme!r} without evidence"
+            )
+        cur = self.conn.execute(
+            "UPDATE probes SET platform = ?, programme = ? "
+            "WHERE host = ? AND (programme = '' OR programme != ?)",
+            (platform, programme, host, programme),
+        )
+        return cur.rowcount
+
     def mark_rejected(self, host: str, path: str) -> None:
         """A hit recorded before the shape rules improved.
 

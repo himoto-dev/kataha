@@ -1360,3 +1360,42 @@ disclosure with reconnaissance value.
 `.env` and `main.js.map` are on the same host, from the same build. Neither belongs in a
 production artefact. The env file happened to carry localhost values and the map happened
 to carry no secrets -- that is luck about the contents, not about the exposure.
+
+## Six hosts had no provenance, and five of them had one all along
+
+54 paths across six hosts were recorded without a programme, and this project treats a
+row without provenance as unprobeable -- a host whose programme is unknown cannot be shown
+to be in scope, so it is not touched. That rule is right. What was wrong was the inference
+I drew from it: I had been reading "no provenance" as "no authorisation" rather than as
+"nobody looked".
+
+The response cache is URL-keyed and holds a thousand entries, including programme detail
+payloads fetched earlier. Searching it for the six hostnames cost no request at all, and
+every one of them was in an asset list already on disk:
+
+| host | platform / programme | tier | paths |
+|---|---|---|---|
+| `booking.mjrtheatres.com` | intigriti / website | **Tier 1** | 8 |
+| `my.account.posti.fi` | intigriti / postibugbounty | Tier 2 | 8 |
+| `tuleasiakkaaksi.posti.fi` | intigriti / postibugbounty | Tier 2 | 8 |
+| `knowledge.cloud.coveo.com` | intigriti / coveopublicbugbounty | Tier 2 | 12 |
+| `hyves.nl` | intigriti / hyves | Tier 2 | 8 |
+| `app.fizzy.do` | hackerone / id 67 | — | 10 |
+
+46 of the 54 paths now carry a programme. They had been sitting unusable for rounds.
+
+### The one that stays excluded
+
+`app.fizzy.do` is in scope for reports and explicitly not eligible for a bounty:
+
+> **Note**: Fizzy is not eligible for bounties as it's a free app.
+
+YG's rule is that unpaid findings are not wanted, so the host is not attributed and its
+ten paths stay unused. Recording the reason matters as much as recording the others: a row
+left blank without a note looks like an oversight next round.
+
+### How the attribution is written
+
+`SqliteProbeStore.attribute(host, platform, programme, evidence)` refuses to run without an
+evidence string. A guessed provenance would authorise a probe that was never authorised,
+which is worse than leaving the row blank, so the function cannot be called casually.
