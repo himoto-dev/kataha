@@ -4153,3 +4153,56 @@ from hosts that served build artefacts and environment files from a web root, an
 
 That is not a failure of effort or of coverage. It is the instrument's shape: it looks for one
 kind of misconfiguration, and this population does not have it.
+
+## Unauthenticated GraphQL introspection on developer.swapcard.com
+
+A new equation rather than another pass of the old one: **does this population expose GraphQL
+introspection or an API specification without credentials?**
+
+```text
+hosts tested      156
+requests          624   (/graphql introspection + /swagger.json + /openapi.json + /api-docs)
+hosts with a hit    1
+```
+
+**`developer.swapcard.com/graphql` answered an introspection query with no credentials.**
+
+| disclosed | count |
+|---|---|
+| user-visible types | **889** |
+| query operations | 8 |
+| mutation operations | **66** |
+| payment-shaped types | Payment, CreditCardPaymentMethod, BankTransferPaymentMethod, StripePaymentProvider |
+| identity-shaped types | User, Chat_User, UserTerm, UpdateUserTermPayload |
+
+```text
+query    communities, eventPerson, event, events, exhibitorsV2, meetingsV2, planningsV2, sponsors
+mutation accessCodesScan, createCode, createDocument, createEventGroup, createSponsor, ...
+```
+
+**CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N -> 5.3 medium**, computed by `core/cvss.py`.
+
+### What was not done, and why
+
+**No query was executed against real data.** Doing so would read other people's information,
+and the claim `any operation returns real data without authentication` is declared in
+`not_established` and left there.
+
+The finding says what was measured: the schema is readable by anyone. It does not say the data
+is.
+
+### And the pipeline stops it at `rendered`, correctly
+
+```text
+reached: scored
+blocked at: rendered
+  - no submission target named, so nothing can be rendered
+```
+
+**YesWeHack's report form has never been observed by this session.** `pipeline.TARGETS` holds a
+`Target` — a name and a field list with character limits — for GitHub and Intigriti, both of
+which were read from their live forms. Inventing YesWeHack's field limits to get past the gate
+would put made-up constraints into a document meant to be pasted into the real form.
+
+**The gate refusing is the correct outcome.** The finding is scored and stops there until the
+form is seen.
