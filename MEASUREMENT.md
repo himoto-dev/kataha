@@ -5338,3 +5338,62 @@ ElGamal, the zero-knowledge proofs, Argon2, the mix-net shuffle, or the signatur
 | every random value flows through one class | measured |
 | that class uses a CSPRNG with rejection sampling | measured |
 | the library contains no defect | **unmeasured — one file of 338** |
+
+# Phase 2 — round 11: the specification and the Schnorr implementation agree
+
+## Preconditions
+
+```text
+ZK-shaped files            23
+largest  MultiExponentiationArgumentService  23 KB
+         ShuffleArgumentService              22 KB
+         ZeroArgumentService                 18 KB
+         HadamardArgumentService             17 KB
+specification PDF         112 pages, 100 headings, 152,416 characters extracted
+PDF tooling               pypdf and PyMuPDF present; no pdftotext
+```
+
+The spec covers §10 Zero-Knowledge Proofs: Schnorr, Decryption, Exponentiation, Plaintext
+Equality. **It states algorithms as numbered pseudocode with explicit operations, and it cites
+test-vector files by name** (`verify-schnorr.json`).
+
+## §10.3 VerifySchnorr against SchnorrProofService.verifySchnorrProof
+
+The spec's six steps, and the Java line for each:
+
+| spec | implementation |
+|---|---|
+| `x ← ComputePhiSchnorr(z)` = g^z mod p | `final GqElement x = computePhiSchnorr(z, g);` |
+| `f ← (p, q, g)` | `HashableList.of(HashableBigInteger.from(p), HashableBigInteger.from(q), g)` |
+| `c' ← x · y^(−e) mod p` | `x.multiply(y.invert().exponentiate(e))` |
+| `haux ← ("SchnorrProof", iaux)` | `HashableList.of(GEN_SCHNORR_PROOF_SERVICE, i_aux)` |
+| `e' ← ByteArrayToInteger(RecursiveHash(f, y, c', haux))` | hash over the same four values |
+| `if e = e' return ⊤` | equality on `ZqElement` |
+
+**Step 3 is written as `y.invert().exponentiate(e)` rather than exponentiating to `-e`.** The code
+carries a comment explaining the choice — `(y^-1)^e = y^-e`, and inverting first is cheaper —
+and the two are identical in the group. **Not a deviation.**
+
+The implementation also adds a check the pseudocode does not state:
+
+```java
+checkArgument(proof.getGroup().hasSameOrderAs(statement.getGroup()),
+    "The proof must have the same group order as the statement.");
+```
+
+**Stricter than the specification**, which is the right direction for a cross-group confusion
+defence.
+
+## What this round is, precisely
+
+**One algorithm of roughly forty was compared, step by step, against its written definition.**
+The comparison was possible because the specification states operations explicitly rather than
+describing them in prose — the same property that made the Mali driver impossible to audit.
+
+| claim | state |
+|---|---|
+| the library ships a machine-checkable specification | measured |
+| VerifySchnorr matches the spec's six steps | **measured, step by step** |
+| the implementation adds a group-order check | measured |
+| the 22 other ZK files match their spec sections | **unmeasured** |
+| the test vectors pass against the implementation | **not run — Maven build not attempted** |
