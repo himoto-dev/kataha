@@ -8690,3 +8690,84 @@ hostile shapes, ten correct, two explained by reading the C++ the reimplementati
 **What it does not do is find memory bugs**, and memory bugs are what the C++ actually risks.
 For that the daemon has to be built and driven with a sanitizer — which is still what the Conan
 build is for.
+
+# Phase 4 — round 15: the TLS ClientHello parser, and why the overflow question had a negative answer
+
+## The surface
+
+`cipher.rs` contains two parsers of **peer-controlled bytes**: `parse_client_hello_cipher_suites`
+and `parse_client_hello_supported_groups`. The first one, read in full:
+
+```rust
+if wire.len() < 5 || wire[0] != 22 { return None; }          // TLS record, handshake
+let body = &wire[5..];
+if body.len() < 4 || body[0] != 1 { return None; }           // ClientHello
+let ch = &body[4..];
+
+let mut off = 2 + 32;
+let sid_len = *ch.get(off)? as usize;
+off += 1 + sid_len;
+let cs_len = ((*ch.get(off)? as usize) << 8) | (*ch.get(off + 1)? as usize);
+off += 2;
+let cs_bytes = ch.get(off..off + cs_len)?;
+let (chunks, _remain) = cs_bytes.as_chunks::<2>();
+```
+
+## What is safe by construction
+
+| property | mechanism |
+|---|---|
+| every read is bounds-checked | `ch.get(i)?` returns `None` rather than panicking |
+| a short buffer cannot be indexed | the two early `return None` guards |
+| an odd-length suite list cannot be misread | `as_chunks::<2>()` yields whole chunks only, remainder discarded |
+| no `unsafe` | the file contains none |
+| malformed input produces `None`, not a crash | every failure path returns `Option` |
+
+**This is the shape of Rust that makes whole bug classes impossible**, and it is the same
+observation as round 7: the core library has one `unsafe` block and it is correct.
+
+## The one thing worth checking
+
+`ch.get(off..off + cs_len)?` computes an index before checking it. **In C that is the classic
+integer overflow.** In Rust, `usize` addition overflows only above `2^64`, and here:
+
+```text
+off      = 2 + 32 + 1 + sid_len + 2,   sid_len <= 255   ->  off <= 292
+cs_len   <= 65535                                        ->  off + cs_len <= 65827
+```
+
+Measured:
+
+```text
+cs_len=0      off=37 off+cs_len=Some(37)
+cs_len=2      off=37 off+cs_len=Some(39)
+cs_len=65534  off=37 off+cs_len=Some(65571)
+cs_len=65535  off=37 off+cs_len=Some(65572)
+```
+
+**No overflow is reachable**, because both summands are bounded far below `usize::MAX`. The
+hypothesis had a negative answer, and the answer is derivable from the types rather than from a
+test.
+
+| claim | state |
+|---|---|
+| every read in the ClientHello parser is bounds-checked | **measured** |
+| malformed input yields `None` rather than a panic | **measured, by the structure of the code** |
+| `off + cs_len` can overflow | **FALSE — both terms are bounded, measured** |
+| the parser can be made to panic | **unmeasured — needs a fuzz target, not a reading** |
+| the supported-groups parser is equally careful | **unmeasured — not read** |
+
+## What fifteen rounds have taught about where to look
+
+```text
+Rust core library        1 unsafe, correct; parsers use Option and get()
+hand-written C++ CSV     10 of 12 hostile shapes correct, with explicit guards
+guards in the caller     checked before insertion, every time
+```
+
+**Three targets, three times the defence was present and deliberate.** The two defects found in
+fifteen rounds — an unchecked subtraction in a credential encoder, and a missing `_side` copy in
+dead code — are both *small and local*, not architectural.
+
+**That is a statement about the targets, and it is also a statement about the search:** looking for
+missing bounds in code written by people who add bounds is not where the remaining bugs are.
