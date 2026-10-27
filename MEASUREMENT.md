@@ -9459,3 +9459,82 @@ archives and uploads it.
 
 **Impact requires a consumer. There is none.** This goes in the hardening box beside the credential
 underflow and the missing containment assert.
+
+# Phase 5 — round 26: three audits closed, and one live lead with a concrete mechanism
+
+## Closed: SQLite (delegated)
+
+```text
+33 named prepared requests, all parameterised (?1..?14)
+56 placeholders, 68 queryBindValue, 0 .arg() in src/libsyncengine/db
+only non-macro literal: syncdb.cpp:63-68 SQLITE_MASTER replace(), values hard-coded 'node'/'table'
+empirical replay, hostile bound name "<SQLI'; DROP TABLE node; --" -> 0 rows, table intact
+```
+
+**No server-controlled value reaches statement text. Dead.** Residual deferred: DB name -> filesystem path,
+which needs its own measurement.
+
+## Closed: wolfssl-rs FFI (delegated)
+
+```text
+wolfssl 8.1.0 from the cargo registry (NOT a separate clone: ~/lw is the lightway monorepo)
+117 unsafe hits; only 3 sites build a slice from a pointer:
+  ssl.rs:927 io_recv_shim, ssl.rs:965 io_send_shim   - length supplied BY wolfSSL
+  ssl.rs:1333 tls13_secret_cb                        - key-schedule length, debug feature only
+Send/Sync: Aes256Gcm is Sync but every FFI-touching method is &mut self (aes256.rs:129,178,220,262)
+```
+
+**Every length handed to C is a checked slice length, a constant, or wolfSSL's own value. Dead.**
+
+## Closed: log injection (mine)
+
+Formatter writes an embedded newline verbatim, and `getfilessharedwithmejob.cpp:67` feeds a server name
+into a log line unescaped — **but `grep -rn "readLog|parseLog|logFile()" src/` returns nothing.**
+No consumer, no impact.
+
+## Live lead: `setBypassCheck` is set from a change-event condition
+
+`executorworker.cpp:1257-1261`:
+
+```cpp
+// If affected node has both create and delete events (node deleted and re-created with same name), then do not check
+job->setBypassCheck((syncOp->affectedNode()->hasChangeEvent(OperationType::Create) &&
+                     syncOp->affectedNode()->hasChangeEvent(OperationType::Delete)) ||
+                    syncOp->affectedNode()->isSharedFolder() ||
+                    (syncOp->conflict().type() != ConflictType::None && isDehydratedPlaceholder));
+```
+
+And what bypass skips, in `synclocaldeletejob.cpp:122-125`:
+
+```cpp
+ExitInfo SyncLocalDeleteJob::canRun() {
+    if (bypassCheck()) { return ExitCode::Ok; }        // <- everything below is skipped
+```
+
+**`canRun` is the only place that establishes, via `ItemsExistJob` on `_remoteNodeId` and
+`checkIfRemoteFileHasBeenMoved()`, that the local target still corresponds to the node the server
+claims to have deleted.** With bypass set, the job proceeds to delete `absoluteLocalFilePath` with
+no identity check at all.
+
+`blacklistpropagator.cpp:247-248` does the same thing unconditionally:
+
+```cpp
+SyncLocalDeleteJob job(_syncPal, localPath, liteSyncActivated, remoteNodeId);
+job.setBypassCheck(true);
+```
+
+## Refutation condition for the next measurement
+
+> **if a node cannot be made to carry both `OperationType::Create` and `OperationType::Delete`
+> from a server-controlled listing, the bypass condition is unreachable and this lead is dead.**
+
+| claim | state |
+|---|---|
+| `bypassCheck` skips the entire `canRun` body including the remote-identity query | **measured-true — :123-125** |
+| the bypass is set when the affected node has both Create and Delete events | **measured-true — :1258-1259** |
+| the blacklist propagator always sets the bypass | **measured-true — :248** |
+| a server-controlled listing can produce a node with both events | **unmeasured — the refutation condition** |
+| the resulting delete can hit a file belonging to a different node | **unmeasured** |
+
+**This is the first mechanism in 26 rounds where an attacker-influenced value (a server listing) is
+plausibly the *cause* of a check being skipped rather than merely the content being checked.**
