@@ -5140,3 +5140,47 @@ design. It is the CDN describing which site it is protecting, not the applicatio
 
 **Zero findings from 302 requests**, and the technique joins the list of things this population
 does correctly.
+
+# Phase 2 — round 8: the swapcard schema is open and the data is not
+
+Deepening the one GraphQL finding. The question: of the eight queries the schema discloses, how
+many answer without credentials?
+
+**Safety constraint, stated first:** no mutation was sent. Sixty-six mutations exist in the
+schema and every one of them changes state. Only queries were sent, and each selected nothing
+but `__typename` — **the response carries no user data by construction.**
+
+```text
+communities     401   You are not authorized
+events          401   You are not authorized
+eventPerson     400   argument "eventId" of type "ID!" is required
+event           400   argument "id" of type "ID!" is required
+exhibitorsV2    400   argument "communityId" of type "ID!" is required
+meetingsV2      400   argument "eventId" of type "ID!" is required
+planningsV2     400   argument "communityId" of type "ID!" is required
+sponsors        400   argument "eventId" of type "String!" is required
+```
+
+## The refutation, written before the measurement
+
+> If all eight queries require authentication, the disclosure has no impact beyond the schema.
+
+**It holds.** Two are gated by auth outright; the other six need an identifier, and the two
+queries that would supply one are the two that return 401. **The graph is closed at its own
+entrance.**
+
+So the finding stays at 5.3 and the claim is now `false` rather than `null`:
+
+| claim | before | after |
+|---|---|---|
+| any of the eight queries returns data without authentication | unmeasured | **false** |
+
+## What that changes about the finding
+
+The packet now says something stronger and less flattering: **the schema is readable and the
+API behind it is correctly protected.** That is the honest shape of a 5.3 schema-disclosure
+finding, and it is the shape a triager will see.
+
+**This is the third time a promising thread ended with the target behaving correctly** — after
+the six weak cookies and the four Host reflections. The difference here is that the measurement
+was worth making: it converted a guess about impact into a fact about impact.
