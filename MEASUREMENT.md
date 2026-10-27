@@ -10714,3 +10714,48 @@ via `kataha/core/cvss.py`. **No hand-written number.**
 criterion 1 only conditionally** — a plugin author or a redirect on the configured server is a
 different trust principal from the user, and that is the argument, but the induction step is the
 one thing I have not measured.
+
+## Round 46: hunting the induction step, and the two candidate routes
+
+**The finding's one unmeasured link is how a foreign origin gets loaded into the server view.** Two
+client-side routes were checked this round.
+
+### Route 1 — hover a link (`update-target-url`). Dead.
+
+```text
+MattermostWebContentsView.ts:457-464  handleUpdateTarget:
+    if (parsedURL && isInternalURL(parsedURL, server.url)) emit(UPDATE_TARGET_URL);
+    else                                                      emit(UPDATE_TARGET_URL, url);   <- foreign url passed on
+viewManager.ts:405                    webContentsView.on(UPDATE_TARGET_URL, this.showURLView)
+viewManager.ts:474-503                showURLView:
+    this.urlView?.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
+    this.urlView?.setVisible(true);
+```
+
+**It sends the URL as a string for display in the status bar. No navigation.** And the `loadURL` that
+would have been dangerous is commented out at `:489-493` — someone already thought about this.
+
+### Route 2 — `MattermostWebContentsView.load(someURL)`. Open, but no caller passes a foreign URL.
+
+```text
+MattermostWebContentsView.ts:172-195  load(someURL): parseURL -> loadURL, NO origin check
+callers: viewManager.ts:351  handleDeepLink   -> origin is the configured server (round 40)
+         viewManager.ts:406  makeView(url)    -> the server's own view URL
+         app.ts:184          view.load(url)   -> same
+```
+
+**So the induction step has no client-side route.** What remains is server-side: a third-party
+Mattermost plugin (which runs same-origin in that view) doing `location = 'https://elsewhere/'`, or an
+open redirect on the configured server.
+
+## What that means for the finding
+
+| route | state |
+|---|---|
+| hover a link in a message | **measured-false — display only** |
+| a client code path that loads a foreign URL | **measured-false — every caller passes a server URL** |
+| a malicious/compromised Mattermost plugin navigating the view | **unmeasured — plugin code was not obtained** |
+| an open redirect on the configured server | **unmeasured — would need testing the live server, which this project does not do** |
+
+**The finding therefore stays exactly as recorded: criteria 2 and 3 satisfied, criterion 1 conditional.**
+I am not going to upgrade it by asserting a plugin behaves a certain way without reading one.
