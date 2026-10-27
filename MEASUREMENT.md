@@ -10759,3 +10759,49 @@ open redirect on the configured server.
 
 **The finding therefore stays exactly as recorded: criteria 2 and 3 satisfied, criterion 1 conditional.**
 I am not going to upgrade it by asserting a plugin behaves a certain way without reading one.
+
+## Round 47: the redirect path holds, and the fix is proven
+
+**Refutation condition: the claim dies only if the 302 misses the attacker origin, lands without the
+preload, or Electron blocks it.** **None of the three happened.**
+
+```text
+[harness] ALLOWED will-navigate http://127.0.0.1:4103/start protocol=http:
+[harness] SERVER-4103 hit GET /start -> 302 Location: http://127.0.0.1:4102/attacker.html
+[harness] WILL-REDIRECT #1 url=http://127.0.0.1:4102/attacker.html isMainFrame=true
+[harness] did-navigate http://127.0.0.1:4102/attacker.html
+[harness] PHASE5 getTitle=ATTACKER-GOT:{"token":"SECRET-TOKEN-12345"}
+[harness] PHASE5b 302 with preventDefault -> NO-NAVIGATION, page still on :4101
+```
+
+**Two things this establishes that the earlier run did not:**
+
+| finding | evidence |
+|---|---|
+| `will-navigate` does **not** fire for the redirect target | one `will-navigate`, for `:4103/start`; none for `:4102` |
+| the event a guard would need is real and cancellable | `preventDefault()` on `will-redirect` cancelled the navigation |
+
+**So the missing control is precisely named, not speculated:** kChat has three `will-redirect` handlers
+(`callsWidgetWindow.ts:323`, `pluginsPopUps.ts:52`, `webContentEvents.ts:214`) and **none is attached to the
+Mattermost web view that carries `externalAPI`.**
+
+## The finding, updated
+
+```text
+id          kchat-view-foreign-origin-token
+title       The kChat server view enforces no origin on navigation or redirect, so a foreign
+            page inherits the externalAPI preload and can read the session token
+claims      8, all held
+remediation verified in the harness: preventDefault() on will-redirect stops it
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N   6.5 medium
+```
+
+**`remediation_verified` is now `true`, which no earlier finding in this project could say.** The fix was
+applied to the harness and observed to block the leak.
+
+## What is still unmeasured, unchanged
+
+**Whether kChat's own server offers an open redirect.** That is the one link that decides exploitability,
+and measuring it means sending traffic to Infomaniak, which this project does not do. **The client-side
+defect — no origin check on navigation, no `will-redirect` guard at all — is measured independently of
+that question.**
