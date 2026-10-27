@@ -6608,3 +6608,81 @@ been applied and have all returned the same answer.
 - A validated independent implementation of the Swiss Post voting primitives
 - **Zero feedback from any programme** in 182 rounds — the one number that cannot be improved by
   working harder on the same target
+
+# Phase 3 — round 1: dropping a layer, and two instrument defects caught before they became claims
+
+YG's direction: **「使ってるソフトウェアの解析にレイヤー落とそうか」** — stop with web, analyse the
+software that actually runs on the machine.
+
+## Precondition: what is installed
+
+```text
+uninstall registry entries (HKLM x64, HKLM WOW6432Node, HKCU)   400
+distinct names after normalisation and vendor filtering         355
+```
+
+Notable: 7-Zip 26.02, Cheat Engine 7.7, Box 2.55.145, LINE, Claude 3.6556.2, Copilot,
+Meta Horizon Link, Immersed Agent, the full NVIDIA CUDA 13.3 stack, .NET 10 SDK, Bun, CMake,
+ast-grep, and three NK Productions audio instruments (AEQ-115, AEQ-4000, AQ-550).
+
+## The first instrument defect
+
+`_ywh_scopes.json` holds 647 scopes with keys `program, max, scope, type, asset`. I matched
+installed names against **`asset`** and got zero hits.
+
+**`asset` does not hold assets:**
+
+```text
+asset value distribution:  HIGH 207, MEDIUM 172, CRITICAL 149, LOW 104, VERY_LOW 15
+```
+
+**It holds the severity tier.** The scraper captured the wrong column. The zero hits meant
+nothing, and I nearly reported it.
+
+## The corrected match, and the control
+
+Matching against **`scope`** — which does hold the asset, e.g. `api.infomaniak.com` — still gave
+**0 of 355**.
+
+A zero is worth nothing until the instrument is shown able to return a one:
+
+```text
+probe("infomaniak")  -> 45 hits
+probe("datadome")    ->  9 hits
+probe("box")         ->  0 hits
+probe("line")        ->  0 hits
+```
+
+**The matcher works. The zero is real.**
+
+## What the zero means
+
+```text
+top registrable domains in the 647 scopes:
+  monespacesante.fr 41   infomaniak.com 24   vinci.com 13   zecible.fr 11
+  paddle.com 11          co.id 10           telenor.se 9   gouv.fr 9
+  datadome.co 8          swapcard.com 8     pinelabs.com 7 xvservice.net 7
+```
+
+**These 54 programmes are web and mobile properties. Not one covers desktop software.**
+
+| claim | state |
+|---|---|
+| 400 installed entries, 355 distinct candidate names | **measured** |
+| none of them appears in the 647 YesWeHack scopes | **measured, with a working control** |
+| therefore the installed software is out of scope for those programmes | **measured** |
+| therefore no programme anywhere covers it | **FALSE — this says nothing about programs outside YesWeHack** |
+
+**The last row is the trap.** My scope set is 54 programmes from one platform. 7-Zip, Cheat
+Engine, LINE, Box and the rest may well be covered somewhere else entirely — HackerOne, Intigriti,
+or a vendor's own programme — and this measurement cannot see any of that.
+
+## Directions this opens
+
+1. **Find which installed software has a paid programme** on platforms I have not scraped. This is
+   the precondition for YG's direction, and it is unmeasured.
+2. **7-Zip** is the strongest native-code candidate on this machine: a file-format parser,
+   actively maintained, fed untrusted input by design. It has no official bounty, so it fails
+   YG's 「報酬がないものはいらない」 unless a programme covers it.
+3. **The three NK Productions instruments** are a small vendor with native binaries and a niche
+   file format. Small vendors are where unfiled bugs live — but also where no bounty exists.

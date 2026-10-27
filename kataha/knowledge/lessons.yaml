@@ -278,3 +278,11 @@ lessons:
     guard: tests/unit/test_evoting_ref.py
     recurrence: 1
     absorbed: true
+  - id: a-column-name-is-not-a-column-meaning
+    name: 列の名前は、列の中身ではない
+    read: _ywh_scopes.json の asset フィールドを資産名だと思って 355 のソフト名と突合し、0件を結論としかけたこと
+    meant: asset は CRITICAL/HIGH/MEDIUM/LOW/VERY_LOW の重大度だった。資産名は scope フィールドにあった。0件は何も意味していなかった
+    countermeasure: 零点を報告する前に、対照実験でその道具が1を返せることを示す。フィールド名ではなく中身の分布を見る
+    guard: kataha/core/productmatch.py
+    recurrence: 1
+    absorbed: true

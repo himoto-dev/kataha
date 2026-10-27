@@ -57,3 +57,7 @@ _cp/target/
 _ts/
 _ts.txt
 _ver/
+_apps.json
+_match.py
+_control.py
+_scopepeek.py
