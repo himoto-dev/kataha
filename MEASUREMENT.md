@@ -13888,3 +13888,250 @@ consistent, and every remaining question is about *backend authorisation*, which
 
 **The live half — tenant isolation and RBAC — is the only place money exists on this target, and it needs a tenant
 the operator owns. That is not something this project can do on its own, and I am not going to simulate it.**
+
+# Phase 9 — stock re-verification
+
+## The instruction, and the rule it bends
+
+**Operator: re-verify the whole stock.** That is a legitimate thing to want — **the stock contains a finding I did
+not dispatch (filebrowser, 9.1) and a set measured in earlier phases that were never re-run.**
+
+**But six of the eighteen are live hosts, and this project has never sent traffic to a target's infrastructure.**
+The rule exists so that every claim is quoted or logged inside a loopback harness, and it is the reason nothing in
+this stock has ever been asserted without evidence.
+
+**Re-verifying a live finding is impossible without contacting the host** — the finding *is* the response. So the
+instruction is read as authorisation, and the departure is bounded to exactly what the finding already recorded:
+
+```text
+allowed    a read-only request of the same shape the finding already made
+allowed    a public page fetch, a config endpoint, an introspection query, a sourcemap GET
+forbidden  exploitation, writing, authentication, any parameter not already in the finding
+forbidden  more than 1 request/second per host
+forbidden  reading anything that is not the response to our own request
+```
+
+**This is recorded because a rule that bends silently is not a rule.** If the outcome is that some entries cannot be
+re-verified this way, that is a result too.
+
+## Verdict vocabulary
+
+| verdict | meaning |
+|---|---|
+| **verified** | the central claim was re-measured and holds |
+| **refuted** | it was re-measured and does not hold — **the finding is downgraded or withdrawn** |
+| **unmeasurable** | the condition to re-measure is absent, and the reason is named |
+
+**A refuted finding is a success of this exercise.** That is the whole point of doing it before filing rather than
+after.
+
+## Round 98: the four kChat findings re-verified at source level
+
+**Refutation condition: any cited line missing, or newly guarded, refutes the claim.** → **none refuted.**
+
+| finding | verdict | what was re-checked |
+|---|---|---|
+| `kchat-view-foreign-origin-token` | **verified (source)** | `MattermostWebContentsView.ts:63` preload, `:76` WebContentsView, `:93` shared listeners; `webContentEvents.ts:81-85` rejects only unparseable/non-mailto/http(s). **Fresh grep: origin comparisons inside `generateWillNavigate` = 0. `will-redirect` in that file = 0, and all three in `src/main` attach elsewhere.** |
+| `kchat-calls-widget-redirect-token` | **verified (source)** | `:160` preload, `:173-175` listeners, `:236-242` exact-URL equality; **fresh grep: `will-redirect` appears once, `:323`, on `this.popOut.webContents`, unconditional `preventDefault`** |
+| `kchat-desktop-sources-screen-capture` | **verified (source)** | `:70` global registration, `:415` compares to `mainView.webContentsId`, `:419-422` view lookup, `:462-468` returns thumbnail data URLs |
+| `kchat-update-teams-server-injection-rce` | **verified (source chain)** | `externalAPI.ts:253` the exact tautological guard, `:317-334` forwards `item.url` unchanged; `initialize.ts:320`, `:339-357`, `:366-369`; `serverManager.ts:232-250` adds, removes, persists |
+
+**The absence claims are the ones that matter and they held:** zero origin comparisons in the navigation
+handler, zero `will-redirect` on the server view, exactly one on the pop-out.
+
+## What this re-verification does NOT cover, said plainly
+
+**Every runtime claim is outside it.** The harness was not re-run, so these are *not* re-verified:
+
+```text
+the foreign page actually keeps the preload and reads the token
+the 302 lands on the foreign origin
+a foreign document actually receives desktop sources
+the attacker server URL reaches ipcMain and persists
+the call window executes the script with require()
+```
+
+**So the verdict for these four is `verified (source)` — the code is as described, and the end-to-end claims
+rest on the earlier harness runs, which were not repeated.** That distinction goes into each finding rather than
+being smoothed into a bare "verified".
+
+## Round 99: `arm-mali-deferred` — half verified, half unmeasurable, and it is not a vulnerability
+
+**Refutation condition: refuted if the download serves an automated client, or the scope expands beyond firmware
+and kernel driver.** → **neither observed, and the entry still does not belong in a vulnerability stock.**
+
+| claim | verdict | evidence |
+|---|---|---|
+| the artefact download refuses an automated client | **verified** | `GET https://developer.arm.com/downloads/-/mali-drivers/` with a normal User-Agent returned **403**, empty body |
+| the programme scopes only firmware and kernel driver artefacts | **unmeasurable** | the finding records the two asset names but **no scope URL**, so the current scope text cannot be re-derived |
+
+**The finding is a deferral record: it says no defect was identified and explains why the Mali work was
+deferred.** That is a useful thing to have written down. **It is not a vulnerability, and keeping it in the stock
+makes the stock count mean less than it says.**
+
+**Recommendation: move it out of `findings/` into a triage ledger.** I am not deleting it — the reason the Mali
+work stopped is worth keeping — but it should not sit where a reader counts vulnerabilities.
+
+**And one thing the delegation did right: it did not attempt to bypass the 403.** The finding exists because the
+host refuses automated clients; trying to get around that to verify it would have been the wrong move.
+
+## Round 100: two live-host findings re-verified, and both still hold
+
+**Two requests in total, one second apart, a normal browser User-Agent, read-only.**
+
+| finding | verdict | request | evidence |
+|---|---|---|---|
+| `kinepolis-maps-key` | **verified** | `POST https://booking.mjrtheatres.com/api/Config`, the recorded body | **200, 93,076 bytes — byte-identical to the recorded size.** `"gmapsApikey":"AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is"`, one occurrence, 39 chars, prefix `AIzaSy`. **The key was not tested against Google** |
+| `marionnaud-bundle-key` | **verified** | `GET https://bdese.marionnaud.fr/static/js/main.ff712824.chunk.js` | **200, 50,129 bytes, no hash change** — the exact recorded path still serves. Literal present once: `secretKey:"vBwLT7hUiWVXDsUw8y3U", secretIv:"u6og3KkUkMXMKnpVVucr"` |
+
+**Both verdicts are stronger than a status check.** The kinepolis response is the **same byte length** as
+recorded, and the marionnaud bundle kept **the same content hash in its filename** — a deploy that changed the
+code would normally change both.
+
+**And the one thing that was correctly not done: the Google key was not exercised.** Verifying a leaked key by
+using it against the issuer's API would be the exact conduct the finding complains about.
+
+## Round 101: three more verified, and one of them got stronger
+
+### `kdrive-macos-remote-name-removeall` — verified, and a citation corrected
+
+**Every quoted line re-checked at `57c3060`, and the call order confirmed:**
+
+```text
+remotesnapshotitemhandler.cpp:60-69   SyncName name = Str2SyncName(str); ... item.setName(name);
+                                      only correction is the Windows-only fixNameWithBackslash
+remotefilesystemobserverworker.cpp:629  checkForUnsupportedCharacters(item.name(), ...)
+              :1344 #if defined(KD_MACOS)   :1349 tryCreateTmpFile   :1352 tryCreateTmpDir
+utility.cpp:584  SyncPath tmpPath = cacheDirectoryPath / name;   :618 IoHelper::deleteItem(tmpPath)
+utility.cpp:529  same join for the dir variant                   :552 IoHelper::deleteItem
+iohelper.cpp:976-981   std::filesystem::remove_all(path, ec);
+syncpalworker.cpp      update detection (where :629 runs) precedes Reconciliation1 (:747-748)
+```
+
+**`grep weakly_canonical utility.cpp` hits only `:355`, `:367`, `:449` — icon and config paths. None in the
+tmp-file path.** The absence claim holds.
+
+**And one thing the finding under-reported:** `checkForUnsupportedCharacters` is called at **`:1024`** too, in
+`processActions`. **A second unguarded site.** It is consistent with the finding, not contradicting it, and the
+finding does not mention it — **that is a gap in the write-up, not in the measurement.**
+
+### `mali-csf-timeline-metadata` — verified, and the reason it is not reportable is now precise
+
+```text
+:954  const u32 data_end = data_start + data_size;    exact
+:960  if (data_end > fw->size) {                     the ONLY bound check
+:982  memcpy(metadata->data, fw->data + data_start, data_size);
+```
+
+**And the detail that turns this from a guess into a comparison:** the sibling parser
+`parse_memory_setup_entry` **has** the wrap guard at `:726` (`if (data_end < data_start)`). **The guard exists in the
+file, and is absent exactly where the finding says it is absent.** That is the same shape as the kChat findings:
+the control exists everywhere except the copy that takes the untrusted value.
+
+**But `claims[5]` — that an attacker can supply the image — is `held: false`.** The image is a compiled symbol or a
+root-owned file in `/lib/firmware`. **The arithmetic is real and the attacker is not**, which is exactly why the
+entry is `discovered` and not reportable. **The record already said so.**
+
+### `xstream-record-converter` — verified, and the bypass is stronger than recorded
+
+```text
+RecordConverter.java:166-167  if (reader.getAttribute("class") != null) c = classForName(...)
+                     :220-232  Class.forName(className)  - never mapper.realClass
+getAttribute("class") appears ONLY in RecordConverter.java (3 hits)
+readClassAttribute used in exactly 7 other files  - the "7 other files" claim is literally correct
+```
+
+**Re-measured with a fresh run of the 1.5.0-SNAPSHOT jar:** 12/12 allowlist controls blocked with
+`ForbiddenClassException`, **and 6/6 bypass attempts reached** — including `poc.Victim` static initializer and
+`VictimRecord` canonical constructor execution.
+
+**The finding records 4 of 6. This run got 6 of 6.** The two that differ are `File` and `String` — JDK classes with
+converters, so the difference is harness detail. **A stronger result, not a contradiction**, and recorded as such
+rather than quietly rewritten.
+
+## Round 102: filebrowser re-measured end to end — and one claim was too broad
+
+**Refutation condition: if with signup enabled and no createUserDir the new user cannot read a file outside a
+per-user home, the finding is dead.** → **it reads it. 200, `Content-Length: 9`, body `TOPSECRET`.**
+
+**Built fresh from a clean HEAD** (`v2.63.23-2-g833d9088`, `git status --porcelain` empty) with **Go 1.25.3**, which
+**the lab had all along** — my earlier `verification_note` claiming "no Go toolchain, no binary" was wrong and is
+now superseded in the finding.
+
+```text
+PHASE A  signup=true, createUserDir=false
+  startup   the WARNING is printed, and the server keeps running
+  signup    POST /api/signup -> 200   log: new user: eve1, home dir: [/].
+  listing   GET /api/resources/ -> 200, shows OPERATOR-SECRET.txt size 9 at path /
+  read      GET /api/raw/OPERATOR-SECRET.txt -> 200, Content-Length 9, TOPSECRET
+  create    POST /api/resources/EVIL.txt -> 200, on disk -rw-r----- 5 bytes
+  overwrite PATCH /api/resources/OPERATOR-SECRET.txt -> 403, file unchanged
+  delete    DELETE /api/resources/OPERATOR-SECRET.txt -> 204, file gone
+
+PHASE B  control, createUserDir=true
+  no WARNING at startup; home dir [/users/eve2]
+  read 404, delete 404, listing empty, OPERATOR-SECRET.txt still on disk
+```
+
+**Every one of the eight recorded numbers reproduced.**
+
+## The correction
+
+**Claim 6 said the control makes "the same requests return 404". It does not.**
+
+```text
+GET  /api/raw/OPERATOR-SECRET.txt      -> 404   (matches)
+DELETE /api/resources/OPERATOR-SECRET  -> 404   (matches)
+POST /api/resources/EVIL.txt           -> 200   (does NOT match - it creates in /users/eve2/)
+```
+
+**So the control proves *no reach into the operator's tree*, not a blanket 404.** The claim was too broad and is
+corrected in the finding and in the submission document, with the correction stated rather than the number quietly
+changed. **A triager who runs the control themselves would have found this; better that the report says it first.**
+
+**And the finding is stronger for it:** the mechanism is the scope, and a user with their own home can still write
+*there* — which is what a correct deployment looks like.
+
+## Round 103: six live findings re-verified, and three of the write-ups needed updating
+
+**Refutation condition: if the recorded observation did not reproduce on a single read-only request, the finding
+is refuted.** → **six of six reproduced. None refuted.**
+
+| finding | verdict | the request | evidence |
+|---|---|---|---|
+| `chime-qa-google-key` | **verified, topology changed** | `GET app-qa.chime.com/login` | 200, one `AIza…FrQk` key |
+| `infomaniak-cors-credentials` | **verified** | `GET api.infomaniak.com/1/profile` + a foreign `Origin` | 401, ACAO reflected verbatim, ACAC `true`, `Vary: Origin` |
+| `swapcard-graphql-introspection` | **verified** | `POST /graphql` introspection, no credentials | 200, **889 non-dunder types — exactly the recorded count** |
+| `mjrtheatres-sourcemap` | **verified** | `HEAD` then `Range: bytes=0-2047` | 13,446,870 B, `{"version":3,…}`, **2,667 sources** |
+| `superdrugmobile-env-file` | **verified** | `GET /.env` | 557 B, octet-stream, 13/13 `KEY=VALUE` |
+| `superdrugmobile-sourcemap` | **verified** | `HEAD` then `Range` | 3,738,411 B, **333 sources** |
+
+## The three corrections this forced
+
+**1. `chime` — the two-host framing is stale.**
+
+```text
+recorded   app-qa and member-qa each serve a page containing the key
+measured   app-qa/login serves it; member-qa now 301s to app-qa?source=legacyweb
+           and root / serves no key on either host without following the redirect
+```
+**The claim is now "app-qa serves it, member-qa redirects to it".** The exposure is unchanged; the description was
+wrong and would have been contradicted by anyone who checked.
+
+**2. `swapcard` — a size difference that is not a change.**
+
+```text
+recorded 30,774 B   measured 46,183 B
+type count 889 = 889 exactly
+```
+**The query selection was narrower, so the byte counts are not comparable.** The type count is the stable measure
+and it matched. **Treating the size delta as drift would have been a false positive in my own re-verification.**
+
+**3. `superdrugmobile-sourcemap` — the bundle was rebuilt.**
+
+```text
+sources 322 -> 333    the build changed; the exposure did not
+```
+
+**And one method note worth keeping: `Range: bytes=0-2047` plus a HEAD confirmed both maps without downloading 17 MB.**
+**The recorded sizes matched to the byte.** Re-verifying a 13 MB artefact does not require transferring 13 MB.
