@@ -12498,3 +12498,63 @@ at the point it is read* — because the class is legitimate even where the atta
 ```
 **The pattern found exactly the two absences it should have. That both are harmless is a fact about kDrive,
 measured, and worth as much as a hit would have been.**
+
+## Round 83: patterns 2 and 3 on lightway — 0 and 1, and the 1 needs the DTLS key
+
+**Refutation condition: "if every handler carries the same validation set as its siblings, pattern 2 produces
+nothing."** → **it produces nothing: 0 of 10 handlers deviate.**
+
+```text
+Rust files   186       lines   46,117   (this count differs from the earlier 162/45,215 - same tree, both kept)
+frame variants in dispatch   14
+handlers                     10
+deliberate drops              2  (NoOp, ServerConfig-ignored)
+pattern-2 deviation           0
+```
+
+**Every handler that carries a state gate has exactly one, and the two that do not are deliberate drops.**
+**And the one capability gate sits on exactly the two messages whose effect depends on a negotiated feature**
+(`ENCODING_REQUEST`/`RESPONSE` and `can_use_inside_pkt_encoding`). **That is the opposite of a missing sibling:
+it is a gate placed where the capability actually varies.**
+
+## The one pattern-3 residue
+
+```text
+connection.rs:1061-1075   after process_new_outside_data succeeds, a mismatched session is noted (debug! only)
+                          then update_session_id(hdr.session) is called
+connection.rs:~1724      CLIENT mode: self.session_id = session_id   UNCONDITIONAL
+outside/datagram.rs:63-71 route(): an address hit returns the connection with NO session comparison
+connection_manager.rs:449 the create path DOES reject a session mismatch
+```
+
+**So two paths demand contradicting things from one field:** lookup rejects a mismatch, an address hit accepts
+it. **And the client re-keys its own session cookie to whatever 8 bytes arrived, on every packet that decrypts.**
+
+**Probe, run and then reverted:**
+
+```text
+known address PEER_A + a session id matching no connection   connection present, delivered 0, rejects 0
+control: same bogus session from an unseen PEER_B            connection absent,  rejects 1
+```
+
+**The divergence is measured.** The address hit suppresses the rejection the create path applies.
+
+## Why it is a residue and not a finding
+
+**Delivery still requires the DTLS key.** The comment at `:63` says the mismatch rejection is unnecessary because
+"a packet from that address is decrypted with the same key", and the socket is `connect()`ed in UDP mode, which
+closes the spoofed-address half. **What remains open is a peer that already holds the key sending a stale session
+id from its own address — and a peer holding the key can do worse than desynchronise a cookie.**
+
+**Hardening note 24: make the two paths agree about what a session mismatch means.**
+
+**Baseline recorded so the measurement is reproducible:** lightway-core 504/504 pass, lightway-server datagram
+module 5 pass plus the probe, tree restored with `git checkout .`.
+
+| claim | state |
+|---|---|
+| any handler deviates from its siblings' validation set | **measured-false — 0 of 10** |
+| the two handlers without a state gate are deliberate drops | **measured-true** |
+| a client re-keys its session id unconditionally | **measured-true — `connection.rs:1066` -> ~1724** |
+| an address hit skips the session check the create path applies | **measured-true, and probed** |
+| that divergence is reachable without the DTLS key | **measured-false** |
