@@ -13753,3 +13753,138 @@ an impact I did not measure.
 
 **This is the shape of the whole Azure attempt so far:** the published contract is consistent, the shipped code is
 generated and thorough, and **every remaining question needs a live tenant to answer.**
+
+## filebrowser upgraded: write and delete both work, and the disk proves it
+
+**Refutation condition: "if every write and delete returns 403/404 and the files on disk are unchanged, the
+impact is read-only and 7.5 stands."** → **the disk changed.**
+
+```text
+POST /api/signup                                   -> 200
+POST /api/login                                    -> 200, JWT
+JWT perm  {"admin":false,"execute":false,"create":true,"rename":true,
+           "modify":true,"delete":true,"share":true,"download":true}
+
+GET    /api/raw/OPERATOR-SECRET.txt                -> 200, Content-Length 9, TOPSECRET
+POST   /api/resources/EVIL.txt      body 'pwned'   -> 200
+PUT    /api/resources/EVIL2.txt     body 'pwned'   -> 404   (POST is the create verb)
+PATCH  /api/resources/OPERATOR-SECRET.txt          -> 403   (overwrite refused)
+DELETE /api/resources/OPERATOR-SECRET.txt          -> 204
+
+ls -l /tmp/fbwrun/root/   ->  only EVIL.txt, 5 bytes, -rw-r-----, contents 'pwned'
+                              OPERATOR-SECRET.txt absent; reading it: No such file or directory
+```
+
+**The permission object is the interesting part:** `create`, `rename`, `modify`, `delete`, `share`, `download`
+are all true on a non-admin account. **That is not a privilege-escalation bug — those are ordinary permissions
+for a file manager.** They are dangerous only because the scope they apply to is the whole served tree.
+
+**So the defect is exactly one thing: the scope default.** The control proves it — same binary, same tree,
+`createUserDir` set, and the same account gets `/users/eve2` and a 404.
+
+## Scoring, and where I refused to inflate
+
+```text
+C:H I:H A:H   9.8    available if deletion is scored as availability loss too
+C:H I:H A:N   9.1    chosen
+C:H I:L A:N   8.2    defensible if a reader thinks 'delete but cannot overwrite' is I:L
+```
+
+**I chose 9.1, not 9.8.** Deleting a file does deny access to it, so `A:H` is arguable — **but no service-level
+disruption was attempted, and DoS testing is out of scope for this project.** Claiming `A:H` from a single file
+deletion would be scoring an intention rather than a measurement.
+
+**And the `PATCH` 403 is recorded rather than hidden:** the attacker cannot overwrite a chosen file's bytes.
+**The impact is create and delete, not arbitrary modification** — a reader who scores that `I:L` gets 8.2, and the
+submission document says so.
+
+| claim | state |
+|---|---|
+| signup creates a working account unauthenticated | **measured-true** |
+| its scope is the served root | **measured-true — log `home dir: [/]`** |
+| it reads an operator file | **measured-true — 200, TOPSECRET** |
+| it creates a file in the served root | **measured-true — 200, and the file is on disk** |
+| it deletes an operator file | **measured-true — 204, and the file is gone** |
+| it overwrites a chosen file's bytes | **measured-false — 403** |
+| `createUserDir` removes all of it | **measured-true — the control** |
+| the vector is 9.1 rather than 9.8 | **a choice, argued above** |
+
+## Round 97: the control-plane SDKs close the Azure attempt — 4,174 joins, one note, zero candidates
+
+**Refutation condition: "if every caller-supplied name is validated before the join and every server-supplied id is
+re-derived rather than trusted, this pattern produces nothing."** → **it holds.**
+
+```text
+azure-mgmt-cognitiveservices 14.1.0     76 files /  42,591 LOC
+azure-ai-projects            2.9.0      55 files / 104,105 LOC
+azure-ai-ml                  1.35.2  1,059 files / 408,049 LOC
+                                        1,190 files / 554,745 LOC
+path-parameter joins examined        4,174
+joins WITHOUT quote()                    1
+```
+
+**And the measurement that makes the count meaningful** — the Serializer was executed on the lab, validation on and
+off, byte-identical:
+
+```text
+deployment 'x/y'                          -> deployments/x%2Fy
+deployment '../../../otherEndpoints/epX/...' -> ..%2F..%2F..%2FotherEndpoints%2F...
+agent_name 'a/../../b'                    -> a%2F..%2F..%2Fb
+agent_name 'a?x=1'                        -> a%3Fx%3D1
+agent_name 'a#frag'                       -> a%23frag
+```
+
+**Slash, query and fragment are percent-encoded, so the operand cannot leave its segment or move authority.**
+That is `serialization.py:688-712`, `quote(str(output), safe='')`, **unconditional**.
+
+## The single unquoted join, and why it is inert too
+
+```python
+// azure_ai_projects/_patch.py:51
+return config.endpoint.rstrip('/') + f'/agents/{agent_name}/endpoint/protocols/openai'
+// its own mirror at _realtime.py:274 DOES use quote(agent_name, safe='')
+```
+
+**A real inconsistency, one line from its own fix** — and inert because `_get_openai_api_key` (`:243-256`) obtains
+a token from `get_bearer_token_provider(credential, 'https://ai.azure.com/.default')`: **the token is
+audience-scoped, not resource-scoped, and the client only attaches it to the host it was built with.** A sibling
+path on the same host still resolves against the same authorisation.
+
+**Hardening note 27: `_patch.py:51` should use `quote()`; the fixed form already exists in the sibling helper.**
+
+**And one contrast worth keeping:** the management SDK leaves `client_side_validation=True`, so its 146 `pattern=`
+constraints run; the two data-plane packages disable it (`_operations.py:52` / `:46`). **No consequence, because
+`quote()` is unconditional** — but it means the data plane's declared patterns are decorative.
+
+| claim | state |
+|---|---|
+| 4,174 path-parameter joins exist across the three SDKs | **measured-true** |
+| exactly one omits `quote()` | **measured-true — `_patch.py:51`** |
+| a crafted name can escape its path segment | **measured-false — executed, five payload shapes** |
+| the data-plane SDKs run their declared `pattern=` constraints | **measured-false — validation disabled** |
+| cross-tenant reach through a sibling path | **unmeasured — a service-side property, no tenant here** |
+| any of this is a candidate | **measured-false** |
+
+---
+
+# The Azure attempt, closed
+
+| surface | what was measured | candidates |
+|---|---|---|
+| agent-server SDKs (3 packages, patch diffs) | 15 added/tightened checks across 687 hunks | **0** — every defect was fixed in the release that revealed it |
+| control-plane REST specs (15 versions) | 145 operations, 26 sibling groups, 0 parameter gaps | **0** — contract-level observation only |
+| control-plane SDKs (554,745 LOC) | 4,174 joins, 1 unquoted, executed 5 payloads | **0** — one hardening note |
+
+```text
+rounds spent          10
+new findings           0
+hardening notes        2   (26 stored-path components on the agent server, 27 the unquoted join)
+candidates for a report 0
+earned                $0
+```
+
+**The reason is structural, not a failure of effort: Microsoft's generated code and published contract are
+consistent, and every remaining question is about *backend authorisation*, which no shipped artefact contains.**
+
+**The live half — tenant isolation and RBAC — is the only place money exists on this target, and it needs a tenant
+the operator owns. That is not something this project can do on its own, and I am not going to simulate it.**
