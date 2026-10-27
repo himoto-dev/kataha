@@ -1,0 +1,589 @@
+##### cd ~/fbsrc && cat -n files/scoped.go files/utils.go
+     1	package files
+     2	
+     3	import (
+     4		"errors"
+     5		"io/fs"
+     6		"os"
+     7		"path/filepath"
+     8		"strings"
+     9		"time"
+    10	
+    11		"github.com/spf13/afero"
+    12	)
+    13	
+    14	// ScopedFs is an afero.Fs that confines every operation to a base directory and
+    15	// refuses to follow a symbolic link whose on-disk target resolves outside that
+    16	// base. It wraps an *afero.BasePathFs — which already provides the lexical
+    17	// confinement — and adds a per-operation scope check on every call that would
+    18	// dereference a symlink at the OS layer (open, stat, lstat, chmod, …).
+    19	type ScopedFs struct {
+    20		base *afero.BasePathFs
+    21	}
+    22	
+    23	var (
+    24		_ afero.Fs      = (*ScopedFs)(nil)
+    25		_ afero.Lstater = (*ScopedFs)(nil)
+    26	)
+    27	
+    28	// maxSymlinkHops bounds how many dangling symlinks within() will follow before
+    29	// giving up, so a pathological chain cannot loop forever. It mirrors the kernel
+    30	// MAXSYMLINKS limit; the operation is rejected once the bound is exceeded.
+    31	const maxSymlinkHops = 255
+    32	
+    33	func NewScopedFs(source afero.Fs, path string) *ScopedFs {
+    34		if s, ok := source.(*ScopedFs); ok {
+    35			source = s.base
+    36		}
+    37		return &ScopedFs{base: afero.NewBasePathFs(source, path).(*afero.BasePathFs)}
+    38	}
+    39	
+    40	// NewFs builds a user filesystem rooted at path. When followExternal is true it
+    41	// returns a bare BasePathFs, so symlinks whose target resolves outside the scope
+    42	// are followed; otherwise it returns a ScopedFs that refuses to follow them.
+    43	func NewFs(source afero.Fs, path string, followExternal bool) afero.Fs {
+    44		if followExternal {
+    45			return afero.NewBasePathFs(source, path)
+    46		}
+    47		return NewScopedFs(source, path)
+    48	}
+    49	
+    50	// BasePath returns the underlying *afero.BasePathFs of a user filesystem built
+    51	// by NewFs, whether it is a *ScopedFs or a bare *afero.BasePathFs, or nil if it
+    52	// is neither.
+    53	func BasePath(fs afero.Fs) *afero.BasePathFs {
+    54		switch f := fs.(type) {
+    55		case *ScopedFs:
+    56			return f.BasePathFs()
+    57		case *afero.BasePathFs:
+    58			return f
+    59		}
+    60		return nil
+    61	}
+    62	
+    63	// BasePathFs returns the underlying *afero.BasePathFs.
+    64	func (s *ScopedFs) BasePathFs() *afero.BasePathFs { return s.base }
+    65	
+    66	// RealPath resolves a scoped path to the real on-disk path by delegating to
+    67	// the underlying BasePathFs. This is needed by callers that need the actual
+    68	// filesystem path (e.g. disk.UsageWithContext).
+    69	func (s *ScopedFs) RealPath(name string) (string, error) {
+    70		return s.base.RealPath(name)
+    71	}
+    72	
+    73	// guard returns an error if name's on-disk target resolves outside the scope.
+    74	func (s *ScopedFs) guard(name string) error {
+    75		ok, err := s.within(name)
+    76		if err != nil {
+    77			return err
+    78		}
+    79		if !ok {
+    80			return os.ErrPermission
+    81		}
+    82		return nil
+    83	}
+    84	
+    85	// within reports whether the on-disk target of p — after resolving any symbolic
+    86	// links — stays within the scoped root. It exists to stop a symlink that lives
+    87	// lexically inside the scope but points outside it from being followed for
+    88	// reads, writes, or shares.
+    89	//
+    90	// Paths that do not exist yet (e.g. a brand-new file being created) are
+    91	// validated against their nearest existing ancestor, so legitimate new files
+    92	// are always allowed. A dangling symlink — a link whose target does not exist
+    93	// yet — is the exception: it is followed to where it points and validated
+    94	// there, so a write cannot dereference the link to create a file outside the
+    95	// scope.
+    96	func (s *ScopedFs) within(p string) (bool, error) {
+    97		root, err := filepath.EvalSymlinks(afero.FullBaseFsPath(s.base, "/"))
+    98		if err != nil {
+    99			return false, err
+   100		}
+   101	
+   102		target := afero.FullBaseFsPath(s.base, p)
+   103		resolved, err := filepath.EvalSymlinks(target)
+   104		// When target does not resolve, work out where the operation would actually
+   105		// land. A non-existent regular path resolves to the file that would be
+   106		// created inside its containing directory, so walk up to the nearest
+   107		// existing ancestor and validate that. But when target itself is a dangling
+   108		// symlink, follow it one level instead: validating its lexical parent would
+   109		// wrongly accept a link pointing outside the scope, letting a write follow
+   110		// the link and create the file out of bounds.
+   111		for hops := 0; errors.Is(err, fs.ErrNotExist); {
+   112			if fi, lerr := os.Lstat(target); lerr == nil && fi.Mode()&os.ModeSymlink != 0 {
+   113				hops++
+   114				if hops > maxSymlinkHops {
+   115					return false, os.ErrPermission
+   116				}
+   117				dest, rerr := os.Readlink(target)
+   118				if rerr != nil {
+   119					return false, rerr
+   120				}
+   121				if !filepath.IsAbs(dest) {
+   122					// Resolve the link relative to the directory that really contains
+   123					// it, not its lexical parent: a symlinked ancestor could otherwise
+   124					// shift the computed target back into scope while the real write
+   125					// lands outside it. The parent is guaranteed to resolve here
+   126					// because os.Lstat above already traversed it.
+   127					base, berr := filepath.EvalSymlinks(filepath.Dir(target))
+   128					if berr != nil {
+   129						return false, berr
+   130					}
+   131					dest = filepath.Join(base, dest)
+   132				}
+   133				target = filepath.Clean(dest)
+   134			} else {
+   135				parent := filepath.Dir(target)
+   136				if parent == target {
+   137					break
+   138				}
+   139				target = parent
+   140			}
+   141			resolved, err = filepath.EvalSymlinks(target)
+   142		}
+   143		if err != nil {
+   144			return false, err
+   145		}
+   146	
+   147		// Compare against root with a trailing separator so a sibling like
+   148		// "/srvother" is not treated as being inside "/srv". When root is itself the
+   149		// filesystem boundary (e.g. "/"), it already ends in a separator, so avoid
+   150		// producing "//" — which no path would match — and accept any path under it.
+   151		prefix := root
+   152		if !strings.HasSuffix(prefix, string(filepath.Separator)) {
+   153			prefix += string(filepath.Separator)
+   154		}
+   155	
+   156		return resolved == root || strings.HasPrefix(resolved, prefix), nil
+   157	}
+   158	
+   159	func (s *ScopedFs) Create(name string) (afero.File, error) {
+   160		if err := s.guard(name); err != nil {
+   161			return nil, err
+   162		}
+   163		return s.base.Create(name)
+   164	}
+   165	
+   166	func (s *ScopedFs) Mkdir(name string, perm os.FileMode) error {
+   167		if err := s.guard(name); err != nil {
+   168			return err
+   169		}
+   170		return s.base.Mkdir(name, perm)
+   171	}
+   172	
+   173	func (s *ScopedFs) MkdirAll(path string, perm os.FileMode) error {
+   174		if err := s.guard(path); err != nil {
+   175			return err
+   176		}
+   177		return s.base.MkdirAll(path, perm)
+   178	}
+   179	
+   180	func (s *ScopedFs) Open(name string) (afero.File, error) {
+   181		if err := s.guard(name); err != nil {
+   182			return nil, err
+   183		}
+   184		return s.base.Open(name)
+   185	}
+   186	
+   187	func (s *ScopedFs) OpenFile(name string, flag int, perm os.FileMode) (afero.File, error) {
+   188		if err := s.guard(name); err != nil {
+   189			return nil, err
+   190		}
+   191		return s.base.OpenFile(name, flag, perm)
+   192	}
+   193	
+   194	func (s *ScopedFs) Remove(name string) error {
+   195		if err := s.guard(name); err != nil {
+   196			return err
+   197		}
+   198		return s.base.Remove(name)
+   199	}
+   200	
+   201	func (s *ScopedFs) RemoveAll(path string) error {
+   202		if err := s.guard(path); err != nil {
+   203			return err
+   204		}
+   205		return s.base.RemoveAll(path)
+   206	}
+   207	
+   208	func (s *ScopedFs) Rename(oldname, newname string) error {
+   209		if err := s.guard(oldname); err != nil {
+   210			return err
+   211		}
+   212		if err := s.guard(newname); err != nil {
+   213			return err
+   214		}
+   215		return s.base.Rename(oldname, newname)
+   216	}
+   217	
+   218	func (s *ScopedFs) Stat(name string) (os.FileInfo, error) {
+   219		if err := s.guard(name); err != nil {
+   220			return nil, err
+   221		}
+   222		return s.base.Stat(name)
+   223	}
+   224	
+   225	func (s *ScopedFs) Name() string { return "ScopedFs" }
+   226	
+   227	func (s *ScopedFs) Chmod(name string, mode os.FileMode) error {
+   228		if err := s.guard(name); err != nil {
+   229			return err
+   230		}
+   231		return s.base.Chmod(name, mode)
+   232	}
+   233	
+   234	func (s *ScopedFs) Chown(name string, uid, gid int) error {
+   235		if err := s.guard(name); err != nil {
+   236			return err
+   237		}
+   238		return s.base.Chown(name, uid, gid)
+   239	}
+   240	
+   241	func (s *ScopedFs) Chtimes(name string, atime, mtime time.Time) error {
+   242		if err := s.guard(name); err != nil {
+   243			return err
+   244		}
+   245		return s.base.Chtimes(name, atime, mtime)
+   246	}
+   247	
+   248	func (s *ScopedFs) LstatIfPossible(name string) (os.FileInfo, bool, error) {
+   249		if err := s.guard(name); err != nil {
+   250			return nil, false, err
+   251		}
+   252		return s.base.LstatIfPossible(name)
+   253	}
+   254	package files
+   255	
+   256	import (
+   257		"os"
+   258		"unicode/utf8"
+   259	)
+   260	
+   261	func isBinary(content []byte) bool {
+   262		maybeStr := string(content)
+   263		runeCnt := utf8.RuneCount(content)
+   264		runeIndex := 0
+   265		gotRuneErrCnt := 0
+   266		firstRuneErrIndex := -1
+   267	
+   268		const (
+   269			// 8 and below are control chars (e.g. backspace, null, eof, etc)
+   270			maxControlCharsCode = 8
+   271			// 0xFFFD(65533) is  the "error" Rune or "Unicode replacement character"
+   272			// see https://golang.org/pkg/unicode/utf8/#pkg-constants
+   273			unicodeReplacementChar = 0xFFFD
+   274		)
+   275	
+   276		for _, b := range maybeStr {
+   277			if b <= maxControlCharsCode {
+   278				return true
+   279			}
+   280	
+   281			if b == unicodeReplacementChar {
+   282				// if it is not the last (utf8.UTFMax - x) rune
+   283				if runeCnt > utf8.UTFMax && runeIndex < runeCnt-utf8.UTFMax {
+   284					return true
+   285				}
+   286				// else it is the last (utf8.UTFMax - x) rune
+   287				// there maybe Vxxx, VVxx, VVVx, thus, we may got max 3 0xFFFD rune (assume V is the byte we got)
+   288				// for Chinese, it can only be Vxx, VVx, we may got max 2 0xFFFD rune
+   289				gotRuneErrCnt++
+   290	
+   291				// mark the first time
+   292				if firstRuneErrIndex == -1 {
+   293					firstRuneErrIndex = runeIndex
+   294				}
+   295			}
+   296			runeIndex++
+   297		}
+   298	
+   299		// if last (utf8.UTFMax - x ) rune has the "error" Rune, but not all
+   300		if firstRuneErrIndex != -1 && gotRuneErrCnt != runeCnt-firstRuneErrIndex {
+   301			return true
+   302		}
+   303		return false
+   304	}
+   305	
+   306	func IsNamedPipe(mode os.FileMode) bool {
+   307		return mode&os.ModeNamedPipe != 0
+   308	}
+   309	
+   310	func IsSymlink(mode os.FileMode) bool {
+   311		return mode&os.ModeSymlink != 0
+   312	}
+
+##### cd ~/fbsrc && cat -n share/share.go share/storage.go storage/bolt/share.go
+     1	package share
+     2	
+     3	type CreateBody struct {
+     4		Password string `json:"password"`
+     5		Expires  string `json:"expires"`
+     6		Unit     string `json:"unit"`
+     7	}
+     8	
+     9	// Link is the information needed to build a shareable link.
+    10	type Link struct {
+    11		Hash         string `json:"hash" storm:"id,index"`
+    12		Path         string `json:"path" storm:"index"`
+    13		UserID       uint   `json:"userID"`
+    14		Expire       int64  `json:"expire"`
+    15		PasswordHash string `json:"password_hash,omitempty"`
+    16		// Token is a random value that will only be set when PasswordHash is set. It is
+    17		// URL-Safe and is used to download links in password-protected shares via a
+    18		// query arg.
+    19		Token string `json:"token,omitempty"`
+    20	}
+    21	package share
+    22	
+    23	import (
+    24		"time"
+    25	
+    26		fberrors "github.com/filebrowser/filebrowser/v2/errors"
+    27	)
+    28	
+    29	// StorageBackend is the interface to implement for a share storage.
+    30	type StorageBackend interface {
+    31		All() ([]*Link, error)
+    32		FindByUserID(id uint) ([]*Link, error)
+    33		GetByHash(hash string) (*Link, error)
+    34		GetPermanent(path string, id uint) (*Link, error)
+    35		Gets(path string, id uint) ([]*Link, error)
+    36		Save(s *Link) error
+    37		Delete(hash string) error
+    38		DeleteWithPathPrefix(path string, userID uint) error
+    39	}
+    40	
+    41	// Storage is a storage.
+    42	type Storage struct {
+    43		back StorageBackend
+    44	}
+    45	
+    46	// NewStorage creates a share links storage from a backend.
+    47	func NewStorage(back StorageBackend) *Storage {
+    48		return &Storage{back: back}
+    49	}
+    50	
+    51	// All wraps a StorageBackend.All.
+    52	func (s *Storage) All() ([]*Link, error) {
+    53		links, err := s.back.All()
+    54	
+    55		if err != nil {
+    56			return nil, err
+    57		}
+    58	
+    59		for i, link := range links {
+    60			if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+    61				if err := s.Delete(link.Hash); err != nil {
+    62					return nil, err
+    63				}
+    64				links = append(links[:i], links[i+1:]...)
+    65			}
+    66		}
+    67	
+    68		return links, nil
+    69	}
+    70	
+    71	// FindByUserID wraps a StorageBackend.FindByUserID.
+    72	func (s *Storage) FindByUserID(id uint) ([]*Link, error) {
+    73		links, err := s.back.FindByUserID(id)
+    74	
+    75		if err != nil {
+    76			return nil, err
+    77		}
+    78	
+    79		for i, link := range links {
+    80			if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+    81				if err := s.Delete(link.Hash); err != nil {
+    82					return nil, err
+    83				}
+    84				links = append(links[:i], links[i+1:]...)
+    85			}
+    86		}
+    87	
+    88		return links, nil
+    89	}
+    90	
+    91	// GetByHash wraps a StorageBackend.GetByHash.
+    92	func (s *Storage) GetByHash(hash string) (*Link, error) {
+    93		link, err := s.back.GetByHash(hash)
+    94		if err != nil {
+    95			return nil, err
+    96		}
+    97	
+    98		if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+    99			if err := s.Delete(link.Hash); err != nil {
+   100				return nil, err
+   101			}
+   102			return nil, fberrors.ErrNotExist
+   103		}
+   104	
+   105		return link, nil
+   106	}
+   107	
+   108	// GetPermanent wraps a StorageBackend.GetPermanent
+   109	func (s *Storage) GetPermanent(path string, id uint) (*Link, error) {
+   110		return s.back.GetPermanent(path, id)
+   111	}
+   112	
+   113	// Gets wraps a StorageBackend.Gets
+   114	func (s *Storage) Gets(path string, id uint) ([]*Link, error) {
+   115		links, err := s.back.Gets(path, id)
+   116	
+   117		if err != nil {
+   118			return nil, err
+   119		}
+   120	
+   121		for i, link := range links {
+   122			if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+   123				if err := s.Delete(link.Hash); err != nil {
+   124					return nil, err
+   125				}
+   126				links = append(links[:i], links[i+1:]...)
+   127			}
+   128		}
+   129	
+   130		return links, nil
+   131	}
+   132	
+   133	// Save wraps a StorageBackend.Save
+   134	func (s *Storage) Save(l *Link) error {
+   135		return s.back.Save(l)
+   136	}
+   137	
+   138	// Delete wraps a StorageBackend.Delete
+   139	func (s *Storage) Delete(hash string) error {
+   140		return s.back.Delete(hash)
+   141	}
+   142	
+   143	func (s *Storage) DeleteWithPathPrefix(path string, userID uint) error {
+   144		return s.back.DeleteWithPathPrefix(path, userID)
+   145	}
+   146	package bolt
+   147	
+   148	import (
+   149		"errors"
+   150		"strings"
+   151	
+   152		"github.com/asdine/storm/v3"
+   153		"github.com/asdine/storm/v3/q"
+   154	
+   155		fberrors "github.com/filebrowser/filebrowser/v2/errors"
+   156		"github.com/filebrowser/filebrowser/v2/share"
+   157	)
+   158	
+   159	type shareBackend struct {
+   160		db *storm.DB
+   161	}
+   162	
+   163	func (s shareBackend) All() ([]*share.Link, error) {
+   164		var v []*share.Link
+   165		err := s.db.All(&v)
+   166		if errors.Is(err, storm.ErrNotFound) {
+   167			return v, fberrors.ErrNotExist
+   168		}
+   169	
+   170		return v, err
+   171	}
+   172	
+   173	func (s shareBackend) FindByUserID(id uint) ([]*share.Link, error) {
+   174		var v []*share.Link
+   175		err := s.db.Select(q.Eq("UserID", id)).Find(&v)
+   176		if errors.Is(err, storm.ErrNotFound) {
+   177			return v, fberrors.ErrNotExist
+   178		}
+   179	
+   180		return v, err
+   181	}
+   182	
+   183	func (s shareBackend) GetByHash(hash string) (*share.Link, error) {
+   184		var v share.Link
+   185		err := s.db.One("Hash", hash, &v)
+   186		if errors.Is(err, storm.ErrNotFound) {
+   187			return nil, fberrors.ErrNotExist
+   188		}
+   189	
+   190		return &v, err
+   191	}
+   192	
+   193	func (s shareBackend) GetPermanent(path string, id uint) (*share.Link, error) {
+   194		var v share.Link
+   195		err := s.db.Select(q.Eq("Path", path), q.Eq("Expire", 0), q.Eq("UserID", id)).First(&v)
+   196		if errors.Is(err, storm.ErrNotFound) {
+   197			return nil, fberrors.ErrNotExist
+   198		}
+   199	
+   200		return &v, err
+   201	}
+   202	
+   203	func (s shareBackend) Gets(path string, id uint) ([]*share.Link, error) {
+   204		var v []*share.Link
+   205		err := s.db.Select(q.Eq("Path", path), q.Eq("UserID", id)).Find(&v)
+   206		if errors.Is(err, storm.ErrNotFound) {
+   207			return v, fberrors.ErrNotExist
+   208		}
+   209	
+   210		return v, err
+   211	}
+   212	
+   213	func (s shareBackend) Save(l *share.Link) error {
+   214		return s.db.Save(l)
+   215	}
+   216	
+   217	func (s shareBackend) Delete(hash string) error {
+   218		err := s.db.DeleteStruct(&share.Link{Hash: hash})
+   219		if errors.Is(err, storm.ErrNotFound) {
+   220			return nil
+   221		}
+   222		return err
+   223	}
+   224	
+   225	func (s shareBackend) DeleteWithPathPrefix(pathPrefix string, userID uint) error {
+   226		// Share paths are stored without a trailing slash
+   227		prefix := strings.TrimRight(pathPrefix, "/")
+   228	
+   229		var links []share.Link
+   230		if err := s.db.Prefix("Path", prefix, &links); err != nil {
+   231			if errors.Is(err, storm.ErrNotFound) {
+   232				return nil
+   233			}
+   234			return err
+   235		}
+   236	
+   237		var err error
+   238		for _, link := range links {
+   239			if link.UserID != userID {
+   240				continue
+   241			}
+   242	
+   243			if link.Path != prefix && !strings.HasPrefix(link.Path, prefix+"/") {
+   244				continue
+   245			}
+   246	
+   247			err = errors.Join(err, s.db.DeleteStruct(&share.Link{Hash: link.Hash}))
+   248		}
+   249		return err
+   250	}
+
+##### cd ~/fbsrc && grep -rn 'Expire' --include=*.go . | grep -v _test | grep -v frontend
+./storage/bolt/share.go:50:	err := s.db.Select(q.Eq("Path", path), q.Eq("Expire", 0), q.Eq("UserID", id)).First(&v)
+./http/auth.go:78:	if !errors.Is(err, jwt.ErrTokenExpired) {
+./http/auth.go:129:		expiresSoon := tk.ExpiresAt != nil && time.Until(tk.ExpiresAt.Time) < time.Hour
+./http/auth.go:156:func loginHandler(tokenExpireTime time.Duration) handleFunc {
+./http/auth.go:175:		return printToken(w, r, d, user, tokenExpireTime)
+./http/auth.go:245:func renewHandler(tokenExpireTime time.Duration) handleFunc {
+./http/auth.go:248:		return printToken(w, r, d, d.user, tokenExpireTime)
+./http/auth.go:270:			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tokenExpirationTime)),
+./http/upload_cache_memory.go:50:		if reason == ttlcache.EvictionReasonExpired {
+./http/upload_cache_redis.go:78:	err := c.client.Expire(context.Background(), c.filePathKey(filePath), uploadCacheTTL).Err()
+./http/share.go:30:	Expire      int64  `json:"expire"`
+./http/share.go:39:		Expire:      l.Expire,
+./http/share.go:84:		return s[i].Expire < s[j].Expire
+./http/share.go:189:	if body.Expires != "" {
+./http/share.go:190:		num, err := strconv.Atoi(body.Expires)
+./http/share.go:227:		Expire:       expire,
+./share/storage.go:40:		if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+./share/storage.go:60:		if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+./share/storage.go:78:	if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+./share/storage.go:102:		if link.Expire != 0 && link.Expire <= time.Now().Unix() {
+./share/share.go:5:	Expires  string `json:"expires"`
+./share/share.go:14:	Expire       int64  `json:"expire"`

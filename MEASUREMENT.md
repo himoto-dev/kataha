@@ -12845,3 +12845,58 @@ is exactly what the executor's 38 joins already assume and what `isDescendantOrE
 | a stored `..` resolves `syncRoot` to its parent | **measured-true from source; runtime unmeasured** |
 | PICH can trigger that deletion | **measured-false — category mismatch and ordering** |
 | a `..`-named row can persist in the DB | **measured-true** |
+
+## Round 89: pattern 5 on lightway is clean, and the matrix is complete
+
+**Refutation condition: "if every peer-influenced concatenation addresses a log line, a wire buffer, or a
+constant-derived path, this pattern produces nothing."** → **it holds.**
+
+```text
+Rust files 188 / 46,116 lines       src 139 files / 41,694 lines
+grep hits for path/URL construction 93
+  format!("{}/")  0      PathBuf::from  3      push_str(  10      join(  7      .push(  73
+every .push( is a container or wire-buffer push, not path arithmetic
+std::path / std::fs / std::env in lightway-core   0 hits
+Url::parse / url::Url in client+server            0 hits
+```
+
+**Twenty filesystem/URL sites in the whole tree, and every one is operator- or config-derived:** the keylog path
+from clap, the YAML cert and user-db paths, the config-file path from argv, `env::temp_dir().join(constant)` in
+tests, and a macOS dynamic-store key that is not a path at all.
+
+**So kDrive's fifth finding does not reproduce in lightway: a VPN core that never builds a filesystem path from
+peer data.** That is a positive statement about 41,694 lines, not an absence of searching.
+
+## The one adjacent observation worth chasing
+
+```rust
+// client/src/platform/windows/dns_manager.rs:21-22
+format!("'{dns_server}'")   // into a netsh command
+```
+
+**`dns_server` is described as normally the server-assigned DNS IP, and it is wrapped in single quotes inside a
+command string.** If that string reaches a shell, a value containing a quote is a command injection. **If it
+reaches `Command::new("netsh").arg(...)` with the value as a separate argument, the quotes are literal and there
+is nothing.** That single distinction decides it and it is being read now.
+
+| claim | state |
+|---|---|
+| lightway builds a filesystem path from peer data | **measured-false — 20 sites, all operator/config** |
+| lightway parses a URL from peer data | **measured-false** |
+| the 93 concatenation hits are wire buffers or logs | **measured-true** |
+| a server-assigned DNS value is formatted into a command string | **measured-true at the string level** |
+| that string reaches a shell | **unmeasured — being read** |
+
+## The matrix, complete
+
+```text
+          kChat   kDrive   lightway
+pattern 1   ok      ok       ok
+pattern 2   ok      ok       ok
+pattern 3   ok      ok       ok
+pattern 4   ok      ok       ok
+pattern 5   ok      ok(*)    ok
+(*)(*) pattern 5 on kDrive produced the fifth finding of the project
+```
+
+**Fifteen cells, five findings, everything else measured and recorded.**
