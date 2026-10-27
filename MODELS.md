@@ -14,6 +14,29 @@ exists, and how to delegate to it.
 
 All four verified with a live chat completion on 2026-10-28 (each answered `ready`).
 
+## Verified live
+
+All four delegation tools exist and start after the harness restart of 2026-10-28:
+
+```text
+subagent           function
+subagent_fork      function
+subagent_sol       function     <- gpt-6.1-sol
+subagent_kimi      function     <- kimi-k3.1-pro
+subagent_vision    function     <- deepseek-v4-flash-vision-exp
+```
+
+Two things were needed to get there, both worth remembering:
+
+1. **A new plugin must go inside an `insert:` list**, not as a top-level entry. A top-level
+   `- id: tool-subagent-sol` was silently ignored by the loader even though the YAML was valid.
+   `- insert:\n    - id: ...` works.
+2. **Every delegation call requires `description`** as well as `prompt`; omitting it fails with
+   `missing required property "description"`.
+
+A delegation returns `{"kind":"activation","subagentId":"..."}` immediately — it is asynchronous.
+The result arrives later as a message; it is not the return value of the tool call.
+
 **A6API exposed 150 models** when queried, including `claude-opus-5-5`, `gemini-3-pro-preview`
 and others. Only the four above are registered, because an unregistered model is one the runtime
 cannot route and an editor cannot reason about.

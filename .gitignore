@@ -119,3 +119,12 @@ _ex*.py
 _models.json
 _models.py
 _keytest.py
+_probe.py
+_net.py
+_apt.py
+_inst.py
+_yaml.py
+_yaml2.py
+_y3.py
+_ldr.py
+_deleg.py

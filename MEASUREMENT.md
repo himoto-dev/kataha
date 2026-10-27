@@ -7569,3 +7569,95 @@ inputs are not under the user's control.
 **Path handling is partly excluded by the rules** (symlinks), which narrows it further: what
 remains is the interpretation of server-supplied names and metadata, and the operations built
 from them.
+
+# Phase 4 — round 1: the lab exists, and the first thing it corrected was my own instrument
+
+## What the lab is
+
+```text
+192.168.182.151   dsh / root via passwordless sudo
+Ubuntu 24.04.5    kernel 6.8.0-147   2 cores   7.9 GB   48 GB (39 free)
+access            kataha/lab.py  run / sudo / put / get
+```
+
+## The delegation tools, working
+
+```text
+subagent          function
+subagent_fork     function
+subagent_sol      function    gpt-6.1-sol
+subagent_kimi     function    kimi-k3.1-pro
+subagent_vision   function    deepseek-v4-flash-vision-exp
+```
+
+All five present after the harness restart. Two things were required and neither was documented
+where I first looked:
+
+1. **A new plugin must sit inside an `insert:` list.** A top-level `- id: tool-subagent-sol` entry
+   is silently ignored even though the YAML validates. `- insert:` then a list, then the entries.
+2. **Every delegation call needs `description` as well as `prompt`**, or it fails with
+   `missing required property "description"`.
+
+A delegation returns `{"kind":"activation","subagentId":"..."}` at once and reports back later —
+it is not a blocking call, and its return value is not the answer.
+
+## Instrument defect, caught before it became a claim
+
+My first probe reported **`apt-failed`**, which would have meant the lab cannot install anything and
+the whole build idea was dead. The probe was:
+
+```text
+timeout 30 apt-get -qq update >/dev/null 2>&1 && echo apt-ok || echo apt-failed
+```
+
+Re-running it without `-qq` and without the redirect:
+
+```text
+Hit:1 http://security.ubuntu.com/ubuntu noble-security InRelease
+Hit:2 http://jp.archive.ubuntu.com/ubuntu noble InRelease
+Hit:3 http://jp.archive.ubuntu.com/ubuntu noble-updates InRelease
+Hit:4 http://jp.archive.ubuntu.com/ubuntu noble-backports InRelease
+Reading package lists...
+status 0
+```
+
+**`apt` was working the whole time.** The `-qq` flag suppresses its output, and the shell's
+`|| echo` branch fired on something other than apt's exit status — the same class of error as
+round 23 of phase 2: a quiet command read as a failed one.
+
+**Had I stopped at the first reading, the conclusion would have been "the lab cannot install
+toolchains", and it would have been wrong.**
+
+## The toolchain, installed
+
+```text
+$ sudo apt-get install -y build-essential cmake pkg-config git python3-pip
+status 0
+
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+cmake version 3.28.3
+GNU Make 4.3
+git 2.43.0
+```
+
+The lab can now compile C++20 and run CMake — the precondition for every build-based measurement
+in this phase.
+
+| claim | state |
+|---|---|
+| the lab is reachable over SSH with key auth and passwordless sudo | **measured** |
+| it has outbound network | **measured — DNS resolves, HTTPS returns, apt hits four suites** |
+| apt installs packages | **measured — build-essential landed** |
+| g++ 13.3 handles C++20 | **measured — version string; no kDrive TU compiled yet** |
+| kDrive builds here | **unmeasured — Qt6 absent, needs ~1 GB of packages** |
+| the four delegation tools work | **measured — all four started and two replied** |
+
+## The decision this forces
+
+kDrive needs Qt6 (`qt6-base-dev`, `qt6-tools`, plus its conan graph). On 2 cores and 8 GB that is
+plausibly an hour of build time for 113,687 lines, with a real chance of failing on a missing
+dependency.
+
+**The honest ordering is to measure that cost before paying it.** A cheaper first subject exists:
+`lightway` is Rust, its dependency graph is self-contained, and `cargo build` on 39,391 lines will
+either succeed or fail in minutes rather than hours.
