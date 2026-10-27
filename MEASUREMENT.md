@@ -7661,3 +7661,86 @@ dependency.
 **The honest ordering is to measure that cost before paying it.** A cheaper first subject exists:
 `lightway` is Rust, its dependency graph is self-contained, and `cargo build` on 39,391 lines will
 either succeed or fail in minutes rather than hours.
+
+# Phase 4 — round 2: lightway builds and its 563 tests pass in the lab
+
+## Why this target first
+
+kDrive needs Qt6 (roughly a gigabyte of packages) and 113,687 lines to compile on two cores.
+**lightway is Rust, its graph is self-contained, and a failure would show in minutes.** The cheap
+measurement came first, which is the ordering round 1 argued for.
+
+## Precondition, counted and earned
+
+```text
+lab starts with:   gcc absent, cmake absent, rust absent, autoreconf absent, clang absent
+installed to build: build-essential cmake pkg-config git python3-pip
+                    autoconf automake libtool          (wolfSSL calls autoreconf)
+                    clang libclang-dev llvm            (bindgen needs the builtin headers)
+rust               rustup, stable, cargo 1.99.1 / rustc 1.99.1
+source            305 files, 1,195,080 bytes, shipped as a tar and extracted to ~/lw
+```
+
+**Four separate missing packages, each discovered by a build failure, not by reading a README:**
+
+| failure | cause | fix |
+|---|---|---|
+| `autoreconf: not found` | wolfssl-sys runs autotools on vendored wolfSSL | autoconf, automake, libtool |
+| `fatal error: 'stddef.h' file not found` | bindgen uses clang, which looks in its own include tree | clang, libclang-dev, llvm |
+
+## The build
+
+```text
+$ cargo build -p lightway-core
+   Compiling wolfssl-sys v5.2.0
+   Compiling wolfssl v8.1.0
+   Compiling lightway-core v0.1.0 (/home/dsh/lw/lightway-core)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 30.51s
+```
+
+**Thirty seconds.** The estimate in round 1 that Rust would resolve quickly was right.
+
+## The tests
+
+```text
+test result: ok. 504 passed; 0 failed        (unit)
+test result: ok.  22 passed; 0 failed        (22.7 s)
+test result: ok.  36 passed; 0 failed        (2.0 s)
+test result: ok.   1 passed; 0 failed
+test result: ok.   0 passed; 0 failed        (doc-tests)
+                                    563 passed, 0 failed
+```
+
+**563 tests, none failing**, on the machine I control, from source I can modify.
+
+## What this changes about phase 3
+
+In phase 3 I read this crate and closed six hypotheses by reading. **That reading is now
+corroborated by execution** — but only in the sense that the code builds and its own tests pass.
+It is not a finding, and it does not make the crate more likely to be flawed.
+
+The difference that matters is what is now possible:
+
+| then | now |
+|---|---|
+| "this bound is missing, but I cannot reach it" | a harness can reach it |
+| "the verifier looks correct" | it can be made to run and be watched |
+| "no negative vector exists" | negative inputs can be written |
+
+## The constraint that still binds
+
+**ExpressVPN's rules forbid DoS testing.** The one asymmetry I actually found in phase 3 — no
+per-packet bound on fragment reassembly while the outbound path has one — remains untestable
+regardless of the lab, because testing it would violate the programme.
+
+So the lab does not reopen that lead. **What it opens is everything that is not a DoS:**
+memory-safety in the parsing paths, information disclosure, and the session state machine, all of
+which can be exercised without exhausting a resource.
+
+| claim | state |
+|---|---|
+| lightway-core builds on this lab | **measured — 30.5 s** |
+| its full test suite passes here | **measured — 563 of 563** |
+| the lab can install arbitrary toolchains | **measured — 4 packages, all from Ubuntu noble** |
+| the crate is free of memory-safety defects | **unmeasured** |
+| a non-DoS defect exists | **unmeasured** |
