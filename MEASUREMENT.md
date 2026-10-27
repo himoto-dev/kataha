@@ -12558,3 +12558,65 @@ module 5 pass plus the probe, tree restored with `git checkout .`.
 | a client re-keys its session id unconditionally | **measured-true — `connection.rs:1066` -> ~1724** |
 | an address hit skips the session check the create path applies | **measured-true, and probed** |
 | that divergence is reachable without the DTLS key | **measured-false** |
+
+## Round 84: pattern 4 fires on kDrive — and it corrects my own premise again
+
+**I named four validators in the brief. Three of them do not exist at HEAD.** `Utility::isValidFileName`,
+`Utility::isValidSyncDir` and `IoHelper::checkIfPathIsInsideDir` return **zero grep hits**. I was naming functions
+from the shape of the problem rather than from the code. **Correction recorded before the result.**
+
+**The real set is seven, and the containment predicate is `CommonUtility::isDescendantOrEqual`:**
+
+```text
+checkIfPathExists          111 sites / 36 files   existence only
+Vfs::checkIfPathIsValid     17
+PlatformInconsistency…      11 sites / 5 files
+errorPathIsValid             3
+isPathValidForNewSync        2
+isValidDestination           1
+isDescendantOrEqual         19 refs, of which ONE is on a destructive path - and it is read-only
+19 destructive consumers audited; 1 guarded.
+```
+
+## The gap: the wrong-strength validator, on the wrong side
+
+```text
+PlatformInconsistencyCheckerWorker::checkIfPathAndNameAreValid  :182-237
+   rejects forbidden chars, trailing space, reserved names, length
+   NEVER rejects '.' or '..'
+checkLocalTree  :129-151   two such branches
+checkRemoteTree  :87-151   NO such branch
+```
+
+**Remote-supplied names get the weaker validator than local ones**, and the descendants check only
+`isNameTooLong` and `isNameOnlySpaces`. **This is the same shape as `will-redirect` on the pop-out and not on the
+window: the guard exists, and it exists everywhere except the copy that takes the untrusted input.**
+
+## The dead branch, in its purest form
+
+```text
+localfolderdialog.cpp:244 / adddrivelocalfolderwidget.cpp:312
+  -> validateLocalFolderForNewSync called twice, ALWAYS with SyncConfiguration::Advanced
+serverrequests.cpp:340-343  Advanced returns valid = true
+                 :319        the root-folder rejection comes BEFORE that
+  -> the typed path is stored uncanonicalised (QFileDialog::DontResolveSymlinks at :234/:302)
+  -> addSync (:778) then validates with rules only
+```
+
+**The root-folder rejection is unreachable through the only two callers.** That is a pattern-4 hit in its purest
+form: a validation that exists, is called, and cannot fire.
+
+## And the one that does it right
+
+`ConflictingFilesCorrector` (`:150`, `:185`) calls `errorPathIsValid` and `getPathWithCanonicalParent`, **and its
+own comment names the threat: *"A corruption of ParmsDb can lead to unwanted deletion of files"*.**
+**The house pattern exists, is documented, and every other destroyer skips it.**
+
+| claim | state |
+|---|---|
+| `checkIfPathAndNameAreValid` rejects `.` or `..` | **measured-false** |
+| the remote traversal has a `.`/`..` branch | **measured-false — the local one has two** |
+| 19 destructive consumers, 1 with a containment predicate | **measured-true** |
+| the root-folder rejection in `validateLocalFolderForNewSync` is reachable | **measured-false — always called with Advanced** |
+| a hostile remote name actually reaches a delete | **unmeasured — two agents are tracing it now** |
+| this is an executed PoC | **false — the repo cannot be built; it is a structural chain** |
