@@ -10843,3 +10843,33 @@ project has had in 48 rounds.**
 
 **Four of five criteria are met outright. The fifth is the one I cannot measure without sending
 traffic to Infomaniak, and I have said so in the document rather than papering over it.**
+
+## Round 49: the deep link cannot cross origins, and the reason is a concatenation, not a parse
+
+**Hypothesis: `handleDeepLink` builds `${view.url.origin}${pathname}${search}` — if `pathname` could start with
+`//`, a `new URL(path, base)` style construction would move the host.**
+
+```ts
+// viewManager.ts:331-334
+const urlWithSchema = `${view.url.origin}${getFormattedPathName(parsedURL.pathname)}${parsedURL.search}`;
+```
+
+**It is a string concatenation, not a relative-URL parse.** `https://server` + `//evil/x` is the path
+`//evil/x` on host `server`; the host is fixed by `view.url.origin`. **No takeover exists here.**
+
+**And the same function carries a comment recording a prior fix:**
+
+```text
+// IK: security fix (VDP - improper access control / RCE): never offer to add
+// an unknown server from a deeplink. A crafted kchat:// link must not be able
+// to register an attacker-controlled server with a single click.
+```
+
+**That is the third time in kChat that a dangerous construct has a deliberate guard beside it, and it is
+worth naming: this codebase has been through a VDP.**
+
+| claim | state |
+|---|---|
+| a deep link can choose a foreign host | **measured-false — origin comes from the configured view** |
+| a `//`-prefixed path can move the host | **measured-false — concatenation, not a base-relative parse** |
+| the code has been hardened against deeplink server registration | **measured-true — comment at :356-359** |
