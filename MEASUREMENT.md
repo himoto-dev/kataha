@@ -14242,3 +14242,28 @@ measurable — with `claims[5]` (an attacker can supply the image) marked `held:
 | the test that pinned the attestation was updated, not deleted | **measured-true** |
 | `arm` no longer counts as a vulnerability | **measured-true — moved, with a ledger explaining it** |
 | findings 18 → 17, packets 18 → 17 | **measured-true** |
+
+## Round 106: the ranking was wrong, and the operator caught it
+
+**I had put `filebrowser` first because 9.1 is the highest number in the stock. It is a GitHub Security Advisory —
+a disclosure channel that pays nothing.**
+
+**The error was ranking by severity alone.** The operator's standing rule is that work without a reward is not
+worth the round, so **channel has to be a filter before severity is a sort key.**
+
+```text
+Tier 1  pays, severe        kchat-view-foreign-origin 6.5 -> kchat-update-teams 8.8 -> kdrive 7.4
+Tier 2  pays, medium        kchat widget 6.5, kchat sources 6.5, swapcard 5.3, superdrug x2 5.3
+Tier 3  pays, low           infomaniak CORS 4.7, mjrtheatres 5.3 (programme unidentified)
+Tier 4  does not pay       filebrowser 9.1, xstream 8.1 (filed), alist 3.7
+```
+
+**Three of the four highest CVSS numbers in this stock sit on a channel that pays nothing.** That is now the
+first thing the file says.
+
+**And the ordering inside tier 1 is not by score either:** the 6.5 goes first because it is the **precondition**
+the 8.8 cites. A triager reading the 8.8 alone asks how a foreign page gets in, and that report is the answer.
+
+**What I could not measure, and did not invent:** no programme page returned a reward table — YesWeHack and
+Intigriti both render theirs in JavaScript and the text came back with no amount. **The order rests on channel
+type, the CVSS base from `cvss.py`, and the precondition relation. Not on money.**
