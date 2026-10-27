@@ -10395,3 +10395,99 @@ issued the token.** No third origin reaches it.
 | the token handler is reachable from externalAPI | **measured-true** |
 | the reachable origin is anything other than the configured server | **measured-false — `isInternalURL` host equality** |
 | a same-host plaintext-http page could inherit it | **unmeasured residual — needs a network position on http** |
+
+## Round 40: the deep link is the last attacker, and it can only choose a path on a trusted origin
+
+**Refutation condition: "if every deep link resolves only against configured servers and performs no
+navigation, window creation or external open with an attacker-chosen URL, this lead is dead."**
+→ **not dead on navigation. Dead on impact.**
+
+```text
+initialize.ts:276-281   protocol registered
+app.ts:76-89            open-url -> openDeepLink
+initialize.ts:219-220   second-instance
+viewManager.ts:331-334  target = configured view.origin + input pathname + input search
+serverManager.ts:118-142  lookup requires isInternalURL + configured path prefix
+viewManager.ts:356-361  unknown server ignored (explicit comment: will not be added)
+```
+
+**So an external `kchat-desktop://` link — from a website, a chat message, an email — can make the
+client navigate a configured-server view to a path and query the link's author chose.**
+
+**And it can do nothing else:** no origin selection (`:333`), no call-window creation
+(`KmeetCallWindow.create` is reached only from `intercom.ts:152`, not from the deep-link chain), no
+`openExternal`, no download, no new window.
+
+## Why that is not a reportable finding
+
+The content served is still **from the trusted server at its own origin**. The attacker chooses a
+path on somebody else's site — **which is exactly what clicking a hyperlink to that site does.**
+
+The only thing it adds over a normal link is that it happens inside the app rather than the browser,
+which matters only if a GET on that server has a side effect the user did not intend. **That would be
+a missing-CSRF-protection defect in the server, not in this client**, and the server is a different
+scope.
+
+| claim | state |
+|---|---|
+| an external link can navigate a configured view to an attacker-chosen path/query | **measured-true** |
+| it can select another origin | **measured-false** |
+| it can open a call window, external URL or download | **measured-false** |
+| the loaded content is attacker-authored | **measured-false — it is the trusted origin's own page** |
+| this is a client vulnerability | **no — it is equivalent to the user following a link** |
+
+---
+
+# Phase 5 — the exhaustion ledger, at round 40
+
+## Every lead opened, and why it closed
+
+| # | lead | target | closing reason |
+|---|---|---|---|
+| 1 | credential-encoder underflow | lightway | operator-controlled input, no attacker |
+| 2 | filename validation absent | kDrive | **my error** — validators exist under other names |
+| 3 | CSV listing parser | kDrive | 2.35M fuzz runs, 269 edges, no memory error |
+| 4 | half-parsed item reaches snapshot | kDrive | `ignore` checked before insertion |
+| 5 | JSON response path bypasses checker | kDrive | ordering proof: PICH runs before the generator |
+| 6 | `CsvIndex` range UB | kDrive | real UB, no memory access, `switch` has `default` |
+| 7 | `ConflictCmp` asymmetry | kDrive | **my error** — the constructor makes it symmetric |
+| 8 | GUI/daemon IPC unauthenticated | kDrive | mutual TLS, `VERIFY_STRICT`, per-run pinned cert |
+| 9 | updater trusts its download | kDrive | checksum + Authenticode, all six returns tested |
+| 10 | SQLite injection | kDrive | 33/33 prepared statements parameterised |
+| 11 | log injection | kDrive | nothing parses the log |
+| 12 | `bypassCheck` skips identity check | kDrive | disjunct 1 unreachable (+integrity check), 3 needs a VFS plugin Linux lacks |
+| 13 | blacklist delete reaches user files | kDrive | PICH writes a different set than the propagator reads |
+| 14 | replay window desync | lightway | read-only preview, commit after AEAD, 5×100k differential |
+| 15 | ExpressLane `try_from_wire` | lightway | 12.6M runs, 196,608 controlled trials, no panic |
+| 16 | fragment map bounds | lightway | no OOB; the only unbounded axis is memory growth = DoS, forbidden |
+| 17 | same-path create overwrites local | kDrive | renamed and kept; conflict suffix is 10 random alnum |
+| 18 | move destination clobber | kDrive | occupied destination refused; race needs a local actor |
+| 19 | orphan deletion on truncated listing | kDrive | missing `#EOF` is an error, not completeness |
+| 20 | kChat call window RCE chain | kChat | sink real; origin is config + a constant; no attacker |
+| 21 | kChat renderer path to shell | kChat | no content read/write; exotic schemes hit a user dialog |
+| 22 | kChat IPC privilege escalation | kChat | 165 handlers, no sender check, neutralised by the preload allowlist |
+| 23 | kChat token read across origins | kChat | `isInternalURL` host equality — same party that issued the token |
+| 24 | kChat deep link | kChat | attacker chooses a path on a trusted origin; equals following a link |
+
+## The counts
+
+```text
+rounds this phase                        40
+targets audited                          3   kDrive 137,828 C++ lines
+                                             lightway 39,391 Rust lines
+                                             kChat 30,259 TypeScript lines
+fuzz executions                          118,000,000 across four targets
+real defects in target code              2   (unchecked subtraction; missing field copy in dead code)
+attacker-reachable defects               0
+hardening notes                          9
+reportable findings                      0
+earned                                   $0
+```
+
+## The single pattern
+
+**24 leads. 22 of them closed on the same sentence: the dangerous operation is reachable and the party
+who would need to trigger it is the party who already owns the machine, the server, or the session.**
+
+**The two that closed differently were my own misreadings** (leads 2 and 7) — a name searched instead of
+a behaviour, and a comparator read without its constructor.
