@@ -105,25 +105,29 @@ def test_advance_never_skips_a_stage():
     assert result.reached is Stage.RENDERED
     assert result.blocked_at is Stage.SUBMITTED
 
-def test_the_two_filed_reports_reach_submitted():
-    # Both were filed on 2026-10-27, attested by YG. This test used to assert the
-    # opposite, because at the time neither had been sent. A test that pins a state
-    # instead of an invariant has to be rewritten when the state changes -- the
-    # invariant here is that a filed report carries some reference AND that a
-    # reference nobody supplied stays unmeasured.
+def test_the_two_filed_reports_carry_a_real_reference():
+    # Both were filed on 2026-10-27 and carried an attestation rather than an
+    # identifier. On 2026-10-28 the operator supplied the platform references, so
+    # the invariant tightened: a filed report must carry a reference that locates
+    # it. This test has now been rewritten twice for the same reason -- it pins the
+    # current state of a filing, and that state improved.
     import json
     from pathlib import Path
 
-    for name in ("xstream-record-converter", "marionnaud-bundle-key"):
+    expected = {
+        "xstream-record-converter": "GHSA-wxm6-j2fh-99q6",
+        "marionnaud-bundle-key": "ASWATSON-CDOBIF8J",
+    }
+    for name, reference in expected.items():
         path = Path("kataha/knowledge/findings") / f"{name}.json"
         finding = Finding.from_dict(json.loads(path.read_text(encoding="utf-8")))
         target = (pipeline.GITHUB_ADVISORY if finding.platform == "github"
                   else pipeline.INTIGRITI)
         result = pipeline.advance(finding, target)
         assert result.reached is Stage.SUBMITTED
-        # The reference is an attestation, not an identifier.
-        assert finding.submitted_ref.startswith("attested:")
-        assert "the report can be located again by its reference" in finding.not_established
+        # A reference that locates the report, not a promise that one exists.
+        assert finding.submitted_ref == reference
+        assert finding.submitted_url.startswith("https://")
 
 
 

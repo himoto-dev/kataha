@@ -98,6 +98,9 @@ class Finding:
     # Filled by the renderer, checked against the target's limits.
     rendered: dict[str, str] = field(default_factory=dict)
     submitted_ref: str = ""
+    # The URL the reference resolves at. A reference id alone cannot be followed;
+    # the pair is what makes a filed report findable a year later.
+    submitted_url: str = ""
 
     def claim(self, statement: str) -> Claim | None:
         for c in self.claims:
@@ -138,6 +141,7 @@ class Finding:
             "stage": self.stage.value,
             "rendered": dict(self.rendered),
             "submitted_ref": self.submitted_ref,
+            "submitted_url": self.submitted_url,
             "claims": [
                 {"statement": c.statement, "held": c.held, "evidence": c.evidence}
                 for c in self.claims
@@ -163,6 +167,7 @@ class Finding:
             stage=Stage(data.get("stage", Stage.DISCOVERED.value)),
             rendered=dict(data.get("rendered", {})),
             submitted_ref=data.get("submitted_ref", ""),
+            submitted_url=data.get("submitted_url", ""),
         )
 
     @property

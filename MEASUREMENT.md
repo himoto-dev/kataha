@@ -14193,3 +14193,52 @@ write-ups corrected     5
 
 **Five corrections out of eighteen is a 28% error rate in the prose of a stock that was about to be filed.**
 None of the five changed a severity, and every one of them would have been found by the triager instead of by me.
+
+## Round 105: the two filed reports get real references, and `arm` leaves the stock
+
+**Operator supplied both references and asked for the deferral to leave the stock.**
+
+```text
+xstream-record-converter   attested:YG:2026-10-27:github   ->  GHSA-wxm6-j2fh-99q6
+                           https://github.com/x-stream/xstream/security/advisories/GHSA-wxm6-j2fh-99q6
+marionnaud-bundle-key      attested:YG:2026-10-27:intigriti  ->  ASWATSON-CDOBIF8J
+                           https://app.intigriti.com/researcher/inbox/submissions/ASWATSON-CDOBIF8J
+```
+
+**Both moved to `stage: submitted`.** A reference that cannot be followed was the defect this file recorded two
+rounds ago; **it is now fixed, not annotated.**
+
+## The model needed a field, and a test needed rewriting
+
+**`Finding` had `submitted_ref` and no place for the URL.** A reference id alone does not locate a report — the
+pair does. So `submitted_url` was added to the dataclass and to both `from_dict` and `to_dict`.
+
+**And one test asserted the old state:**
+
+```python
+assert finding.submitted_ref.startswith("attested:")   # the old invariant
+```
+**It now asserts the actual reference and that the URL is https.** The test's own comment had already been
+rewritten once for the same reason — **it pins the state of a filing, and that state improved.**
+
+## `arm` out of the stock
+
+```text
+findings/arm-mali-deferred.json       -> deferrals/arm-mali-deferred.json
+packets/arm-mali-deferred.md          -> deferrals/arm-mali-deferred.packet.md
+submissions/arm-mali-deferred.md      -> deferrals/arm-mali-deferred.submission.md
+deferrals/README.md                   written, explaining why the directory exists
+```
+
+**Nothing was deleted.** The reason the Mali work stopped is worth keeping; **it just should not sit where a
+reader counts vulnerabilities.** And `mali-csf-timeline-metadata` stays in `findings/` because it asserts something
+measurable — with `claims[5]` (an attacker can supply the image) marked `held: false`, which is why it is
+`discovered` and not reportable.
+
+| claim | state |
+|---|---|
+| both filed reports now carry a reference that resolves | **measured-true** |
+| the model can store the URL, not only the id | **measured-true — `submitted_url` added to all three paths** |
+| the test that pinned the attestation was updated, not deleted | **measured-true** |
+| `arm` no longer counts as a vulnerability | **measured-true — moved, with a ledger explaining it** |
+| findings 18 → 17, packets 18 → 17 | **measured-true** |
