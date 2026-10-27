@@ -5633,3 +5633,69 @@ published vector.**
 
 **The Java implementation is still unverified.** What is now verified is the specification, and
 therefore the yardstick — which is what the next round needs to measure the Java against.
+
+# Phase 2 — round 16: my VerifySchnorr does not reproduce the vector, and I do not know why
+
+## What the vector contains
+
+```text
+cases        1   ("3072-schnorr-proof")
+context      p 516 b64 chars (3072 bits), q 512 (3071 bits), g 4 (the integer 2)
+input        proof {e, z}, statement y, additional_information ["test-0", "test-1"]
+output       result "true"
+```
+
+## What the Java does
+
+```java
+final GqElement x = computePhiSchnorr(z, g);              // g^z
+final GqElement c_prime = x.multiply(y.invert().exponentiate(e));
+final HashableList h_aux = i_aux.isEmpty()
+    ? HashableList.of(GEN_SCHNORR_PROOF_SERVICE)
+    : HashableList.of(GEN_SCHNORR_PROOF_SERVICE, i_aux);
+final ImmutableByteArray h = hashService.recursiveHash(f, y, c_prime, h_aux);
+final BigInteger e_prime_value = byteArrayToInteger(h);
+final ZqElement e_prime = ZqElement.create(e_prime_value, ZqGroup.sameOrderAs(gqGroup));
+return e.equals(e_prime);
+```
+
+## What my Python produced
+
+```text
+attempt 1  haux = vector["SchnorrProof", "test-0", "test-1"]   e' = 0xd50caddc…  false
+attempt 2  haux = vector["SchnorrProof", vector["test-0","test-1"]]  e' = 0xfa77f588…  false
+expected   true
+```
+
+**Both attempts give a different `e'` from `e`, and a different `e'` from each other** — so the
+hash input is sensitive to my choice, which means I have not found the right encoding.
+
+## The three things I do not know
+
+| unknown | candidates |
+|---|---|
+| how a `GqElement` is serialised for hashing | minimal big-endian; fixed length to `byteLength(p)`; Java `BigInteger.toByteArray()` two's-complement with a possible leading 0x00 |
+| what `GEN_SCHNORR_PROOF_SERVICE` actually is | the spec says `"SchnorrProof"`; the Java constant may differ in case or wording |
+| whether `f = (p, q, g)` holds integers or bytes for `g` | the spec writes `(p,q,g)` where g ∈ Gq, not ℕ |
+
+**Three unknowns, two or three values each — I tried two of the combinations and neither worked.**
+
+## Why this is recorded as unmeasured
+
+**A mismatch here would be a spectacular finding** — a 3072-bit Schnorr proof that the reference
+implementation generates and cannot verify. It would also be exactly the kind of finding an
+instrument produces when the instrument is wrong.
+
+With two failed encodings and three named unknowns, the prior is overwhelming that **my
+serialisation is wrong, not that the code is**. Claiming otherwise would be the failure mode
+this project has catalogued twenty times: a measurement that says more about the measurer.
+
+| claim | state |
+|---|---|
+| RecursiveHash reproduces all 7 of its vectors | **measured, round 15** |
+| my VerifySchnorr reproduces the Schnorr vector | **false** |
+| the Java VerifySchnorr fails its own vector | **unmeasured — and not implied by my failure** |
+| which encoding the library uses for GqElements | **unknown** |
+
+**The next step is to read `HashableGqElement` / the hashing adapters in the source**, which
+states the encoding directly instead of my inferring it from the specification's prose.
