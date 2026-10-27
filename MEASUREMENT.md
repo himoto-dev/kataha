@@ -8153,3 +8153,69 @@ question — "what can an attacker do" — has no answer.
 **This is the first real defect I have found in four phases that is mine and not an instrument
 artefact** — a genuine unchecked subtraction, confirmed in two build profiles. **And it is not
 worth money.** Both statements are true and both belong in the record.
+
+# Phase 4 — round 8: selecting by who controls the input, not by which code is interesting
+
+## The reframe
+
+Rounds 1 to 7 measured code that looked complicated. **This round asks a different first question:**
+for each surface, *who controls the bytes?* The two defects found so far both failed on that axis —
+the credential underflow came from the operator's own config, and no attacker could reach it.
+
+## The candidates, scored on control
+
+| surface | input controlled by | reachable by a third party |
+|---|---|---|
+| `lightway` wire parsers | the peer | yes — rounds 3 to 6, no defect found |
+| `lightway` credential encoder | the local operator | **no** — round 7 |
+| **kDrive server-response parsers** | **the kDrive server** | **yes, if the server is compromised or impersonated** |
+| kDrive local filename handling | the local filesystem | no |
+
+**The kDrive response path is the only remaining surface where bytes arrive from somewhere other
+than the machine I am sitting at.** That is what moved it to the front.
+
+## Precondition, counted
+
+```text
+JSON parse sites in libsyncengine            3
+kDrive_API translator classes               20+  (apitranslator, filelistjob, createdir, delete,
+                                                 download, upload sessions, duplicate, …)
+name-validation helpers                      NONE  (isValidFileName does not exist)
+"InvalidFileName" occurrences                 5   — an enum variant and comparisons, no producer
+name length caps found                       0
+```
+
+## The specific path, read end to end
+
+```cpp
+// src/libcommon/utility/types.h
+#define QStr2SyncName(s) s.toStdWString()      // Windows
+#define QStr2SyncName(s) s.toStdString()       // POSIX
+
+// src/libsyncengine/jobs/network/kDrive_API/apitranslator.cpp:157
+RemoteSnapshotItem(sharedNodeInfo.nodeId().toStdString(),
+                   sharedNodeInfo.parentNodeId().toStdString(),
+                   QStr2SyncName(sharedNodeInfo.name()),   // <-- server string becomes a path component
+                   ...)
+```
+
+**`QStr2SyncName` is a type conversion macro, not a validator.** A name supplied by the server
+becomes a `SyncName`, which is `std::filesystem::path::string_type`, and is placed into the remote
+snapshot.
+
+## What this round does not claim
+
+| claim | state |
+|---|---|
+| there is no filename validator in the response path | **measured — 4 searches, 0 producers** |
+| a server-supplied name reaches a filesystem path type unmodified | **measured** |
+| a name containing `/`, `..` or a NUL reaches disk | **unmeasured — the snapshot is not the filesystem** |
+| the programme pays for this | **unmeasured — its rules explicitly exclude symlink traversal** |
+
+**The snapshot is an in-memory record of what the server believes; a malicious name there is not
+yet a malicious file on disk.** The path from snapshot to `createDirectory`/`open` is several
+stages further on, and that is where the measurement has to go.
+
+**The Infomaniak rules also exclude one obvious class up front:** *"absolute paths and directory
+traversal in symlinks … Only the link itself is synchronized"*. So a symlink-based escape is out of
+scope by policy — but a *name*-based escape is not the same thing, and the rule does not mention it.
