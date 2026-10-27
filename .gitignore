@@ -44,3 +44,6 @@ Thumbs.db
 
 # cloned in-scope source, not part of this repository
 _lw/
+_cp/
+_ev/
+_ev19/

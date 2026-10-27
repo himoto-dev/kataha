@@ -5253,3 +5253,88 @@ sound. That is a precondition count, not an audit.
 | the input-facing `unreachable!` arms cannot fire | measured |
 | lightway contains no network-reachable defect | **unmeasured — three checks are not a review** |
 | the e-voting source contains a defect | **unexamined** |
+
+# Phase 2 — round 10: the e-voting source is open, and its randomness path is correct
+
+## Where the source actually lives
+
+The `other` scope said `swiss-post-evoting / Source Code`. Finding it took four probes:
+
+```text
+GitHub org SwissPost        73 public repos, none e-voting, /repos returns empty
+gitlab swisspost-evoting    2 projects, both documentation only (11 .md, 2 .pdf)
+  next-generation-system    Swiss Post Voting System 2.0 — documents, no code
+  e-voting-system-2019      archived — registration required, not public
+gitlab swisspost-evoting/e-voting   8 projects, source, last activity 2026-10-22
+```
+
+**The 2019 disclosure needs an e-mail to Swiss Post.** The production system's source is public:
+
+```text
+e-voting/e-voting-libraries           2026-10-22
+e-voting/e-voting                     2026-10-22
+crypto-primitives/crypto-primitives   2026-10-22
+verifier/verifier                     2026-10-22
+```
+
+## crypto-primitives, cloned
+
+```text
+Java files     338
+lines       41,543
+packages    ch.post.it.evoting.cryptoprimitives  +  com.verificatum.vmgj
+spec        Crypto-Primitives-Specification.pdf, in the repository
+```
+
+**A specification ships with the code.** That is the precondition for a real audit: a claim can
+be checked against a written definition rather than against taste.
+
+## The highest-value path, read
+
+Every random value in the library flows through one class, `RandomService` (166 main files, 7
+`SecureRandom` references, all in that class). **A defect there would reach every primitive.**
+
+```java
+public BigInteger genRandomInteger(final BigInteger upperBound) {
+    if (m.compareTo(BigInteger.ONE) == 0) return BigInteger.ZERO;
+    final BigInteger m_minus_one = m.subtract(BigInteger.ONE);
+    final int length = byteLength(m_minus_one);
+    final int bitLength = m_minus_one.bitLength();
+    do {
+        final ImmutableByteArray rBytes = cutToBitLength(randomBytes(length), bitLength);
+        r = byteArrayToInteger(rBytes);
+    } while (r.compareTo(m) >= 0);
+}
+```
+
+Rejection sampling, not modulo. The bound is `m`, the draw is masked to `bitLength` bits, and
+the loop rejects anything at or above `m`. **No modulo bias.**
+
+```java
+public ImmutableByteArray randomBytes(final int length) {
+    final byte[] randomBytes = new byte[length];
+    secureRandom.nextBytes(randomBytes);   // new SecureRandom(), the platform CSPRNG
+}
+
+public static ImmutableByteArray cutToBitLength(ImmutableByteArray B, int n) {
+    final int length = Math.ceilDivExact(n, Byte.SIZE);
+    final int offset = N - length;          // the LAST length bytes
+    ... then masks the high bits of B_prime[0]
+}
+```
+
+`cutToBitLength` takes the trailing bytes and masks the top, which is the Verificatum convention
+and matches the specification. **Correct.**
+
+## What this round did not do
+
+**It read one class out of 338 files.** The randomness path is sound; that says nothing about
+ElGamal, the zero-knowledge proofs, Argon2, the mix-net shuffle, or the signature code.
+
+| claim | state |
+|---|---|
+| the production e-voting source is public | measured |
+| it ships a specification | measured |
+| every random value flows through one class | measured |
+| that class uses a CSPRNG with rejection sampling | measured |
+| the library contains no defect | **unmeasured — one file of 338** |
