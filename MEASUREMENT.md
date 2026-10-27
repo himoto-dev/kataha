@@ -11237,3 +11237,37 @@ CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N   6.5 medium
 | the sibling pop-out blocks the identical redirect | **measured-true — the control** |
 | `did-start-navigation` can act as a guard | **measured-false — not cancellable** |
 | the two kChat findings are one defect counted twice | **measured-false — different window, file, control and fix** |
+
+## Round 57: the RCE chain is dead twice over, and the reason is a handler nobody wrote
+
+**Refutation condition: "if SERVER_ADDED has no handler, the chain is dead."** → **it has none.**
+
+```text
+common/communication.ts:144        the channel constant exists
+preload/externalAPI.ts:49          imported
+preload/externalAPI.ts:169         exposed as authManager.addTeam
+grep ipcMain.handle in src/main    NO registration for SERVER_ADDED, anywhere
+```
+
+**`addTeam(d)` is an invoke with no listener — it returns a rejected promise and registers nothing.**
+The payload is never read, so there is no validation to bypass because there is nothing to validate.
+
+**And the second, independent blocker:** the handler that *would* add a server exists as
+`ipcMain.on(ADD_SERVER, this.handleAddServer)` (`serverViewState.ts:70`) but logs "disabled" at
+`:410-414` and calls nothing; the UI path is disabled too at `:149-157`. `ServerManager::addServer`
+(`serverManager.ts:161-181`) is reached only from configuration provisioning (`:224-250`).
+
+| claim | state |
+|---|---|
+| a foreign page can invoke `authManager.addTeam` | **measured-true — the preload exposes it** |
+| anything handles SERVER_ADDED | **measured-false** |
+| the ADD_SERVER path can register a server | **measured-false — handler logged as disabled** |
+| a newly added server could become current | **measured-false — `switchServer` requires an existing id (:109-118)** |
+| the sink is real if the URL could be chosen | **measured-true — `kmeetCallWindow.ts:191` nodeIntegration, `:211-214` URL + kmeet.js** |
+
+**The two recorded findings leave `authManager` able to read, refresh and revoke a token, and nothing else.
+The 41-method `desktopAPI` surface reaches no filesystem, no shell and no download path.**
+
+**One honest note: the configuration provisioning path at `serverManager.ts:224-250` was not assessed for a
+URL scheme or host allowlist.** That is where a server URL actually comes from, and it is the only
+remaining route into the `kmeetCallWindow` sink.
