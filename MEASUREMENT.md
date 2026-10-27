@@ -11736,3 +11736,46 @@ no YesWeHack `Target` is defined, because its field shape was never observed.
 
 **This is the kind of round that feels like housekeeping and is not:** the gate is this project's own
 admission test, it had never been run over these findings, and running it is what criterion 5 asks for.
+
+## Round 69: the userinfo trick builds the URL and never loads it
+
+**Refutation condition: "dead if no branch of the handler can reach a load for this sender, or a
+host-preserving validation intervenes."** → **no branch reaches a load.**
+
+**The URL really is built the dangerous way:**
+
+```text
+viewManager.ts:657   serverUrl (sans trailing slash) + cleanedPathName
+                     path '@evil.example/'  ->  'https://server@evil.example/'
+                     new URL(...).host === 'evil.example'      <- the construction is wrong
+```
+
+**And it is never loaded, for a precise and checkable reason:**
+
+```text
+:657   candidate built
+:658   lookup by candidate -> MISSES (host is not a configured server)
+       falls back to currentView.id, which is LIVE, so the closed branch is not taken
+:673   redirectedView.sendToRenderer(BROWSER_HISTORY_PUSH, cleanedPathName)   <- a message
+:674   updateHistoryButton()
+```
+
+**`sendToRenderer`, not `loadURL`.** The closed-view branch at `:658-661` *would* call `openClosedView` →
+`loadView` — and that is the one thing worth remembering: **the bug is one state away.** It needs the
+resolved view to be closed, which cannot be the case for the view whose live page sent the message.
+
+**And the renderer side does not close the loop:** `externalAPI.ts:451-461` receives the echoed
+`BROWSER_HISTORY_PUSH` and only `postMessage`s a `browser-history-push-return` to its own origin. **No consumer
+of that message exists in the codebase.**
+
+| claim | state |
+|---|---|
+| the concatenation produces a URL whose host is not the server | **measured-true — `@evil.example/` yields host `evil.example`** |
+| any branch loads that candidate for a live sender | **measured-false** |
+| the closed-view branch would load it | **measured-true, and unreachable from a live sender** |
+| the renderer turns the echo into navigation | **measured-false — no consumer exists** |
+| a runtime off-origin load occurred | **false — none was attempted, and none is claimed** |
+
+**Hardening note 16: build the path as a URL against a base (`new URL(path, serverURL)`) rather than by
+string concatenation.** Concatenation is one refactor away from a host escape, and this file already
+contains the pattern twice.
