@@ -4990,3 +4990,82 @@ test caught it before the recount did.
 `mali` matched `malicious` (round 74). `arm` matched `pharma`. `"In Scope"` failed on
 capitalisation. Now `post` matched `Postgres`. **Every one of these was a substring standing in
 for a name**, and every one was caught by reading the matches rather than trusting the count.
+
+# Phase 2 — round 6: version disclosure, and a corpus that cannot answer
+
+Direction D, in reverse: read what the hosts say about themselves, then ask the corpus whether
+that version is vulnerable.
+
+## Preconditions
+
+```text
+live hosts (exclusions applied)   151
+hosts that answered               112
+disclosing a product              112
+disclosing a VERSION               31
+disclosing a server product+version 4
+```
+
+The four, and nothing else in the population names a versioned server:
+
+```text
+alipayhk.com        PHP/8.2.35
+mangerbouger.fr     Apache/2.4.67 (Debian)
+orbidder.otto.de    nginx/1.31.7
+ownit.se            nginx/1.26.2
+```
+
+The other 27 disclose a CDN or a framework without a version: `AmazonS3`, `cloudflare`, `via: 1.1
+varnish`, `x-powered-by: Express`. **A product with no version cannot be matched to a range**, and
+the refutation condition said so before the measurement.
+
+## The corpus cannot answer for any of the four
+
+```text
+advisories in state/cve.db        3,820
+'apache' word matches                99
+  ... of which are Apache HTTP Server  0
+'nginx' substring matches             6
+  ... of which are the nginx server    0
+'httpd' matches                       1
+'apache/2' matches                    0
+```
+
+**The 99 `apache` matches are Apache *projects*: StreamPipes, Spark, Solr, Tomcat, NiFi, Wicket,
+Batik, Cassandra, ActiveMQ, Axis2, MINA SSHD.** `Apache/2.4.67` is the HTTP Server, and there is
+no advisory for it here.
+
+The six `nginx` matches are `nginxbeautifier`, `k8s.io/ingress-nginx` and `Nginx-UI` — three
+things that are not nginx.
+
+### What the corpus actually is
+
+Sampling its `products` field: `mimosa/backhaul_radios`, `eclipse/mosquitto`, Go modules. **It is
+a narrow harvest of ecosystems this project happened to collect, not a CVE database.**
+
+That makes direction D's ceiling a property of the data, not of the technique. **A corpus of
+3,820 advisories covering mosquitto and backhaul radios cannot speak about PHP 8.2.35.**
+
+## Two instrument defects, both word-shaped
+
+**First:** `matches_programme(products, 'apache')` matched `Apache StreamPipes`. The *word*
+matched; the *product* did not. A vendor name is not a product name, and the matcher has no
+notion of the difference.
+
+**Second:** `matches_programme(products, 'nginx')` returned nothing for `nginx/1.26.2` because
+the corpus has no such product — which is correct behaviour and looks identical to a clean
+result. **`0 matches` and `no coverage` are the same number and different facts**, and only
+reading the six hits told them apart.
+
+## What is established
+
+| claim | state |
+|---|---|
+| 31 of 151 hosts disclose a version | measured |
+| 4 disclose a versioned server product | measured |
+| none of those 4 is covered by the corpus | **measured, zero of four** |
+| those 4 run a vulnerable version | **unmeasured — and unmeasurable with this corpus** |
+
+**Version disclosure itself is informational.** It is out of scope on most programmes and worth
+nothing on the rest; the value was supposed to come from the second step, and the second step
+has no data.
