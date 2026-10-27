@@ -12795,3 +12795,53 @@ submission says so in its own words rather than burying it.**
 
 **Stock is now 16, with 5 findings. This is the first one on kDrive, and the first whose impact is destructive
 rather than disclosure.**
+
+## Round 88: the chain I hoped for is dead, and the refutation is clean
+
+**I predicted that the validator's own protective action — blacklisting a `..` name — feeds the out-of-root
+delete. It does not.**
+
+```text
+worker.cpp:160-165        blacklistNode -> blacklistTemporarily(...)   NOT a persistent blacklist
+tmpblacklistmanager.cpp:182-190   writes TmpRemoteBlacklist
+syncpalworker.cpp:253-263         reads that set and ERASES those ids from the persistent set
+blacklistpropagator.cpp:66-74     selects SyncNodeType::BlackList only
+syncpalworker.cpp:410-411         ensureBlackListIsPropagated() runs BEFORE the cycle
+syncpalworker.cpp:646-649         PICH is selected at Reconciliation1, after that
+```
+
+**So a ReservedName node is explicitly removed from the set the propagator reads.** The two mechanisms are
+deliberately kept apart, and the ordering makes it worse for my hypothesis, not better.
+
+**This is the fourth time in the rescan that a chain I assembled from the shape of the code was refuted by a
+mechanism I had not read.** Each correction is in the record; the finding that came out of the same scan
+(macOS `remove_all`) survives because its every link was quoted before it was claimed.
+
+## What survives, stated without the part that died
+
+```text
+blacklistpropagator.cpp:191   syncDb()->path(dbId, localPath, ...)      raw append
+                    :200      _sync.localPath() / localPath           syncRoot/..
+                    :247-249  SyncLocalDeleteJob(...); setBypassCheck(true); runSynchronously()
+syncdb.cpp:1369-1372          localPath.append(nameIt->first)          no containment predicate
+```
+
+**All of that is measured-true and none of it produces a deletion unless a `..` name reaches the *persistent*
+blacklist.** PICH cannot do it. **Something else would have to.**
+
+**And a `..`-named node does persist in the database** — PICH blacklists it temporarily, which exempts it from
+operations but does not remove the row. **So the record holds a name whose path composition escapes the sync
+root, and the only thing keeping it inert is that no code path promotes it to the persistent set.**
+
+**Hardening note 25: reject a separator or an exact `.`/`..` at the listing parser, not at Reconciliation1.**
+The node should never be stored. **Every consumer downstream then inherits a guarantee instead of a hope** — which
+is exactly what the executor's 38 joins already assume and what `isDescendantOrEqual` exists to provide.
+
+| claim | state |
+|---|---|
+| PICH rejects an exact `.`/`..` | **measured-true — `utility.cpp:191-193`** |
+| PICH puts that node in the propagator's persistent blacklist | **measured-false** |
+| the propagator's delete uses the DB path, root-joins it, and bypasses `canRun` | **measured-true** |
+| a stored `..` resolves `syncRoot` to its parent | **measured-true from source; runtime unmeasured** |
+| PICH can trigger that deletion | **measured-false — category mismatch and ordering** |
+| a `..`-named row can persist in the DB | **measured-true** |
