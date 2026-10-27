@@ -13502,3 +13502,76 @@ the HEAD of the same handler — the same missing-sibling shape, in a place wher
 **And a residual named rather than pursued:** on `/ae`, `/ad`, `/ap` the sign covers only `rawPath`;
 **`inner` and `pass` are unsigned** (`middlewares/down.go:31-38`), so **one leaked archive sign is a reusable
 capability for arbitrary inner paths.**
+
+## alist P1, judged rather than filed
+
+The delegation reported `pkg/sign/hmac.go:29-46` as a tautological-guard hit: **the expiry is parsed out of
+the untrusted sign string and compared only to now, and `expires == 0` skips the check** — while every issued
+sign ends in `:0` because `LinkExpiration` defaults to 0.
+
+**That is not a defect. It is the feature's definition.**
+
+```text
+the sign is generated server-side, with the operator's configured expiration
+LinkExpiration = 0  ->  the operator asked for links that do not expire
+the attacker cannot set expires=0 on a link that was issued with an expiry,
+  because the expiry is inside the HMAC-signed string and the HMAC is verified
+```
+
+**A value the attacker cannot choose, defaulting to "no expiry" because the operator said so, is a
+configuration. Filing it would be filing the documentation.**
+
+**P2 is the same shape and the same verdict:** `/sd` and `/sp` reach `Down`/`Proxy` without the `signCheck`
+that `/d` and `/p` perform — **but `/sd` and `/sp` are the share routes, whose gate is the share token.**
+Requiring a sign as well would be requiring two credentials for one resource. **The HEAD twins missing
+`downloadLimiter` is a real asymmetry with a rate-limit consequence, which is note 25, not a finding.**
+
+| claim | state |
+|---|---|
+| alist has an unauthenticated process spawn | **measured-true — ffprobe, exit 1** |
+| it reflects 2,220 bytes of stderr, including an absolute server path | **measured-true** |
+| an attacker byte reaches ffmpeg argv | **measured-false — `a:concat` was not treated as a protocol** |
+| the sign expiry defect lets an attacker extend a link | **measured-false — the expiry is inside the HMAC** |
+| the `/sd` route lacking `signCheck` is a missing guard | **measured-false — the share token is its gate** |
+| HEAD twins lack the rate limiter their GET twins have | **measured-true — note 25** |
+
+## Round 94: the responses diff found six real changes and none survives the filter
+
+**Refutation condition: "if no diff adds or tightens a check, this method produces nothing."** → **the method
+produced output; the output is worth $0.**
+
+```text
+2.0.0 -> 2.1.0    10 files,  31 hunks
+2.1.0 -> 2.2.0    44 files, 488 hunks  (types.py alone: 29,517 changed lines, reformat only - zero
+                                        max_length / pattern / constraint deltas, verified)
+2.2.0 -> 2.3.0     4 files,   7 hunks
+_request_validators.py   153 hunks, of which ONE group tightens anything
+```
+
+**The six changes, and the rule that kills each:**
+
+| change | what it implies | why it is $0 |
+|---|---|---|
+| client metadata capped at 16 keys / 64 / 512 (`_event_stream.py:85-119`) | unbounded client-controlled metadata → storage bloat, CWE-770 | **rule 5: DoS class; rule 4: Moderate ceiling** |
+| `validate_next` moved before `handler_events.append` (`_orchestrator.py:1583`) | invalid event consumed a sequence number | internal state integrity, no attacker-observable impact |
+| history slice `[:limit]` → `[-limit:]` + dedupe (`store/_file.py:586`) | returned the wrong end of a list | correctness, no security class |
+| metadata on the failure path wrapped in try/except (`_event_stream.py:401-407`) | failure-path exception masking, CWE-755 | no attacker control of the failure |
+| `_DeveloperMetadataFacade` deleted in 2.1.0 | **a reserved-namespace guard was removed** | defence-in-depth loss, egress still strips internal metadata |
+| flush default `"async"` → `"background"` | telemetry durability tradeoff | explicitly operational |
+
+**And the release notes are silent:** all four METADATA files scanned for `valid|sanitiz|secur|CVE|escap|redact|limit|reject|vulnerab|inject`
+— **no CVE, no security note, no sanitise/escape language in any release.**
+
+**The one shape worth spreading, per the delegation:** *unbounded structured metadata enforced at one chokepoint*.
+**That is a real pattern, and it is a DoS pattern, which rule 5 excludes.** **Spreading it would spend rounds to
+produce more $0.** I am recording the recommendation and declining it, with the reason.
+
+| claim | state |
+|---|---|
+| the diff contains added and tightened checks | **measured-true — six** |
+| any of them is reachable with attacker-controlled impact | **measured-false** |
+| a CVE or security note exists in any release | **measured-false** |
+| a reserved-namespace guard was removed in 2.1.0 | **measured-true, and it is defence-in-depth only** |
+| spreading the metadata shape would pay | **measured-false — it is a DoS class** |
+
+**Two of three SDK diffs are in, both $0. The third is invocations, and it is the last round this target gets.**
