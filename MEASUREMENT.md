@@ -6686,3 +6686,51 @@ or a vendor's own programme — and this measurement cannot see any of that.
    YG's 「報酬がないものはいらない」 unless a programme covers it.
 3. **The three NK Productions instruments** are a small vendor with native binaries and a niche
    file format. Small vendors are where unfiled bugs live — but also where no bounty exists.
+
+## The gating measurement, on a second platform
+
+Web search is unavailable in this session (the search endpoint rejects its key), so the platform
+directories were read directly. **Bugcrowd's `engagements.json` returns 200 without any
+credential:**
+
+```text
+https://bugcrowd.com/engagements.json?category=bug_bounty&page=N
+pages 1..11, 24 per page  ->  264 engagements
+```
+
+Matched against the same 355 installed names:
+
+```text
+apps 355  x  engagements 264  ->  hits 0
+CONTROL probe("vinted")       ->  1 hit
+```
+
+## The number that matters
+
+```text
+YesWeHack programmes          54    installed software found: 0
+Bugcrowd programmes          264    installed software found: 0
+```
+
+**318 programmes across two platforms, and not one covers software installed on this machine.**
+
+## What that means for the direction
+
+**The direction is right and the sample is wrong.** The machine holds a development stack — .NET,
+CUDA, CMake, Bun, ast-grep — plus games and audio instruments. Bounty programmes cover
+*products distributed to many users*, and almost none of those are installed here.
+
+**So the order of operations has to invert:**
+
+| wrong order | right order |
+|---|---|
+| look at what is installed, then find a programme for it | **find a programme that covers desktop software, then install and analyse that software** |
+
+The second is legitimate, inert and repeatable: installing a vendor's own product to audit it is
+precisely what the programme invites.
+
+## What blocks it
+
+Finding *which* programmes cover desktop software needs either web search (down) or scope
+inspection per programme (Playwright, one programme at a time). **Both are available in
+principle; the first is cheaper and it is the one that is broken.**
