@@ -6287,3 +6287,67 @@ Cross-implementation testing was the last idea with a plausible route to a new c
 **This is not a null result.** It is the answer to a specific question — *is the TypeScript a
 second opinion?* — and the answer is no. That is worth knowing before spending rounds setting up
 `npm install` to compare them.
+
+# Phase 2 — round 27: the verifier cannot silently pass a check
+
+## The target
+
+```text
+swisspost-evoting/verifier/verifier
+  Java files   178
+  .ts files     48
+  modules      verifier-backend, verifier-frontend, verifier-assembly, security
+  consistency services include VerifyCCMAndCCRSchnorrProofsConsistency, VerifyElectionPublicKeyConsistency,
+  VerifyChoiceReturnCodesPublicKeyConsistency, VerifyPrimesMappingTableConsistency, and signature checks
+```
+
+**The question I brought to it is the one a verifier must answer about itself:** can a check fail
+and still be reported as a pass? In an e-voting verifier that is the defect that makes every
+other guarantee worthless, because the output is what auditors and voters rely on.
+
+## The answer, from `AbstractVerificationService.executeVerify`
+
+```java
+@Async
+@EventListener({ VerifierEvent.class })
+@SuppressWarnings("java:S1181") // catch Throwable so an Error (e.g. OutOfMemoryError)
+                                // still publishes a result instead of silently hanging the run.
+public void executeVerify(final VerifierEvent verifierEvent) {
+    ...
+    if (listenedEvents.contains(verifierEvent.getType())) {
+        try {
+            final VerificationResult result = verify(verifierEvent.getInputDirectoryPath());
+            resultPublisherService.publish(result, stopWatch.getTotalTimeSeconds());
+        } catch (final Throwable t) {
+            LOGGER.error("Verification error. [block: {}, id: {}]", definition.getBlock(), definition.getId(), t);
+            final VerificationResult errorResult = VerificationResult.error(definition, t);
+            resultPublisherService.publish(errorResult, stopWatch.getTotalTimeSeconds());
+        }
+    }
+}
+```
+
+**The failure mode I was looking for is closed by design, and the design names it.**
+
+| property | where it shows |
+|---|---|
+| an exception cannot be read as a pass | `catch (Throwable)` publishes `VerificationResult.error` |
+| neither can an `Error` | the suppression is justified in a comment naming `OutOfMemoryError` |
+| neither can a hang | the comment says *"instead of silently hanging the run"* |
+| a check cannot run for the wrong event | guarded by `listenedEvents.contains(...)` |
+
+**`catch (Throwable)` is normally a code smell.** Here the suppression carries a reason and the
+reason is exactly the threat: silently hanging would look like success to whoever reads the
+report.
+
+## What this round measured and did not
+
+| claim | state |
+|---|---|
+| the verifier isolates a failing check and reports it as an error | **measured, by reading** |
+| its author considered the silent-pass threat | **measured — the comment is the evidence** |
+| the individual consistency services are correct | **unmeasured — 25+ services** |
+| the frontend renders an error result as a failure | **unmeasured** |
+
+**This is one class of defect ruled out in one file of 226.** It is not a clean bill for the
+verifier, and I will not report it as one.
