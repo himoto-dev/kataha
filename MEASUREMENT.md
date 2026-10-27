@@ -11841,3 +11841,87 @@ comment closed on the next screen of the same function.
 | kChat hands that string to a load | **measured-false** |
 | `will-navigate` fires for programmatic `loadURL` | **measured-false — it does not** |
 | the `kchat-desktop://` handler contains path traversal | **measured-false — `isSafe` is implemented** |
+
+## Round 71: the CORS rewrite is confined to the identity provider, and the surface is exhausted
+
+**Hypothesis: `initialize.ts:398-410` adds `access-control-allow-origin` and
+`access-control-allow-credentials: true` to `/token` responses, which would let a foreign origin read a token.**
+**Measured: the filter is two literal hosts.**
+
+```text
+constants.ts:100  IKLoginAllowedUrls = ['https://login.infomaniak.com/*',
+                                       'https://login.preprod.dev.infomaniak.ch/*']
+ikConfig.ts:8     IKOrigin = 'https://kchat.infomaniak.com'
+initialize.ts:402 onHeadersReceived({urls: IKLoginAllowedUrls}, ...)
+         :404-410 if absent, add ACAO = IKOrigin and ACAC = true
+```
+
+**So the header is added for the vendor's own login endpoint, and names the vendor's own webapp origin.**
+No attacker origin is ever named. **The rewrite compensates for a missing header on the identity provider — a
+server misconfiguration papered over by the client — and that is a hardening note, not a finding.**
+
+**Note for the record: this is NOT the stock entry `infomaniak-cors-credentials`.** That one is about a
+website's CORS configuration; this is a desktop client rewriting response headers for `login.infomaniak.com`.
+**They share a word and nothing else**, and I am not merging them.
+
+| claim | state |
+|---|---|
+| the CORS rewrite names an attacker origin | **measured-false** |
+| it applies beyond the two login hosts | **measured-false — a literal two-entry list** |
+| it overrides a header the server set | **measured-false — both writes are conditional on absence** |
+| it papers over a server-side gap | **measured-true — hardening note 18** |
+
+---
+
+# Phase 6 — exhaustion ledger for kChat, at round 71
+
+## Surfaces measured, with what was found on each
+
+| surface | scope measured | outcome |
+|---|---|---|
+| window navigation (`will-navigate` / `will-redirect`) | all 8 window kinds | **finding 1** (server view), **finding 3** (calls widget); 3 windows carry no guard but load only local HTML; the pop-out's deny-all handler is the reference |
+| exposed IPC (`externalAPI`) | **51 methods, all enumerated and called from a foreign origin** | **finding 4** (desktop sources); no fs, shell or download primitive exists |
+| legacy postMessage bridge | **21 message types**, slice byte-identical to source | **finding 2** (tautological guard, server-list injection, token-store write) |
+| protocol handler (`kchat-desktop://`) | full handler | **clean — `isSafe` is implemented, not merely cited** |
+| `openExternal` / `openPath` | **20 call sites**, ranked by page reachability | no autonomous primitive; scheme allowlist is the gate |
+| notifications | send, display, click path | URL echoed to the page, never opened |
+| preload inheritance | popup reused across navigations, with a control | real, but `isInternalURL` holds it to host:port |
+| server selection | rule ported exactly | attacker becomes current; the name-collision caveat does not constrain it |
+| CORS header rewrite | filter and constants | confined to two vendor hosts |
+| URL concatenation | `@` authority confusion, real `url.ts` bundled | host moves; no sink |
+
+## The numbers
+
+```text
+kChat source                     30,259 lines of TypeScript
+windows whose navigation measured      8
+exposed IPC methods called            51
+bridge message types enumerated       21
+openExternal sites ranked             20
+findings                               4   of which 1 is end-to-end RCE at 8.8
+hardening notes                       18
+leads closed in phase 6               11
+earned                                $0   (filing blocked on identity verification, POLICY.md)
+```
+
+## Why this is exhaustion and not fatigue
+
+**Every remaining lead closed on one of two sentences, both measured:**
+
+1. **"The control exists and is deliberate."** `isSafe` in the protocol handler, `isCallsWidget` on four of
+   the five widget channels, `isValidURI`, the scheme allowlist, `isInternalURL`, the deny-all redirect
+   guard on the pop-out. **This codebase has been through a VDP and it shows.**
+2. **"The party who would need to act already holds the thing."** The configured server, the operator's
+   own configuration, the user's own click.
+
+**The four findings are exactly the places where neither sentence was true** — where a control was absent,
+or compared the wrong thing, or where a page from an arbitrary origin could act without the server's help.
+
+## What is left, honestly
+
+**One question is unmeasured and cannot be measured here:** whether a kChat server offers a route from its own
+origin to an attacker origin. **Findings 1, 3 and 4 need that route; finding 2 does not, once a page is in the
+view.** Answering it means sending traffic to Infomaniak, which this project does not do.
+
+**That is the boundary of what a hermetic audit can deliver, and the four reports state it in their own
+"What is NOT established" sections rather than at the end of a summary like this one.**
