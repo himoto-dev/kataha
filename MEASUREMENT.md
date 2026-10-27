@@ -13636,3 +13636,67 @@ reason, once:  every defect these diffs reveal was FIXED in the release that rev
 ```
 **As promised, the SDK work ends here. The two Foundry control-plane audits are still running and they are the
 only part of this target with a route to money.**
+
+## Round closed: filebrowser is the phase's one finding, confirmed with a control
+
+**Refutation condition: "if with signup enabled and no other change the new user cannot read a file outside a
+per-user home, this is dead."** → **it is not dead. The read returned 200 with the file's bytes.**
+
+```text
+clean v2.63.23 tag build (e8a388f8), served root = one file OPERATOR-SECRET.txt = TOPSECRET
+config set --signup ; config cat -> "Sign up: true"
+
+POST /api/signup  {"username":"eve1",...}          -> 200
+POST /api/login                                     -> 200, JWT
+GET  /api/raw/OPERATOR-SECRET.txt   X-Auth: <token>  -> 200, Content-Length 9, TOPSECRET
+GET  /api/resources/                                -> /OPERATOR-SECRET.txt at path /
+log: "new user: eve1, home dir: [/]."
+
+CONTROL  config set --signup --createUserDir
+log: "new user: eve2, home dir: [/users/eve2]."
+GET  /api/raw/OPERATOR-SECRET.txt                    -> 404
+GET  /api/resources/                                 -> {"items":[],"numFiles":0}
+```
+
+**Same binary, same tree, one setting different, and the read disappears.** That control is what makes this a
+scope default rather than a general permission bug — and it is the reason the finding is filed at all.
+
+## The sentence that decides the score
+
+The binary prints this at startup in that configuration:
+
+> *"Signup is enabled without createUserDir and the default scope is the server root, so every self-registered
+> user can read, modify and delete all files File Browser serves."*
+
+**The vendor says modify and delete. I measured read.** So the vector is `C:H/I:N/A:N` = **7.5**, not the 9.8
+that read-write-delete would justify. **Quoting their warning as my measurement would have doubled the score**
+and broken the only rule this project has.
+
+**A warning is also not a control.** The state it describes is one where any visitor who reaches the endpoint
+becomes a reader of everything.
+
+## Two corrections the run produced about my own brief
+
+| I wrote | reality |
+|---|---|
+| `./fb --signup` | `unknown flag: --signup` — it is a `config set` flag, and `config set` needs `config init` first |
+| `POST /api/signup?username=...` | 400 `EOF` — the handler decodes a **JSON body only** |
+
+**Both were caught because the delegations refused to invent status lines when the command failed.**
+**That is the third time this phase that an honest "could not run" produced a correction worth keeping.**
+
+## Phase 8 result, all five candidates
+
+| candidate | unauthenticated surface | RCE | what it yielded |
+|---|---|---|---|
+| alist | 41 routes + 12 self-auth protocols | **none** | unauthenticated ffprobe spawn with 2,220 bytes of stderr reflected, incl. an absolute path. Injection measured-false. |
+| filebrowser | 7 of 32 routes | **none** | **the phase's finding**: signup scope = served root, 7.5 |
+| navidrome | 18 declarations | **none** | 13 hostile variants produced byte-identical argv; signed claims |
+| apisix | proxy by design + 15 control + 7 plugin | **none** | control API loopback-only; CORS `null` weaker than the documented `**` |
+| Stirling-PDF | 12 allowlist classes, or all 323 with login off | **none** | argv injection measured-false on four shapes; scanner is a blob locker |
+
+**No unauthenticated RCE in five candidates. One real access-control finding, measured with a control.**
+**And the reason the RCE hypothesis failed is consistent across all five:**
+
+> every external tool is invoked as an **argv list**, never a shell string, and the values handed to it are
+> either fixed literals, config-derived, or taken from a **signed claim** the requester cannot choose.
