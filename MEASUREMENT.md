@@ -8771,3 +8771,80 @@ dead code — are both *small and local*, not architectural.
 
 **That is a statement about the targets, and it is also a statement about the search:** looking for
 missing bounds in code written by people who add bounds is not where the remaining bugs are.
+
+# Phase 4 — round 16: an asymmetry in the conflict comparator, and what it can and cannot do
+
+## Refutation condition, written first
+
+> "if the comparator only orders conflicts and nothing depends on the order, this is cosmetic"
+
+## The asymmetry
+
+`ConflictCmp::operator()`, `conflict.cpp:67`, chooses which node's path to compare for each
+conflict type. Every branch uses the same accessor for both arguments **except one**:
+
+```cpp
+case ConflictType::MoveMoveSource:
+    localNode = c1.localNode();
+    if (localNode) { path1 = c1.node()->moveOriginInfos().path(); }        // c1.node()
+    localNode = c2.localNode();
+    if (localNode) { path2 = c2.otherNode()->moveOriginInfos().path(); }   // c2.otherNode()
+    break;
+
+case ConflictType::MoveMoveDest:      // both use localNode->getPath()
+case ConflictType::MoveMoveCycle:
+case ConflictType::CreateCreate:
+case ConflictType::EditEdit:
+```
+
+**`c1.node()` and `c2.otherNode()` are different nodes.** For a `MoveMoveSource` conflict, the
+origin path of the *move source* is what should be compared, and `node()` / `otherNode()` are the
+two participants of that conflict — so one of the two branches reads the path from a node that may
+not be the move source.
+
+## What the comparator is used for
+
+```cpp
+std::unique_ptr<std::priority_queue<Conflict, std::vector<Conflict>, ConflictCmp>> _queue;
+```
+
+**It is the ordering of a priority queue, and nothing else.** No delete decision, no overwrite
+decision, no winner selection reads it.
+
+## Can a wrong order cause harm?
+
+The queue is ordered so that conflicts are handled in a specific sequence — the comparator sorts
+by conflict type first, then by path depth (deeper first), then lexicographically. **Depth-first
+matters**: a parent deletion handled before its child leaves the child orphaned in the update tree.
+
+```text
+pathDepth1 == pathDepth2   ->  ret = (path1 > path2)      lexicographic
+pathDepth1 != pathDepth2   ->  ret = (pathDepth1 > pathDepth2)   deeper first
+```
+
+**If `path2` is taken from the wrong node, the depth comparison for that one conflict type uses a
+different path than intended**, and two `MoveMoveSource` conflicts can be ordered against each
+other by the wrong measure.
+
+| claim | state |
+|---|---|
+| the comparator is asymmetric for `MoveMoveSource` | **measured — `c1.node()` vs `c2.otherNode()`** |
+| every other branch is symmetric | **measured** |
+| the comparator decides only ordering | **measured — it is a `priority_queue` comparator** |
+| the ordering affects parent-before-child handling | **measured — depth is an explicit sort key** |
+| a wrong order causes data loss or corruption | **unmeasured — needs a constructed conflict set** |
+| this is reportable | **unmeasured — and it would need the previous row** |
+
+## Why this is a lead and not a finding
+
+**A comparator that orders by the wrong field produces a wrong order, not a wrong decision.**
+Whether a wrong order in this queue can orphan a node, skip a deletion, or produce a visible
+inconsistency depends on how the consumer handles a conflict whose parent is no longer present —
+and that code has not been read.
+
+**The next measurement is a constructed `MoveMoveSource` conflict pair whose two possible
+orderings differ, run through the queue and then through the consumer.** That needs the daemon,
+which needs the Conan build.
+
+**Recorded now because the asymmetry is real and specific**, and because finding it took a shift
+from looking for missing bounds to looking for inconsistent decisions.
