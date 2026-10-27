@@ -9355,3 +9355,62 @@ static void incrementCsvIndex(CsvIndex &index) {
 `load of value 16, which is not a valid value for type 'CsvIndex'` を 5 箇所で報告。
 **これは C++ の未定義動作で、`switch(index)` に `default:` があるため実害は観測されていません。**
 影響の評価は次ラウンドです。
+
+# Phase 5 — orchestrated run, 200 rounds
+
+## The change
+
+From round 21 onward the work is delegated and I coordinate. **The reason is not speed.** Twenty
+rounds of serial work produced two unreachable defects, and the binding constraint was that each
+round could only test one hypothesis at a time while every hypothesis needs a build, a run and a
+read.
+
+## The goal, as re-registered
+
+```text
+targets     Infomaniak desktop-kDrive  (desktop scope HIGH, max $3,500, source in scope)
+            ExpressVPN lightway        (HIGH, max $2,500, source in scope)
+outcome     at least one submittable finding, demonstrated in the lab with evidence
+            or a numeric demonstration that the reachable surface is exhausted
+rounds      200
+```
+
+## The five criteria a finding must pass
+
+| # | criterion | why it is a criterion |
+|---|---|---|
+| 1 | an attacker controls the input | round 7's underflow died here |
+| 2 | the path is reproduced in the lab, not just read | rounds 8, 13, 16 died here |
+| 3 | the impact is on confidentiality, integrity or availability | round 5's dead-code defect died here |
+| 4 | it is in scope under the programme's own rules | DoS forbidden; symlink traversal excluded |
+| 5 | `kataha/core/cvss.py` can score it | no hand-written numbers |
+
+**A finding that fails any one of these is recorded as a measurement, not as a finding.**
+
+## Delegation rules learned in round 21
+
+| observation | rule |
+|---|---|
+| the opus probe failed with no closing message | **do not tell a child how to use tools it already has** |
+| "confirm the current state" was too vague to act on | every brief must name a file, a command or a question with a yes/no answer |
+| three briefs with concrete refutation conditions are still running after the vague one died | **a refutation condition is also a work specification** |
+
+## Round 21 in flight
+
+| agent | question | refutation condition given |
+|---|---|---|
+| sol | is the `CsvIndex` out-of-range UB reachable as a real defect? | "every use is a switch with a default or a comparison" |
+| kimi | does the JSON response path bypass the name validator? | "every extracted path is checked before use" |
+| lcs | can a non-GUI local process drive filesystem operations through the daemon socket? | "user-owned socket, 0600 semantics, no privileged operations exposed" |
+| opus | what transport and what authentication does the GUI channel use? | (descriptive, no hypothesis) |
+
+## The tally carried forward
+
+```text
+rounds completed          21
+fuzz executions           105 million across three targets
+real defects in target    2   (unchecked subtraction in a credential encoder; missing field copy in dead code)
+both reachable by an attacker?   no
+reportable findings       0
+earned                    $0
+```
