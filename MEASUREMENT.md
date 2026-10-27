@@ -8293,3 +8293,57 @@ contents — the mistake already recorded in this project's lessons.
 
 **The last row is the only thing left of the hypothesis**, and it is weak: the checker runs before
 propagation, so a raw name in the snapshot is an internal record, not a filesystem operation.
+
+# Phase 4 — round 10: paying the Qt6 cost, and what the dependency chain actually costs
+
+## Why this round exists
+
+Nine rounds of reading produced two defects, neither reachable by an attacker. **The only surface
+left is the running program**: a kDrive daemon that talks to a server I control, so that a
+server-supplied response can be observed turning into a filesystem operation.
+
+## The chain, in order, with what each step cost
+
+| step | obstacle | resolution |
+|---|---|---|
+| 1 | Qt6 absent | `qt6-base-dev qt6-tools-dev qt6-declarative-dev` — 59 packages, ~1 GB |
+| 2 | `Qt6Core5Compat` missing | `qt6-5compat-dev qt6-svg-dev qt6-websockets-dev qt6-networkauth-dev` |
+| 3 | `Poco 1.15.2` requested, Ubuntu ships 1.13 | Conan 2.33 installed via pip |
+| 4 | `sentry/0.17.4` not on conancenter | **four local recipes exist in the repo** |
+| 5 | `conan export` says "conanfile didn't specify version" | `conan export … --version=X` for each |
+| 6 | `keychain` needs `libglib2.0-dev libsecret-1-dev` | apt |
+| 7 | `xorg` needs ~45 X11 dev packages | apt, in one command |
+| 8 | `libxcb-util-dev` | apt |
+| 9 | `sentry` needs `libc-ares-dev libcurl4-openssl-dev` | apt |
+
+**Nine obstacles, all mechanical, none of them a statement about the target.** That distinction
+matters: a build that fails on a missing `-dev` package says nothing about kDrive's quality, and
+recording it as though it did would be the instrument error this project keeps catching.
+
+## What was learned that is about the target
+
+```text
+infomaniak-build-tools/conan/recipes/   sentry, keychain, qt, xxhash, poco, openssl-macos
+```
+
+**Infomaniak ships its own Conan recipes for six dependencies**, including a Qt recipe that uses
+the online installer. That is a build system designed to be reproducible by outsiders — which is
+consistent with publishing the source under GPL-3.0 and inviting review.
+
+## The disk and the time
+
+```text
+before   48 GB total, 30 GB free
+after Qt6 + X11   29 GB free
+conan cache       ~50 packages resolved, several built from source
+```
+
+**This is the most expensive round in the project so far in wall-clock time**, and it has produced
+no measurement of the target yet. That is recorded plainly: the cost was paid for the *possibility*
+of a measurement, and the measurement is the next round's work.
+
+## What is running
+
+The full `conan install --build=missing -s build_type=Release` is executing in the background.
+Its outcome decides whether the daemon can be built at all on 2 cores, and that is the next thing
+to report.
