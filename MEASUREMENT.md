@@ -5699,3 +5699,60 @@ this project has catalogued twenty times: a measurement that says more about the
 
 **The next step is to read `HashableGqElement` / the hashing adapters in the source**, which
 states the encoding directly instead of my inferring it from the specification's prose.
+
+# Phase 2 — round 17: the encoding was in the type, and now the vector verifies
+
+## The three unknowns, resolved by reading instead of guessing
+
+| unknown | answer | source |
+|---|---|---|
+| how a `GqElement` is serialised | **`GroupElement implements HashableBigInteger`** — integer tag `0x01`, not byte-array tag `0x00` | `GroupElement.java:31` |
+| what `GEN_SCHNORR_PROOF_SERVICE` is | `HashableString.from("SchnorrProof")` | `SchnorrProofService.java:41` |
+| how `iaux` nests | `h_aux = HashableList.of(GEN_SCHNORR_PROOF_SERVICE, i_aux)` — iaux stays a vector | `SchnorrProofService.java:152` |
+
+**`GroupElement.toHashableForm()` returns `getValue()`**, so a group element enters the hash as the
+integer it is. My round-16 implementation passed it as a byte array, which produced a
+well-formed digest that verified nothing.
+
+## The result
+
+```text
+e       0x1645827319b82ef1381c79a50c1f
+e_prime 0x1645827319b82ef1381c79a50c1f
+match   True
+expected true
+```
+
+**The 3072-bit Schnorr proof shipped as a conformance vector verifies under an implementation
+written from the specification text.**
+
+## Kept as an artefact, with guards
+
+`kataha/services/evoting_ref.py` — RecursiveHash and VerifySchnorr, ~70 lines, with a docstring
+that records the encoding lesson.
+
+`tests/unit/test_evoting_ref.py` — three tests, gated on the clone being present:
+
+```python
+test_every_recursive_hash_vector_matches      # 7 of 7
+test_the_schnorr_vector_verifies              # e == e', expected "true"
+test_a_tampered_proof_does_not_verify         # e+1 must not verify
+```
+
+**The third test matters more than the first two.** A verifier that returns `True` for everything
+would pass the vector; adding one bit to `e` and requiring rejection is what distinguishes a
+verifier from a rubber stamp. It passes.
+
+## What the ladder now says
+
+| rung | state |
+|---|---|
+| the specification is precise enough to reimplement | **measured — RecursiveHash 7/7** |
+| the specification's own Schnorr vector verifies | **measured — 1/1** |
+| the Java uses the same construction | **read, line by line, rounds 11 and 17** |
+| the Java produces the same digest | **not executed — the harness still will not start** |
+| the other 22 ZK algorithms are faithful | **unmeasured** |
+
+**Specification, vector and Java now agree by three separate routes.** That is a stronger
+position than any earlier round on this target, and it still contains no finding — which is the
+honest shape of a well-built system examined carefully.
