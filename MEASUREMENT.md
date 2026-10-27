@@ -10565,3 +10565,45 @@ not, at first.**
 | `lessons.yaml` parses | **measured-true — safe_load succeeds, 37 lessons** |
 | the unit suite collects and passes | **measured-true** |
 | round 41 was pushed red | **measured-true — and that is a process failure, not a code one** |
+
+# Phase 5 — round 43: a live lead in kChat — the server view can navigate to a foreign origin and it carries externalAPI
+
+**This is the first lead in 43 rounds where an attacker-controlled input plausibly reaches a privileged API.**
+Previous kChat leads asked whether a remote renderer can reach a privileged handler; the answer was always no,
+because remote renderers get externalAPI and the privileged handlers live behind internalAPI.
+**This one asks whether an ordinary navigation can move a remote page INTO the externalAPI view.**
+
+## The chain
+
+```text
+MattermostWebContentsView.ts:43     the server content is its own WebContentsView
+                          :63-76    preload: externalAPI.js
+                          :93       attaches the WebContentsEventManager
+webContentEvents.ts:77-87           generateWillNavigate: preventDefault ONLY for unparseable URLs
+                                      and for protocols other than mailto/http/https -> NO origin check
+externalAPI.ts:165-169              exposeInMainWorld('authManager', { tokenRequest: () => ipcRenderer.invoke(TOKEN_REQUEST) })
+viewManager.ts:111                  ipcMain.handle(TOKEN_REQUEST, this.handleTokenRequest)
+             :298-301               handleTokenRequest = () => TokenManager.getToken()   (no sender check)
+```
+
+**Any http(s) page that ends up in that view inherits authManager.tokenRequest() and can retrieve the stored OAuth token.**
+
+## What is measured and what is not
+
+| claim | state |
+|---|---|
+| the server view's navigation handler allows any http(s) origin | **measured-true — webContentEvents.ts:81-85** |
+| that view carries the externalAPI preload | **measured-true — MattermostWebContentsView.ts:63-76** |
+| externalAPI exposes authManager.tokenRequest | **measured-true — externalAPI.ts:165-169** |
+| the token handler performs no sender check | **measured-true — viewManager.ts:298-301** |
+| a foreign-origin page, once loaded there, reads the token | **unmeasured — Electron proof-of-concept running now** |
+| a chat message can cause that navigation without the user leaving the view | **unmeasured — depends on webapp link rendering** |
+
+## The refutation condition given to the harness
+
+> if the foreign-origin page CANNOT read the token (preload missing after navigation, contextBridge not
+> re-injected, or the navigation blocked), the claim is dead — and the harness must say which of those happened.
+
+**A minimal Electron app is being built on the lab: two local origins on 127.0.0.1, a preload mirroring
+externalAPI, the same will-navigate rule, and an attacker page that calls window.authManager.tokenRequest()
+and writes the result into document.title.** Nothing leaves the VM.
