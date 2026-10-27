@@ -12204,3 +12204,49 @@ for a per-item check, immediately before a destructive operation.**
 | the remote path in `matchRelativePaths` is normalised | **unmeasured — being traced** |
 | the bypass constructor is reached with only a containment check | **measured-true from source** |
 | either is exploitable | **unmeasured** |
+
+## Round 77: the kDrive asymmetry is real, and the operands are not the same string
+
+**Refutation condition: "dead if the remote path is normalised before the comparison, or if both operands are
+the same already-normalised string."** → **the first is false, the second is also false, and the lead survives**
+**only as far as the source can carry it.**
+
+```text
+synclocaldeletejob.cpp:39-42    remoteRelativePath == localRelativePath
+  :81-84   remoteItemRelativePath = GetFileInfoJob::path()   <- copied, nothing applied
+  :104-109 normalizedRelativeLocalPath = normalizedSyncPath(_relativeLocalPath)
+  :111     matcher receives (raw remote, normalised local)
+
+getfileinfojob.cpp:88-99   strip exactly one leading '/', then translateV3ToV2
+apitranslator.cpp:241-250  the translator strips a private-folder prefix lexically, '.' -> empty
+utility.cpp:415-443       normalizedSyncPath -> utf8proc_NFC per component (utility.cpp:1419-1432)
+```
+
+**So the remote side is never NFC-normalised, and the local side always is.**
+
+## What makes it not a finding yet
+
+**The two operands are not the same string.** The remote one is the *current server path looked up by node id*;
+the local one is `_relativeLocalPath` supplied by the local-delete operation, which was itself built from the
+snapshot (`executorworker.cpp:1220, 1239-44`). **The comparison is deliberately asking "has this item moved
+remotely", and a mismatch of the intended kind means yes, delete.**
+
+**Drift requires the server to report a name that is not NFC.** That is server-controlled. **Same wall as every
+other kDrive lead: the party who can trigger it already owns the data.**
+
+**And case is not folded** — NFC does not lowercase, so on a case-insensitive volume two names differing only
+in case would also compare unequal. **Also server- or filesystem-controlled, not attacker-controlled.**
+
+| claim | state |
+|---|---|
+| the remote path is normalised before the comparison | **measured-false — traced through three files** |
+| the local path is normalised | **measured-true — utf8proc_NFC** |
+| both operands derive from one already-normalised string | **measured-false** |
+| a mismatch authorises a delete | **measured-true — `canRun` returns Ok, then trash or hard delete** |
+| the mismatch is intended when the item really moved | **measured-true** |
+| an equivalent-but-differently-encoded name can be induced | **unmeasured — needs a runtime test, and the trigger is server-side** |
+
+**Hardening note 21: normalise both sides of a delete-authorising comparison.** The asymmetry is a real defect
+in robustness — **a server that returns NFD, or a case variant on a case-insensitive volume, causes local
+deletion of a file that still exists.** That is worth telling a maintainer even though this project cannot
+make an attacker out of it.
