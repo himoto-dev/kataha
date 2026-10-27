@@ -9905,3 +9905,76 @@ keyshare         enum only, DH lives in the TLS backend             closed
 
 **Every peer-byte parser in lightway has now been fuzzed or read. One structural surface remains
 unread: `connection/fragment_map.rs` (596 lines), which consumes peer DataFrag bytes.**
+
+## Round 32: fragment_map — no out-of-bounds, and the one unbounded dimension is the class the rules forbid
+
+**Refutation condition: "if every offset/length is bounds-checked against a declared total and there is
+a cap on fragment count, this lead is dead."** → **the condition does not hold, and the lead still
+produces nothing reportable.**
+
+## What is genuinely absent
+
+```text
+DataFrag has NO total-size field            wire/data_frag.rs:30-35
+no per-ID fragment-count cap                fragment_map.rs:87, :113 (Vec push/insert)
+merge checks adjacency only, not bounds     fragment_map.rs:177-186
+only an LRU cap on packet IDs                :20, :23-26 (4096)
+```
+
+## What is genuinely present
+
+```text
+overlap rejected before insert or merge     fragment_map.rs:77-80
+zero-length payload rejected                :70-72 (Empty), entry discarded :33-42
+offset is 13 bits << 3, so max 65528       wire/data_frag.rs:42-44, :62-65
+payload length is u16, so max 65535        wire/data_frag.rs:109-125
+end = offset + len in usize, max ~131k     :140-141, fragment_map.rs:165-167
+```
+
+**On 64-bit, `offset + len` cannot overflow: the largest possible sum is 131,063.** There is no index
+into a fixed buffer, so no out-of-bounds read or write exists to find.
+
+## The one thing that is unbounded — and why it is not a finding
+
+A peer can accumulate disjoint fragments whose count grows with its own chosen placements. **That is
+unbounded memory growth, which is a denial-of-service claim.**
+
+```text
+ExpressVPN programme rules: DoS testing strictly forbidden
+the project's own lab rule: no DoS testing
+```
+
+**So the only surviving dimension of this lead is the one class I am not allowed to test and the
+programme does not pay for.** I am not going to dress a memory-growth observation up as a
+vulnerability to make the round look productive.
+
+| claim | state |
+|---|---|
+| a declared total size is checked | **measured-false — there is no total field** |
+| fragment count per ID is capped | **measured-false** |
+| overlapping fragments corrupt each other | **measured-false — rejected at :77-80** |
+| `offset + len` can overflow | **measured-false on 64-bit — max 131,063** |
+| an out-of-bounds read or write exists | **measured-false — there is no fixed-buffer index** |
+| memory growth is unbounded by peer choice | **measured-true — and it is DoS, which is out of scope** |
+| runtime probe | **unmeasured — the agent ran `cargo`, not `~/.cargo/bin/cargo`; status 127** |
+
+## Orchestration defect, second instance
+
+**Same shape as the Python interpreter problem in round 24**: the agent used `cargo` and got
+`command not found`, because the toolchain is at `~/.cargo/bin/cargo`. It reported the failure honestly
+and marked the probe unmeasured rather than guessing. **The brief should have named the binary, as the
+later briefs name the interpreter.**
+
+## Where lightway now stands
+
+```text
+every peer-byte parser        fuzzed or read
+replay window                 read + differential tests
+fragment map                  read; no OOB; growth is DoS, out of scope
+dplpmtud                      ACK-driven, no parser
+keyshare                      enum only; DH in the TLS backend
+```
+
+**The peer-controlled surface of lightway is now exhausted at the level this project can measure.**
+The remaining risk in lightway is memory growth, and the programme forbids the test that would
+characterise it.
