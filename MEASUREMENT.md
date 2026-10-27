@@ -6351,3 +6351,68 @@ report.
 
 **This is one class of defect ruled out in one file of 226.** It is not a clean bill for the
 verifier, and I will not report it as one.
+
+# Phase 2 — round 28: the frontend keeps the third state, all the way into the PDF
+
+## The question
+
+A verifier's backend can report an error correctly and still mislead, if the screen or the
+exported report collapses three states into two. **The PDF is the artifact an auditor keeps**,
+so the question is specific: does `statusCounterERROR` reach it?
+
+## The chain, end to end
+
+```ts
+// report.component.ts — three separate counters, none derived from another
+statusCounterOK():    this.statusCounter(VerificationStatus.OK)
+statusCounterNOK():   this.statusCounter(VerificationStatus.NOK)
+statusCounterERROR(): this.statusCounter(VerificationStatus.ERROR)
+
+// ... and all three passed to the export
+statusCounterOK: this.statusCounterOK(),
+statusCounterNOK: this.statusCounterNOK(),
+statusCounterERROR: this.statusCounterERROR(),
+```
+
+```ts
+// export-to-pdf.service.ts — four rows, the fourth is the error count
+'...totalNumberOfRelevantVerifications'   Object.keys(...).length
+'...numberOfSuccessfulVerifications'      verificationReport.statusCounterOK
+'...numberOfFailedVerifications'          verificationReport.statusCounterNOK
+'...numberOfErrorVerifications'           verificationReport.statusCounterERROR
+```
+
+And errors are not merely counted, they are marked:
+
+```ts
+if (isNotOK(key, verifications) || isError(key, verifications)) { ... }
+    : COLORS.ERROR_FILL,
+if (isError(key, verifications)) { textColor: COLORS.ERROR_TEXT, fillColor: COLORS.ERROR_FILL }
+const stack = verification.errorStack ? errorStack(key, verifications).join('\n') : '';
+```
+
+## The three-state discipline, held
+
+| layer | true / false / nobody-looked |
+|---|---|
+| backend `catch (Throwable)` | publishes `VerificationResult.error`, round 27 |
+| frontend counters | three counters, none computed from the others |
+| PDF overview | four rows including `numberOfErrorVerifications` |
+| PDF row rendering | errors filled and coloured distinctly |
+| PDF detail | the error stack is printed |
+
+**An errored verification cannot appear as a success anywhere in this chain, and it cannot
+disappear from the report.**
+
+## What this round did not establish
+
+| claim | state |
+|---|---|
+| the error state survives backend → screen → PDF | **measured, by reading five points in the chain** |
+| the 25+ consistency services decide correctly | **unmeasured** |
+| a `NOK` cannot be reclassified as `OK` during aggregation | **unmeasured — aggregation happens in the backend publish path, not read** |
+| the translation keys exist for the error row | **unmeasured — `numberOfErrorVerifications` string was not checked** |
+
+**That last row is the kind of thing that would make a correct counter render as a blank row,
+and it is one grep away.** It is also the sort of defect this project has catalogued before: the
+value is right and the label is missing.
