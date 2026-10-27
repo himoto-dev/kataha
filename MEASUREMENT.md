@@ -8390,3 +8390,71 @@ construction, so a peer cannot present a version outside `[1.1, 1.3]`.
 
 **Another hypothesis closed by execution rather than by reading**, and closed cheaply: one example
 binary, twelve lines.
+
+# Phase 4 — round 11: kDrive's own test suite counted, while the build runs
+
+## The target landscape, narrowed by measurement
+
+Every remaining candidate was checked for a source scope, because a target I cannot read is a
+target I cannot audit from here:
+
+| programme | max | `application` scopes | GitHub source scope |
+|---|---|---|---|
+| Infomaniak kDrive | $7,000 | 2 | **2 — `desktop-kDrive` HIGH, `desktop-kChat` MEDIUM** |
+| ExpressVPN lightway | $2,500 | 1 | **2 — `lightway` HIGH, `wolfssl-rs` HIGH** |
+| Private Internet Access | $1,250 | 5 | 0 |
+| CyberGhost | $1,250 | 5 | 0 |
+| **IMOU** | $1,200 | **2, both web apps** | **0** |
+
+**Only two targets in the whole set publish source in scope.** IMOU's two `application` scopes are
+`https://app.easy4ipcloud.com` and `https://app-*.easy4ipcloud.com` — web applications wearing an
+`application` type, not desktop binaries.
+
+## kDrive's test suite, counted
+
+```text
+test files                     126
+files registering a suite       74
+CPPUNIT_TEST cases             674
+
+by area:
+  test/libsyncengine            46 files
+  test/server                   25 files
+  test/libcommonserver           5 files
+  test/mocks                     1 file
+```
+
+**674 test cases is a serious suite.** For comparison, lightway-core has 563.
+
+## The coverage question that matters
+
+A suite this size says the code is exercised. **It does not say the response parsers are tested
+against hostile responses**, which is the only thing that would matter for the surface I selected
+in round 8.
+
+```text
+files mentioning malformed / invalid json / bad response / unexpected field:  2
+  test/libsyncengine/update_detection/file_system_observer/testremotefilesystemobserverworker.cpp
+  test/server/comm/guicommchannel/testguicommchannel.cpp
+```
+
+**Two files out of 126.** That is a count, not a conclusion: a file can test hostile input without
+using any of those words, and this grep would miss it. **It is the right next question, not an
+answer.**
+
+## What is still running
+
+```text
+conan install --build=missing   26 processes, cache 5.7 GB, running > 20 minutes
+```
+
+Two cores are building the dependency graph from source. **This is the cost of the decision in
+round 10 and it is being paid in wall-clock time, not in measurements.**
+
+| claim | state |
+|---|---|
+| only two in-scope targets publish source | **measured across five programmes** |
+| kDrive has 674 test cases across 74 suites | **measured** |
+| two test files mention hostile-response vocabulary | **measured — a count, not a coverage claim** |
+| the response parsers are untested against hostile input | **unmeasured** |
+| the daemon builds on 2 cores | **unmeasured — still running** |
