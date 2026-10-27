@@ -8848,3 +8848,53 @@ which needs the Conan build.
 
 **Recorded now because the asymmetry is real and specific**, and because finding it took a shift
 from looking for missing bounds to looking for inconsistent decisions.
+
+## Round 16, correction: the asymmetry is deliberate
+
+**Round 16 recorded that `ConflictCmp` reads `c1.node()` and `c2.otherNode()` for the same
+comparison and called that an asymmetry. It is not one.**
+
+The construction site explains it:
+
+```cpp
+return Conflict(moveNode, correspondingMoveNode, ConflictType::MoveMoveSource);
+```
+
+**`Conflict` stores its first argument in `_node` and its second in `_otherNode`.** For a
+`MoveMoveSource` conflict the first argument is always the moved node and the second is always its
+correspondent — so `c1.node()` and `c2.otherNode()` both name *the moved node of their own
+conflict*, which is exactly the path the comparator needs.
+
+```cpp
+case ConflictType::MoveMoveSource:
+    path1 = c1.node()->moveOriginInfos().path();        // c1's moved node
+    path2 = c2.otherNode()->moveOriginInfos().path();   // c2's moved node
+```
+
+**Symmetric in meaning, asymmetric only in accessor.** The other branches use `localNode()` because
+they want the local side; this branch wants the moved side, and the moved side is not always
+`_node` — for `c2` it happens to be `_otherNode`.
+
+| claim in round 16 | truth |
+|---|---|
+| the comparator is asymmetric for `MoveMoveSource` | **true syntactically, false semantically** |
+| one branch may read the path of a node that is not the move source | **FALSE — both read the moved node** |
+| every other branch is symmetric | true, and they are symmetric for a different reason |
+
+## What this costs
+
+**Round 16 recorded a lead that does not exist.** It was written up as "a real and specific
+asymmetry" and it is neither. The cost is one round of a 200-round budget, and the correction is
+in this entry rather than in a quiet edit — the record keeps both.
+
+## The error, named
+
+**I read one function and inferred intent from its shape, without reading the constructor that
+gives its arguments meaning.** The accessors `node()` and `otherNode()` are positional, and their
+meaning depends entirely on what the caller passed. That is the same failure as round 8 —
+concluding a behaviour was absent from the absence of a name — with a different surface: **here the
+meaning was in a constructor three files away.**
+
+**Lesson 35:** when two arguments to a comparison are read through *different* accessors, the
+question is not "why different" but "what does each accessor mean for this type". Read the
+constructor before the comparator.

@@ -302,3 +302,11 @@ lessons:
     guard: tests/unit/test_webaudit.py
     recurrence: 1
     absorbed: true
+  - id: read-the-constructor-before-the-comparator
+    name: 比較関数より先にコンストラクタを読む
+    read: ConflictCmp が c1.node() と c2.otherNode() で異なるアクセサを使うのを見て「非対称なバグ」と報告したこと（第4期ラウンド16）
+    meant: Conflict(moveNode, correspondingMoveNode, ...) が第1引数を _node、第2引数を _otherNode に入れるため、両方とも「移動されたノード」を指していた。意味的には対称だった
+    countermeasure: 異なるアクセサで読まれた2引数を見たら「なぜ違うか」ではなく「この型にとって各アクセサは何を意味するか」を問う。位置引数の意味は呼び出し元が決める
+    guard: tests/unit/test_webaudit.py
+    recurrence: 1
+    absorbed: true
