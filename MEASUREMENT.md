@@ -7470,3 +7470,102 @@ UDP/DTLS, and the stream branch above it makes everything fatal, which is right 
 critical: Private Internet Access (4 scopes), CyberGhost (4 scopes), Infomaniak's GitHub source,
 and IMOU. **A fresh target with the same discipline is worth more than a seventh closed hypothesis
 on this one.**
+
+# Phase 3 — round 10: Infomaniak desktop-kDrive, chosen by measurement, and its first three checks
+
+## The selection, made on equal criteria rather than sequence
+
+| programme | max | app scopes | GitHub source scopes | DoS forbidden | HIGH critical |
+|---|---|---|---|---|---|
+| **Infomaniak** | **$7,000** | 2 | **2** | yes | **$3,500** |
+| Private Internet Access | $1,250 | 5 | 0 | yes | $1,250 |
+| CyberGhost | $1,250 | 5 | 0 | yes | $1,250 |
+| IMOU | $1,200 | 2 | 0 | yes | $1,200 |
+
+**All four forbid DoS. Only Infomaniak publishes source in scope.** It also pays nearly three times
+what the others pay for a critical.
+
+```text
+application  HIGH    https://github.com/Infomaniak/desktop-kDrive
+application  MEDIUM  https://github.com/Infomaniak/desktop-kChat
+```
+
+## The rule that governs how a finding must be shown
+
+> "Findings on desktop and mobile applications are eligible only if demonstrated **end to end on
+> the build currently distributed to users**. Local builds and standalone harnesses are legitimate
+> research starting points, but testing and demonstration [must be on the distributed build]."
+
+**Source reading is explicitly permitted as the starting point.** Demonstration is not.
+
+Also excluded up front, which saves a wasted round:
+
+> "absolute paths and directory traversal in symlinks … Only the link itself is synchronized, not
+> the targeted file content"
+
+## Precondition, counted
+
+```text
+src C++ (.cpp + .h)      853 files   113,687 lines
+Swift                      513 files
+C#                         214 files
+modules: libsyncengine, libcommonserver, libcommon, gui4, server, manualupdater
+```
+
+## Check 1 — the named pipe. Measured, then dismissed.
+
+`pipecommserver.cpp:200` creates the pipe with **`nullptr` security attributes**, and the file has
+**zero references to SECURITY, DACL or SID**. That looks like a finding until the next question is
+asked.
+
+```text
+runas / ShellExecute runas / requireAdministrator / highestAvailable   no matches anywhere
+CreateService / InstallService                                        no matches anywhere
+kDrive_launcher.bat:  start kDrive.exe  /  start kDrive_client.exe    no elevation
+```
+
+**Both ends of the pipe run as the invoking user.** A same-user process that connects to it gains
+nothing it did not already have. **There is no privilege boundary here to cross, so the default
+DACL is not a vulnerability.** The observation is recorded and carries no severity.
+
+## Check 2 — the update path. Measured, and it is correct.
+
+`osupdater_win.cpp` (70 lines) downloads, then:
+
+```cpp
+if (!verifyChecksum(filepath, versionInfo.downloadUrl, outMessage)) {
+    return false;
+}
+
+if (!DigitalSignatureChecker_win(filepath).isSignatureValid()) {
+    outMessage = QObject::tr("Installer verification failed. The file may be corrupted.");
+    return false;
+}
+
+QProcess::startDetached(program, QStringList{QStringLiteral("/S"), QStringLiteral("/launch")});
+```
+
+**Checksum *and* Authenticode signature, both, before the installer runs.** An unsigned or
+substituted installer cannot be launched by this path.
+
+| claim | state |
+|---|---|
+| the pipe has default security attributes | **measured** |
+| nothing in the repository elevates privilege | **measured — 4 patterns, 0 matches** |
+| therefore the DACL is not a boundary crossing | **measured** |
+| the updater verifies a checksum | **measured** |
+| the updater verifies an Authenticode signature | **measured** |
+| `DigitalSignatureChecker_win` itself is correct | **unmeasured — not read** |
+| `verifyChecksum` fetches the expected hash securely | **unmeasured — not read** |
+| the sync engine is sound | **unmeasured — 113k lines, not read** |
+
+## Where the search goes next
+
+**Two checks, two defences found.** The remaining surface is the sync engine itself: 113,687 lines
+that parse server responses and write to the local filesystem. **That is where an attacker-controlled
+or compromised server meets a local path**, and it is the only part of this target where the
+inputs are not under the user's control.
+
+**Path handling is partly excluded by the rules** (symlinks), which narrows it further: what
+remains is the interpretation of server-supplied names and metadata, and the operations built
+from them.
