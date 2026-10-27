@@ -8458,3 +8458,91 @@ round 10 and it is being paid in wall-clock time, not in measurements.**
 | two test files mention hostile-response vocabulary | **measured — a count, not a coverage claim** |
 | the response parsers are untested against hostile input | **unmeasured** |
 | the daemon builds on 2 cores | **unmeasured — still running** |
+
+# Phase 4 — round 12: the real response parser is a hand-written CSV state machine
+
+## What the tests revealed
+
+`testremotefilesystemobserverworker.cpp:400` builds a response by hand:
+
+```cpp
+ss << "id,parent_id,name,type,size,created_at,last_modified_at,can_write,is_link\n"
+   << csvBody << "\n" << endOfFileDelimiter;
+```
+
+**kDrive does not parse JSON for the full file listing. It parses CSV.** I had been looking at the
+JSON translator path for four rounds; the bulk listing goes through
+`listing/remotesnapshotitemhandler.cpp`, a hand-written state machine.
+
+## The surface, and why it matters more than what I was reading
+
+```text
+src/libsyncengine/jobs/network/kDrive_API/listing/
+  remotesnapshotitemhandler.cpp     the CSV field state machine
+  csvfullfilelistwithcursorjob.cpp  the job that feeds it
+```
+
+| property | JSON path (what I read) | CSV path (this) |
+|---|---|---|
+| parser | Poco library | **hand-written state machine** |
+| quoted values | library's problem | **ours** |
+| embedded newlines | library's problem | **ours — the code explicitly handles them** |
+| escape sequences | library's problem | **ours** |
+| input source | kDrive server | **kDrive server** |
+
+**Hand-written CSV is where quoting bugs live**, and this one handles the two hard cases: a name
+wrapped in double quotes may contain a line return, and `""` inside a quoted name is an escape.
+
+## What the parser does, read in full
+
+```cpp
+for (const char c: line) {
+    if (state.readingDoubleQuotedValue && state.prevCharDoubleQuotes) {
+        if (c != ',' && c != '"') {
+            state.index = CsvIndexId;   // force the index back so the item is rejected
+            state.readingDoubleQuotedValue = false;
+            LOG_WARN(...); return;
+        }
+    }
+    if (c == ',' && (!state.readingDoubleQuotedValue || state.prevCharDoubleQuotes)) { ... }
+    else if (c == '"') {
+        if (state.index != CsvIndexName) { ... return; }   // quotes only in the name column
+        ++state.doubleQuoteCount;
+        ...
+    }
+}
+```
+
+Defences that are present and deliberate:
+
+| defence | where |
+|---|---|
+| quotes rejected outside the name column | `if (state.index != CsvIndexName)` |
+| a closing quote must be followed by `,` or `"` | the `prevCharDoubleQuotes` branch |
+| a truncated item is rejected | `if (state.index < CsvIndexEnd - 1) { ignore = true; }` |
+| numeric fields are parsed with exception handling | `std::stoll` inside `try`/`catch` for `invalid_argument` and `out_of_range` |
+| a line containing `\"` is ignored wholesale | `if (line.find(R"(\")") != npos)` |
+
+**This is not naive `split(',')`.** Someone thought about quoting, embedded newlines and numeric
+conversion.
+
+## The questions this opens, which the previous rounds could not ask
+
+1. **The `\"` check happens after `readRemoteSnapshotItemFields` has already mutated `item`.** A line
+   with an escaped quote is parsed first, then discarded — so a partially-populated item exists
+   momentarily. Does anything read it before the `ignore` flag is honoured?
+2. **`state.doubleQuoteCount` is incremented but its use was not read to the end.** An unbalanced
+   quote count across lines may or may not reset.
+3. **`getItem` returns `true` with `ignore = true` for malformed lines.** The caller's handling of
+   `ignore` was seen once, in a test, and replicated — not verified in production code.
+
+| claim | state |
+|---|---|
+| the full listing is CSV, not JSON | **measured** |
+| the CSV parser is hand-written | **measured** |
+| it handles quoting, embedded newlines and escapes | **measured, read in full** |
+| its quote handling is correct | **unmeasured — needs execution** |
+| a malformed line can leave a partially-parsed item reachable | **unmeasured — the hypothesis for next round** |
+
+**This is the first surface in twelve rounds where I have a specific, executable hypothesis about
+server-controlled input reaching a filesystem-affecting object.**
