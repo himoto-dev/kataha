@@ -67,3 +67,23 @@ def verify_schnorr(p: int, q: int, g: int, y: int, e: int, z: int, iaux=()) -> b
                         ("vector", [("string", s) for s in iaux])])
     digest = recursive_hash([f, ("integer", y), ("integer", c_prime), h_aux])
     return e == int.from_bytes(digest, "big") % q
+
+
+def verify_exponentiation(p: int, q: int, bases, ys, e: int, z: int, iaux=()) -> bool:
+    """VerifyExponentiation, algorithm 10.9.
+
+    The generalisation of VerifySchnorr to a vector of bases: one secret exponent,
+    many exponentiations. The only structural difference is that f carries g as a
+    vector, and that y and c' are vectors of group elements.
+    """
+    c_prime = [(pow(g, z, p) * pow(pow(y, q - 1, p), e % q, p)) % p
+               for g, y in zip(bases, ys)]
+    f = ("vector", [("integer", p), ("integer", q),
+                   ("vector", [("integer", g) for g in bases])])
+    h_aux = ("vector", [("string", "ExponentiationProof"),
+                        ("vector", [("string", s) for s in iaux])])
+    digest = recursive_hash([f,
+                            ("vector", [("integer", y) for y in ys]),
+                            ("vector", [("integer", x) for x in c_prime]),
+                            h_aux])
+    return e == int.from_bytes(digest, "big") % q

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from kataha.services.evoting_ref import recursive_hash, verify_schnorr
+from kataha.services.evoting_ref import recursive_hash, verify_exponentiation, verify_schnorr
 
 REPO = Path("_cp")
 VECTORS = REPO / "src" / "test" / "resources"
@@ -59,3 +59,19 @@ def test_a_tampered_proof_does_not_verify():
         inp["additional_information"],
     )
     assert ok is False
+
+
+def test_every_exponentiation_vector_matches():
+    cases = json.loads((VECTORS / "zeroknowledgeproofs" / "verify-exponentiation.json")
+                       .read_text(encoding="utf-8"))
+    assert len(cases) == 3
+    for case in cases:
+        ctx, inp = case["context"], case["input"]
+        ok = verify_exponentiation(
+            _b64i(ctx["p"]), _b64i(ctx["q"]),
+            [_b64i(x) for x in inp["bases"]],
+            [_b64i(x) for x in inp["statement"]],
+            _b64i(inp["proof"]["e"]), _b64i(inp["proof"]["z"]),
+            inp["additional_information"],
+        )
+        assert ok is (case["output"]["verif_result"] == "true"), case["description"]

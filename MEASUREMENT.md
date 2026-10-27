@@ -5756,3 +5756,68 @@ verifier from a rubber stamp. It passes.
 **Specification, vector and Java now agree by three separate routes.** That is a stronger
 position than any earlier round on this target, and it still contains no finding — which is the
 honest shape of a well-built system examined carefully.
+
+# Phase 2 — round 18: the exponentiation proof verifies too, including the 7-base case
+
+A second zero-knowledge algorithm, built on the same validated RecursiveHash.
+
+## What {"verify-exponentiation.json"} contains
+
+```text
+cases                 3
+3072-verify-exponentiation-1   bases 1   iaux 1
+3072-verify-exponentiation-2   bases 2   iaux 2
+3072-verify-exponentiation-7   bases 7   iaux 2
+```
+
+The proof generalises Schnorr: one secret exponent `x`, many exponentiations `y_i = g_i^x`.
+
+## The implementation is Schnorr with two changes
+
+```python
+c' = [g_i^z · y_i^(−e)]                    # per base, not one
+f  = (p, q, (g_0, …, g_{n−1}))            # g is a vector
+haux = ("ExponentiationProof", iaux)
+e' = RecursiveHash(f, y, c', haux) mod q  # y and c' are vectors
+```
+
+**Specification §10.4 says exactly why**: the phi-function maps `x` to a *vector* of
+exponentiations, so the group operation becomes componentwise and the ``⋆`` operation stays
+addition mod q.
+
+## Result
+
+```text
+3072-verify-exponentiation-1   got True  expected true   bases 1
+3072-verify-exponentiation-2   got True  expected true   bases 2
+3072-verify-exponentiation-7   got True  expected true   bases 7
+```
+
+**3 of 3.** The 7-base case is the one that would catch a vector-encoding mistake — a single
+element passed where a vector belongs produces a digest that verifies nothing, which is exactly
+how round 16 failed.
+
+## Two algorithms now cross-validated
+
+| algorithm | vectors | result |
+|---|---|---|
+| RecursiveHash 5.5 | 7 | **7 of 7** |
+| VerifySchnorr 10.3 | 1 | **1 of 1**, and `e+1` rejected |
+| VerifyExponentiation 10.9 | 3 | **3 of 3** |
+
+**Eleven published conformance vectors, eleven matches, from implementations written from the
+specification's prose.** `kataha/services/evoting_ref.py` and `tests/unit/test_evoting_ref.py`
+carry them.
+
+## Still no finding, and that is the finding
+
+Two of the four zero-knowledge proofs in this library, plus the hash they all depend on, agree
+with their specification and with the shipped vectors. **The remaining two are Decryption Proof
+and Plaintext Equality Proof** — 31 KB and 11 KB of vectors, not yet touched.
+
+| claim | state |
+|---|---|
+| the spec's Schnorr and Exponentiation vectors verify | **measured, 4 of 4** |
+| the Java produces the same digests | **not executed** |
+| Decryption and Plaintext Equality are faithful | **unmeasured** |
+| this library contains a defect | **unmeasured, and 11 vectors say nothing either way** |
