@@ -13700,3 +13700,56 @@ becomes a reader of everything.
 
 > every external tool is invoked as an **argv list**, never a shell string, and the values handed to it are
 > either fixed literals, config-derived, or taken from a **signed claim** the requester cannot choose.
+
+## Round 96: the control-plane specs are clean, and the candidate that remains is not reportable
+
+**Refutation condition: "if every operation derives its target resource from the path and every sibling group declares
+the same authorisation parameters, this pattern produces nothing."** → **it produces nothing confirmed.**
+
+```text
+stable API versions          15   (2017-04-18 .. 2026-09-01)
+latest spec                  87 paths, 145 operations
+same-path sibling groups     26
+resolved non-body parameter gaps  0
+security                        global azure_auth / user_impersonation, no per-operation override
+```
+
+**Every spec fetched from `raw.githubusercontent.com`. No Azure endpoint contacted.**
+
+**Pattern 2 is empty.** 26 sibling groups, **zero** where one operation lacks an authorisation parameter its
+siblings declare. **That is the same result as the SDK's generated validators: the contract is consistent.**
+
+## The one candidate, and why it is not a finding
+
+```text
+PUT   Accounts_Create   spec lines 1605-39
+PATCH Accounts_Update   spec lines 1699-34
+  both reference #/definitions/Account
+AccountProperties.userOwnedStorage  lines 9768-77
+  array of UserOwnedStorage, keyed by resourceId,
+  described "Full resource id of a Microsoft.Storage resource"
+amlWorkspace likewise carries a linked AML resourceId
+```
+
+**These are resource ids the caller supplies in the body, and they are not the request's target** — the target
+comes from `/accounts/{accountName}` in the path. **So the question is whether the backend verifies that the caller
+may bind that linked resource.**
+
+**And the spec cannot answer it.** An OpenAPI document describes the contract, not the authorisation behind it. **A
+resource id in a body is not a vulnerability; it is a field that requires a backend check nobody can read from
+here.**
+
+**Recording it as a candidate for backend review is the honest ceiling.** Calling it a finding would be claiming
+an impact I did not measure.
+
+| claim | state |
+|---|---|
+| the control plane has 145 operations across 15 versions | **measured-true** |
+| an operation omits an authorisation parameter its siblings declare | **measured-false — 0 of 26 groups** |
+| authorisation is declared globally, not per operation | **measured-true** |
+| `userOwnedStorage` carries a caller-supplied linked resource id | **measured-true** |
+| the backend fails to verify the caller may bind it | **unmeasured — and unmeasurable from a spec** |
+| this is reportable | **measured-false — contract-level observation only** |
+
+**This is the shape of the whole Azure attempt so far:** the published contract is consistent, the shipped code is
+generated and thorough, and **every remaining question needs a live tenant to answer.**
