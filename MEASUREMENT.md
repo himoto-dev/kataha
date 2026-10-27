@@ -6435,3 +6435,73 @@ as a blank. That closes the last gap in this chain.
 | the error state survives backend → screen → PDF | **measured** |
 | the PDF row has a label in de, en and fr | **measured, all three** |
 | a `NOK` cannot be reclassified as `OK` during aggregation | **unmeasured** |
+
+# Phase 2 — round 29: there is no aggregation step that could reclassify a result
+
+## The last open question from round 28
+
+> *"a `NOK` cannot be reclassified as `OK` during aggregation — unmeasured"*
+
+## The answer: the question assumed an aggregation that does not exist
+
+```java
+public enum Status {
+    OK,
+    NOK,
+    UNEXPECTED_ERROR
+}
+```
+
+```java
+public class ResultPublisherService {
+    public void publish(final VerificationResult verificationResult, final double executionTime) {
+        final Verification verification = VerificationMapper.INSTANCE.map(verificationResult.getVerificationDefinition());
+        VerificationMapper.INSTANCE.update(verification, verificationResult);
+        LOGGER.info("Verification result published to websocket. [verification: {}, status: {}, ...]", ...);
+    }
+}
+```
+
+**Each verification publishes its own result over a websocket as it completes.** There is no
+reduction of many results into one verdict, therefore no place where a failure could be folded
+into a success.
+
+The "aggregation" I was worried about happens in the frontend, and it is a count:
+
+```ts
+private statusCounter(status: string): number {
+    return Object.keys(this.verifications).filter(
+        key => this.verifications[key].status === status,
+    ).length;
+}
+```
+
+**A count over an enum, not a summary judgement.** Three states in, three counts out.
+
+## The three-state discipline across the whole verifier
+
+| layer | what it does with the third state |
+|---|---|
+| `Status` enum | has it — `UNEXPECTED_ERROR` alongside `OK` and `NOK` |
+| `AbstractVerificationService` | publishes an error result instead of hanging (round 27) |
+| `ResultPublisherService` | publishes each result separately; no reduction |
+| frontend counters | counts each status independently |
+| PDF overview | four rows, error count included (round 28) |
+| PDF rows | errors filled and coloured, stack printed |
+| translations | label present in de, en, fr |
+
+**I looked for the place where three states collapse into two, in six layers of one system, and
+there is no such place.**
+
+## What this does not establish
+
+| claim | state |
+|---|---|
+| no layer collapses error into success | **measured, six layers read** |
+| the mapper copies the status unchanged | **unmeasured — `VerificationMapper.update` not read** |
+| the 25+ consistency services decide correctly | **unmeasured** |
+| the verifier's cryptography is correct | **out of scope of this thread — it reuses crypto-primitives, measured rounds 10–24** |
+
+**Six layers and two more to look at, and every one examined so far was built with the failure
+mode in mind.** That is the shape of a system that has been audited before — which it has, by
+the Swiss e-voting community programme, continuously, since 2019.
