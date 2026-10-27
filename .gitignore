@@ -301,3 +301,6 @@ _probe_models.py
 _pm.py
 _pm2.py
 _prov.py
+_scope.py
+ipc_srv.cpp
+_logaudit/
