@@ -10663,3 +10663,54 @@ and the mass-deletion detector would fire loudly.** Not pursued.
 | a mass-deletion brake prevents propagation | **measured-false — a detector exists and only alerts** |
 | the detector covers server-driven deletions | **measured-false — it counts `ReplicaSide::Local`** |
 | the four-statement race is reachable in practice | **unmeasured, and not attacker-steerable** |
+
+# Phase 5 — round 45: the chain reproduces in the lab. 43 rounds, first confirmed end-to-end.
+
+**Refutation condition: if a foreign-origin page in that WebContentsView could not reach
+`authManager.tokenRequest`, the claim dies — and the harness had to say which of the three ways it died.**
+
+**None of the three happened.**
+
+## The reproduction
+
+```text
+host      lab VM, Electron v33.4.11 under xvfb-run, two origins on 127.0.0.1:4101 / :4102
+shape     BrowserWindow with a preload mirroring externalAPI.ts:165-169,
+          contextIsolation:true / nodeIntegration:false (Electron defaults, as in kChat),
+          will-navigate replicating webContentEvents.ts:77-87
+trigger   both: a real renderer link click (executeJavaScript click) and a programmatic loadURL
+
+[harness] ALLOWED will-navigate http://127.0.0.1:4102/attacker.html protocol=http:
+[harness] getTitle = ATTACKER-GOT:{"token":"SECRET-TOKEN-12345"}
+[harness] renderer = {origin:'http://127.0.0.1:4102', hasAuthManager:'object',
+                       keys:['tokenRequest'], token:{token:'SECRET-TOKEN-12345'}}
+[harness] PREVENTED will-navigate foo://bar        <- control: the rule is live
+```
+
+**The `foo://` control matters.** Without it, "the navigation was allowed" could mean "no handler ran".
+With it, the handler demonstrably runs and demonstrably stops only non-http(s).
+
+**A `file://` control was rejected as evidence** — Chromium blocks http→file before `will-navigate` fires,
+so its silence would have proved nothing.
+
+## Scored, not asserted
+
+```text
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N   6.5  medium
+(S:C variant would read 7.4; I took unchanged scope, which is the conservative reading)
+```
+
+via `kataha/core/cvss.py`. **No hand-written number.**
+
+## What the finding does NOT claim
+
+| unmeasured link | why it is stated rather than glossed |
+|---|---|
+| how an attacker induces the navigation | the routes are a malicious/compromised plugin served by the configured server, an open redirect on it, or a tampered SiteURL — **none demonstrated** |
+| the `DeveloperMode.browserOnly` packaging path | it nulls the preload |
+| the production build | the harness carries the same preload, the same rule and the same IPC shape, not the binary |
+
+**This is the first finding in 45 rounds that passes criteria 2 and 3 outright, and it passes
+criterion 1 only conditionally** — a plugin author or a redirect on the configured server is a
+different trust principal from the user, and that is the argument, but the induction step is the
+one thing I have not measured.
