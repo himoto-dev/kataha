@@ -5994,3 +5994,53 @@ would need the Java harness, which still will not start (`GroupTestData` builds 
 Two hundred rounds in, this project can verify that the system accepts what it should accept.
 **It still cannot test that the system rejects what it should reject**, and for a voting system
 that is the half that decides whether a proof means anything.
+
+# Phase 2 — round 22: the harness runs, and 110 zero-knowledge tests pass
+
+## The unlock was an environment variable
+
+Rounds 12, 13 and 16 all failed to start the library's own tests. The chain:
+
+```text
+round 12  hash-generator-maven-plugin not in Central   -> strip the plugin from a copy of pom.xml
+          enforcer demands JDK 25.0.4.1 / Maven 3.9.11 -> -Denforcer.skip=true
+round 13  InaccessibleObjectException                   -> --add-opens ...test.tools=ALL-UNNAMED
+          IllegalArgumentException: |p| got 4, expected 3072
+round 22  the pom sets SECURITY_LEVEL under <environmentVariables>, not <systemPropertyVariables>
+```
+
+**Four layers, and the last one was not a flag but an environment variable:**
+
+```
+$env:SECURITY_LEVEL = 'TESTING_ONLY'
+```
+
+The library ships a security level called `TESTING_ONLY` precisely so that its test groups
+(4-bit `p`, 5-bit `q`) are legal. Everything I had tried passed it as `-D`, which Maven turns
+into a system property — and the code reads the environment.
+
+## What runs now
+
+```text
+SchnorrProofServiceTest            9 tests   9 successful
+internal.zeroknowledgeproofs     110 tests  110 successful, 0 failed
+```
+
+**One hundred and ten of the library's own tests, passing.**
+
+## What that closes and what it does not
+
+| claim | state |
+|---|---|
+| the library's ZK test suite runs on this machine | **measured, 110 tests** |
+| all 110 pass | **measured, 0 failures** |
+| an independent implementation matches 16 published vectors | **measured, round 20** |
+| the Java produces the same digests as my Python | **still not compared directly** |
+| the suite includes rejection tests | **not yet counted** |
+
+**Rounds 12 through 21 spent ten rounds reaching a harness that was three flags and one
+environment variable away.** The flags were found by reading the pom; the variable was found by
+reading it again after assuming twice.
+
+**The lesson is the one this project keeps relearning: the obstacle was in the configuration, and
+I was looking in the code.**
