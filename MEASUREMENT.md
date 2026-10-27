@@ -4796,3 +4796,54 @@ status as the exclusion module had in round 147: present, and not enforcing anyt
 **The last two matter.** This round searched `filename:.env`, which is one pattern. Credentials
 in `config.py`, `docker-compose.yml`, or a test fixture were not looked for, and the population
 that would contain them is every file in 1,000+ public repositories.
+
+# Phase 2 — round 4: the guard is wired, and two test fixtures were lying
+
+`looks_like_placeholder` is now called inside `scan_secrets`, on both the matched value and the
+whole line it came from.
+
+## What wiring it exposed
+
+Two existing tests failed immediately:
+
+```python
+test_webaudit.py:78       body="sk_live_" + "a" * 24
+test_browser_keys.py:7    KEY = "AIza" + "a" * 35
+```
+
+**Both fixtures were a prefix followed by one repeated character.** The guard rejects runs of six
+or more identical characters, so it rejected them — correctly.
+
+A real `sk_live_` key and a real `AIza` key carry entropy; a string of twenty-four `a`s carries
+none. **The tests had never needed entropy because the rule only ever checked the prefix.** They
+were asserting that a shape matches a shape, which is exactly the property that produced two
+false positives in 108 files.
+
+Both fixtures were replaced with realistic values and the suite passes.
+
+### What that says about the earlier 108-file scan
+
+The two candidates it produced — `ghp_xxxx...` and `-----BEGIN RSA PRIVATE KEY-----\###...` —
+would have been rejected by the guard. **But so would any fixture-based test of that rule**, which
+is why the defect survived: nothing in the suite could have caught it, because nothing in the
+suite contained a realistic placeholder.
+
+## Two tests now pin the behaviour
+
+```python
+def test_a_placeholder_is_not_reported_by_scan_secrets():   # ghp_xxxx -> []
+def test_a_real_shaped_key_is_still_reported():             # AIzaSy... -> one candidate
+```
+
+## Where direction C stands
+
+| | |
+|---|---|
+| .env-shaped files scanned | 108 |
+| candidates before the guard | 2 |
+| candidates after the guard | **0** |
+| files searched by content rather than filename | **0** |
+
+**The last row is the open question.** Every search so far used `filename:`, which assumes the
+secret lives in a file whose name announces it. `config.py`, `settings.yaml` and a hundred test
+fixtures do not.

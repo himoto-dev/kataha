@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from kataha.services.webaudit import Observation, scan_secrets
 
-KEY = "AIza" + "a" * 35
+KEY = "AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is"
 
 
 def _obs(body):

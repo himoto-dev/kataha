@@ -22,3 +22,17 @@ def test_an_example_word_is_a_placeholder():
 def test_a_real_looking_key_is_not_a_placeholder():
     # Real keys have no filler word and no run of six identical characters.
     assert not looks_like_placeholder("google_api_key: AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is")
+
+
+def test_a_placeholder_is_not_reported_by_scan_secrets():
+    from kataha.services.webaudit import Observation, scan_secrets
+    body = 'GITHUB_TOKEN="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"'
+    obs = Observation(url="u", status=200, headers={}, body=body)
+    assert scan_secrets(obs) == []
+
+
+def test_a_real_shaped_key_is_still_reported():
+    from kataha.services.webaudit import Observation, scan_secrets
+    body = "const k = \"AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is\";"
+    obs = Observation(url="u", status=200, headers={}, body=body)
+    assert len(scan_secrets(obs)) == 1

@@ -75,7 +75,7 @@ def test_private_key_is_critical():
 
 
 def test_stripe_and_slack_shapes_are_flagged():
-    obs = _obs(body="sk_live_" + "a" * 24 + " xoxb-1234567890-abcdef")
+    obs = _obs(body="sk_live_" + "51Hkq8Zr2WmNvB4tYpLc9XdE" + " xoxb-1234567890-abcdef")
     kinds = {c.title.split()[0] for c in scan_secrets(obs)}
     assert "stripe_secret" in kinds
     assert "slack_token" in kinds

@@ -123,6 +123,14 @@ def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
             value = m.group(0)
             if name in ("google_api_key", "recaptcha_site_key") and _is_browser_key(text, m.start()):
                 continue
+            # A matched shape is not a matched secret. 108 public .env files
+            # produced two ghp_/private-key matches and both were stand-ins.
+            if looks_like_placeholder(value):
+                continue
+            _ls = text.rfind(chr(10), 0, m.start()) + 1
+            _le = text.find(chr(10), m.end())
+            if looks_like_placeholder(text[_ls:_le if _le > 0 else len(text)]):
+                continue
             redacted = _redact(value)
             out.append(
                 WebCandidate(
