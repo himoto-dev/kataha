@@ -6809,3 +6809,80 @@ the definition of a target worth auditing.
 direction without warning.** A programme that restricts analysis to named researchers, or forbids
 client-side testing, would make everything above moot. **Read the policy before touching the
 software.**
+
+# Phase 3 — round 2: Kiteworks is technically open and economically dead
+
+## The policy, read before touching anything
+
+```text
+public                       True      no named-researcher restriction
+bounty                       True
+report_submission_cost       5
+account_access               a hosted test environment at ywh-kw-public.bounty.kiteworks.dev,
+                             sign-up with a YesWeHack alias, no admin access
+out_of_scope                 only the listed targets are in scope; unlisted ones pay nothing
+```
+
+**Nothing in the rules forbids client-side or desktop testing.** The direction was open.
+
+## The measurement that closed it
+
+Every scope carries an `asset_value`, and the programme publishes a reward grid per tier:
+
+```text
+VERY_LOW   low $50    medium $100   high $300    critical $500
+LOW        low $500   medium $1000  high $3000   critical $10000
+MEDIUM     low $500   medium $2500  high $8000   critical $17500
+HIGH       low $500   medium $3000  high $10000  critical $25000
+CRITICAL   low $0     medium $0     high $0      critical $50000
+```
+
+And the four desktop scopes:
+
+```text
+Kiteworks for Desktop            VERY_LOW
+Kiteworks Desktop Client 2.0     VERY_LOW
+Kiteworks for Outlook Desktop    VERY_LOW
+Kiteworks for Office Desktop     VERY_LOW
+Kiteworks Core (web)             HIGH
+```
+
+**A critical remote code execution in the Outlook plug-in pays $500. A critical in the web
+application pays $25,000. Fifty to one, in favour of the web application.**
+
+**YG's rule is 「報酬がないものはいらない」, and $500 for native-code RCE does not clear it.**
+
+## The corrected survey: all 54 bounty programmes, exact scope type
+
+```text
+true `application`-type scopes (not `web-application`)     19
+asset value distribution   CRITICAL 1, HIGH 12, MEDIUM 2, VERY_LOW 4
+```
+
+| tier | critical reward | programme | scope |
+|---|---|---|---|
+| CRITICAL | $10,000 | TeamViewer | `https://www.teamviewer.com` — the download page, not the client |
+| HIGH | $3,500 | Infomaniak | `https://github.com/Infomaniak…` — source |
+| **HIGH** | **$2,500** | **ExpressVPN** | **`Any Applications under https://github.com/ExpressVPN…`** |
+| HIGH | $1,250 | Private Internet Access ×4 | `Applications/Extensions un…` |
+| HIGH | $1,250 | CyberGhost ×4 | `Applications/Extensions un…` |
+| HIGH | $1,200 | IMOU | app/easy4ipcloud |
+| VERY_LOW | $500 | Kiteworks ×4 | the desktop clients |
+
+## What that changes
+
+**ExpressVPN's desktop scope points at a GitHub organisation — and `expressvpn/lightway` was
+already cloned and read in phase 2 round 9:** 156 Rust files, 39,391 lines, one `unsafe` block
+(`gso.rs:76`, guarded with length and alignment checks), 64 panics mostly under `#[cfg(test)]`,
+and two `unreachable!()` arms that cannot fire.
+
+**That was a precondition count, not an audit** — I wrote so at the time. Now it is a HIGH-value
+asset worth $2,500 for a critical, with source available and already on disk.
+
+| claim | state |
+|---|---|
+| Kiteworks permits desktop testing | **measured** |
+| Kiteworks pays $500 for a critical desktop bug | **measured, from its own grid** |
+| 19 desktop application scopes exist across 54 bounty programmes | **measured, exact type match** |
+| ExpressVPN's desktop scope is HIGH at $2,500 | **measured** |
+| lightway's 39k lines have been audited | **FALSE — only counted, phase 2 round 9** |
