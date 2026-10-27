@@ -41,3 +41,6 @@ Thumbs.db
 /*.txt
 /*.logbugcrowd_session.json
 *_session.json
+
+# cloned in-scope source, not part of this repository
+_lw/
