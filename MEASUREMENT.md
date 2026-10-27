@@ -11600,3 +11600,96 @@ of a *non-predefined* server the user added themselves.
 
 **Recorded because I had flagged it as a caveat and it turned out not to constrain the attacker.** Leaving the
 caveat standing would have understated the finding in the record while overstating my own caution.
+
+## Round 65: the notification URL goes back to the page, not to the OS
+
+**Refutation condition: "dead only if the click ignores the supplied URL, or validates it against a configured
+server."** → **it does neither — and it also does not open it.**
+
+```text
+externalAPI.ts:109-110   sendNotification passes url unchanged to NOTIFY_MENTION
+            :277-280     the legacy dispatch-notification type does the same
+intercom.ts:103-105      handler preserves the argument
+notifications/index.ts:54 displayMention receives it; :58-89 checks support/DND/view/permission
+        :94-108          on click: focus the view, then webContents.send(NOTIFICATION_CLICKED, channelId, teamId, url)
+externalAPI.ts:383-396   relays it back to the page as a postMessage, targetOrigin window.location.origin
+```
+
+**No `shell.openExternal`, no `loadURL`, no navigation.** The click handler focuses a view and returns the URL to
+the page that supplied it — which is where it came from.
+
+**The delegation refused to over-claim and that is the right call:** it reported that no scheme is accepted
+because no primitive is invoked, rather than inferring `file://` or `smb://` from the presence of an
+unvalidated URL. **An unvalidated URL with no consumer is not a vulnerability; it is a smell.**
+
+| claim | state |
+|---|---|
+| the URL reaches the click handler unvalidated | **measured-true** |
+| the click handler opens it | **measured-false** |
+| it reaches any navigation or shell primitive | **measured-false in this path** |
+| page-side code reacts to the echoed message | **unmeasured, and no app-side listener exists** |
+| `CALLS_LINK_CLICK` drops non-configured absolute URLs | **measured-true — the contrast that makes the above credible** |
+
+**Hardening note 14: the echo is harmless today and would become a primitive the day a consumer is added.**
+
+## Round 66: 20 openExternal sites counted, and the one that needs no prompt needs a scheme already allowed
+
+**Refutation condition: "dead if every `openExternal` argument is a constant or a validated configured URL."**
+→ **false: `webContentEvents.ts:259` and `allowProtocolDialog.ts:49` take page-supplied URLs.**
+
+```text
+20 call sites in src/main (+1 re-export), ranked by page reachability:
+  1  webContentEvents.ts:259   "If all else fails, just open externally"   <- page-supplied URL
+     webContentEvents.ts:140,147,153,160,259, pluginsPopUps.ts:94        details.url / url
+  2  allowProtocolDialog.ts:49 opens WITHOUT a dialog when the scheme is already allowed
+  3  allowProtocolDialog.ts:80,84 opens after the user clicks Yes
+  4-10 constants, config values, or scheme-allowlisted (kmeetCallWindow.ts:143 http/https/mailto)
+```
+
+**The gate is a scheme allowlist, not an origin check:** `allowedProtocols` is seeded with `http:`, `https:`
+and `buildConfig.allowedProtocols`, plus anything the user ever ticked "save as allowed".
+
+**So what a page can do with no prompt:** open an `http(s)` URL in the user's browser. **What it cannot do:**
+open `file://` or a UNC path — those are not in the default set and reach the confirmation dialog at `:80/:84`,
+which needs a click.
+
+| claim | state |
+|---|---|
+| `openExternal`/`openPath` call sites in `src/main` | **measured-true — 20** |
+| every argument is constant or validated config | **measured-false** |
+| a page can cause an open with no dialog | **measured-true — for a scheme already allowed** |
+| a page can open `file://` or a UNC path with no interaction | **measured-false — not in the default set** |
+| `kmeetCallWindow` allows an arbitrary scheme | **measured-false — whitelist at `:143`** |
+
+**Not a finding. Hardening note 15: the no-prompt path is decided by a scheme string, so every entry ever
+added to `allowedProtocols` becomes a silent capability for any page in the view.**
+
+## Round 67: the four reports get an index, because their relationship is part of the finding
+
+**`kataha/knowledge/submissions/INDEX.md`** — one page that states the filing order and why.
+
+**The reason it is needed:** report 2 is the 8.8, and it opens with a precondition supplied by report 1.
+A triager handed the severe report alone will ask "how does an attacker get a page into the view?" and
+close it. The index answers that before they ask, and names the filing order:
+
+```text
+1  view-foreign-origin-token            6.5   the precondition
+2  update-teams-server-injection-rce    8.8   the severe one, depends on 1
+3  calls-widget-redirect-token          6.5   independent window, own fix
+4  desktop-sources-screen-capture       6.5   same precondition as 1, different harm
+```
+
+**And it carries the limits in one place** so no single document has to repeat them: no vendor traffic,
+the packaged app was never run, the screen-capture permission path is unmeasured, and two links of report 2
+are source-only.
+
+| claim | state |
+|---|---|
+| the four reports are four distinct defects | **measured-true — different files, controls and fixes** |
+| one report supplies the precondition of two others | **measured-true** |
+| the filing order is stated | **measured-true — INDEX.md** |
+| the limits appear in every document and in the index | **measured-true** |
+
+**A note on why I did not merge them:** merging would produce one 9-page report where the 8.8 is buried
+among three 6.5s, and it would make the widget finding look like a duplicate of the view finding. **Four
+reports plus an index preserves each defect's own fix.**
