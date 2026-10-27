@@ -7376,3 +7376,97 @@ to be wrong. **In every case the defence was present and deliberate.**
 That is not a reason to stop — it is a reason to change what I am looking for. **The remaining
 question is not "is there a missing check" but "is there a check that is present and wrong"** —
 a logic error in a place that looks defended. Those do not show up by reading for absence.
+
+# Phase 3 — round 9: what the tests claim, and one property they do not
+
+## The hypothesis I had to kill first
+
+`connection.rs` is 3,070 lines with 12 test attributes — the thinnest ratio in the crate. **The
+obvious conclusion is "the state machine is untested".**
+
+**That conclusion would have been wrong, and round 23 of phase 2 is the reason I checked.**
+
+```text
+unit tests inside lightway-core src      504
+integration tests in tests/*.rs           42   (28 of them in tests/connection.rs, 1,158 lines)
+total                                    546
+```
+
+And of the 12 in `connection.rs`, 9 test one subsystem — the expresslane degradation strikes
+(`consecutive_bad_windows_degrade`, `good_window_drains_one_strike`, `strikes_saturate_instead_of_wrapping`, …). The state machine is exercised in `tests/connection.rs` instead.
+
+**A file with few inline tests is not a file with few tests.**
+
+## What the 28 integration tests claim
+
+```text
+test_datagram_connection / test_stream_connection          the happy path, both transports
+test_datagram_connection_versioned_token                   auth variants
+test_stream_connection_versioned_token
+inside_pkt_codec_stall_triggers_codec_downgrade            failure handling
+zero_stats_readings_degrade_as_total_loss                  degradation
+failed_local_readings_skip_briefly_then_degrade
+peer_that_stops_reporting_degrades
+pmtud_reports_status_changes                               path MTU
+server_nudge_rotates_both_ends_while_client_is_idle        session rotation
+mark_offload_activity_bumps_by_rule                        offload accounting
+```
+
+**They claim: the tunnel works, and it degrades correctly when things go wrong.**
+
+## The property they do not claim
+
+```text
+places in src producing ConnectionError::InvalidState     22
+integration tests asserting InvalidState                   0
+```
+
+**Not one test asserts that a packet arriving in the wrong state is rejected.** The guards exist
+— twelve `!matches!(self.state, State::Online)` checks — but nothing verifies them.
+
+That is a gap in *claims*, not a vulnerability. It tells me where a defect would go unnoticed,
+which is useful only if I find one there.
+
+## One more thing read on the way, which is correct
+
+The error classifier separates transports:
+
+```rust
+ConnectionType::Datagram => match self {
+    TimedOut | Unauthorized | InvalidMode | AccessDenied | Goodbye => true,   // fatal
+    ...
+    WireError(UnknownFrameType | InsufficientData | InvalidExpressData
+              | ReplayedExpressData | InvalidProtocolVersion(..)) => false,   // ignorable
+    WireError(_) => true,                                                     // other wire errors fatal
+    InvalidState => false, // "Can be due to out of order or repeated messages"
+    DataFragmentError(_) => false,
+    ...
+}
+```
+
+**Auth failures are fatal; malformed-but-survivable wire input is not.** That is the right split for
+UDP/DTLS, and the stream branch above it makes everything fatal, which is right for TCP.
+
+## Where this target now stands
+
+| round | hypothesis | outcome |
+|---|---|---|
+| 3 | fragment reassembly unbounded | closed — DoS testing forbidden |
+| 5 | auth state machine bypass | closed — sound |
+| 6 | weak password hash / JWT claims | closed — documented reference impl |
+| 7 | `unsafe` in core | closed — one block, correct |
+| 8 | unbounded cursor split | closed — 3/3 callers bound it |
+| 9 | state machine untested | **false** — 28 integration tests |
+
+**Six hypotheses, six closed, zero findings in nine rounds.** The library is 39k lines, one
+`unsafe`, 546 tests, and a README that documents its own limitations.
+
+## The decision this round forces
+
+**Reading further into a clean library is the definition of 空回り.** The remaining unread parts
+(`plugin.rs`, `cipher.rs`, `expresslane`) are small and peripheral to the protocol.
+
+**There are four other HIGH-value desktop scopes I have not touched**, all at $1,250–$3,500 for a
+critical: Private Internet Access (4 scopes), CyberGhost (4 scopes), Infomaniak's GitHub source,
+and IMOU. **A fresh target with the same discipline is worth more than a seventh closed hypothesis
+on this one.**
