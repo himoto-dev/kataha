@@ -94,3 +94,15 @@ global layer previously held a model entry with an empty `id` and `name`; that e
 by the three new models rather than left in place.
 
 Backups before the change: `cordis.patch.yml.bak-models-20261028` in both directories.
+
+## 2026-10-28: opus を subagent として使えないと判明
+
+| モデル | `delegate.ask`（素の chat） | spawn（DSH エージェント） |
+|---|---|---|
+| deepseek-v4.1-flash-1017 | OK | **OK**（`subagent_lcs`） |
+| gpt-6.1-sol | OK | **OK**（`subagent_sol`） |
+| kimi-k3.1-pro | OK | **OK**（`subagent_kimi`） |
+| **claude-opus-5-5** | **OK** | **失敗（3回、閉じメッセージ無し）** |
+
+**`tool-subagent-opus` は両方のパッチ層から削除済み。** `delegate.ROLES` には `opus` を追加したので、
+**ツールを持たない助言役としては `ask('opus', ...)` で使える** — コードを渡して重い推論だけさせる用途。

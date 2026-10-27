@@ -34,6 +34,7 @@ ROLES = {
     "vision": "deepseek-v4-flash-vision-exp",
     "sol": "gpt-6.1-sol",
     "kimi": "kimi-k3.1-pro",
+    "opus": "claude-opus-5-5",
 }
 
 

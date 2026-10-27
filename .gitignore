@@ -297,3 +297,6 @@ _csvfuzz.cpp
 _run.py
 _warn.py
 _rt18.py
+_probe_models.py
+_pm.py
+_pm2.py
