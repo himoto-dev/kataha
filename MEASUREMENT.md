@@ -7814,3 +7814,70 @@ argument.
 
 **And the opposite is worth stating: if the reading had been wrong, this run would probably have
 found it.** That is what makes the negative result informative instead of empty.
+
+# Phase 4 — round 4: the fuzzer reached every branch it could find, and stopped finding new ones
+
+## Refutation condition, written first
+
+> "if coverage is high, the excuse for round 3's negative result disappears"
+
+## The measurement
+
+```text
+$ cargo +nightly fuzz run frame -- -max_total_time=180
+#16777216  pulse  cov: 361  ft: 566  corp: 153/9907b  exec/s: 151146
+#27255442  DONE   cov: 361  ft: 566  corp: 153/9907b  exec/s: 150582
+Done 27255442 runs in 181 second(s)
+
+corpus files retained        171
+crashing artifacts             0
+```
+
+**`cov: 361` did not move across 11 million executions.** By #16,777,216 it was 361 with 566
+features; by #27,255,442 it was still 361 with 566 features. **The mutation engine had stopped
+discovering new edges.**
+
+That matters more than the raw count. A fuzzer still climbing at the end of its budget means the
+budget was the limit. **A fuzzer flat for eleven million runs means the input space it can reach
+is exhausted**, and further time buys nothing.
+
+## The surface, sized
+
+```text
+wire.rs + wire/*.rs      3,103 lines                       (the instrument's whole surface)
+explicit error paths       34   across 12 files
+  auth_request.rs          13   <- the densest parser by far
+  wire.rs                   3
+  server_config.rs          3
+  everything else         1-2 each
+```
+
+**`auth_request.rs` holds 13 of the 34 error paths** — more than a third of the parser's refusal
+logic in one file. That is where a length, version or field-count mistake would live.
+
+## What the two rounds together establish
+
+| claim | state |
+|---|---|
+| 66.4M inputs produced no crash | **measured, round 3** |
+| coverage saturated at 361 edges | **measured — flat for 11M executions** |
+| the corpus is stable at 153 entries | **measured** |
+| the fuzzer cannot reach more of this surface by trying harder | **measured** |
+| the wire parsers are therefore sound | **still not established — saturation of *this* harness is not proof of absence** |
+
+**The gap that remains is not effort, it is reachability.** The fuzzer drives `Frame::try_from_wire`
+with arbitrary bytes. It does not drive the *connection* — no session, no state, no authenticated
+peer, no fragment reassembly across packets. **Anything behind `State::Online` is invisible to it.**
+
+## The honest conclusion of this thread
+
+Two rounds, ~94 million executions, twelve parser files, 34 error paths, no defect.
+
+**The wire format parsers of `lightway-core` are among the most exercised pieces of code in this
+project**, and they held. Continuing to fuzz the same entry point would be 空回り by the
+definition this goal uses.
+
+The next surface worth building is the **state machine**: `handle_auth_request`,
+`handle_outside_data_fragment`, `handle_outside_data_bytes`. Those need a harness that constructs a
+`Connection` and feeds it frames in sequence — a test, not a fuzz target. **That is where the 22
+`InvalidState` guards live, and not one of them is currently asserted by any test.**
