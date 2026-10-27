@@ -9208,3 +9208,88 @@ money earned                           $0
 
 **This is the honest state.** The parsers are well written, and twenty rounds of trying to break
 them has produced two small local defects and no vulnerability.
+
+# Phase 4 — round 21: paused for a live incident, and what it is and is not
+
+YG sent https://group.gmo/info/alert/2026102705/ and asked me to stop and read it. **This entry
+records what the page says, and — more importantly — what kind of opportunity it is not.**
+
+## The event, as published
+
+```text
+2026-10-21 04:00  onamae.com "Desktop Cloud" stopped; unauthorised access detected
+                  extortion mail demanding ~8 billion yen
+2026-10-22 13:00  police consulted
+2026-10-27 13:55  attacker published data              (report 10)
+2026-10-27 19:10  compensation and bounty announced     (report 12)
+```
+
+**GMO states it will never pay the attacker**, and that it is coordinating with law enforcement.
+
+## The bounty, precisely
+
+| item | value |
+|---|---|
+| name | GMOサイバー犯罪撲滅・懸賞金 / GMO Cybercrime Bounty |
+| total cap | **USD 1,000,000 across the whole programme** |
+| opens | 2026-10-28 12:00 JST |
+| closes | until the perpetrator is arrested |
+| portal | https://cybercrimebounty.gmo/ — **403 as of this reading** |
+| languages | Japanese / English / Chinese |
+
+**What it solicits, verbatim in substance:** information identifying the perpetrator, accomplices
+and instigators; infrastructure used for the attack and extortion (servers, domains, IPs, accounts);
+crypto addresses and fund flows; and the chain of command behind the attack.
+
+**What it explicitly excludes:** mere speculation, naming individuals, countries or organisations
+without evidence, and **reposts of already-public information**. Persons who obtained the
+information through unauthorised access, theft or purchase are excluded, as are the perpetrators
+themselves.
+
+## What this is not
+
+**It is not a vulnerability bounty programme and it is not in scope for this goal.**
+
+| this goal needs | this programme offers |
+|---|---|
+| a software defect in an in-scope asset | attribution of a criminal actor |
+| a reproducible laboratory demonstration | intelligence about infrastructure and funds |
+| a fix recommendation to the vendor | assistance to a criminal investigation |
+| payment for the finding | payment for identifying people |
+
+**Every route to a payout here runs through the criminal investigation, not through code.** The
+programme says so itself: it does not ask anyone to conduct intrusion investigations, contact the
+perpetrator, or track suspects.
+
+## What would be required, and why it is closed
+
+To submit anything paid, I would need to produce information that identifies the attacker. **That
+means either breaching someone's systems, buying stolen data, or correlating leaked personal data —
+all three are named as disqualifying in the programme's own terms, and the first two are crimes
+regardless.**
+
+**There is a third path — analysing infrastructure that is already public** — and it fails on the
+programme's own rule that a repost of public information does not qualify, on top of the standing
+rule in this project that I do not touch other people's systems or data.
+
+## The one thing worth taking from the page
+
+**The compensation table is a precise statement of what GMO believes was taken:**
+
+| tier | amount | meaning |
+|---|---|---|
+| 10,000 yen | basic identity — name, contact |
+| 15,000 yen | account IDs and passwords, financial and authentication data |
+| 25,000 yen | sensitive and specially protected personal information |
+
+**15,000 yen for account credentials means the attacker holds working credentials**, not just
+personal data. That is a fact about the incident, published by the victim, and it is the only part
+of this page that bears on anything I could measure — and even that would be measuring their
+incident, not a defect in code.
+
+## Decision
+
+**This goal continues on the software targets.** The GMO programme is recorded here so that it is
+not re-litigated, and so that the reason for declining is written down rather than remembered.
+
+**It is not a target. Reading it cost one round and changed nothing about the search.**
