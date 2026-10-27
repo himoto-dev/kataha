@@ -9652,3 +9652,62 @@ of a shipped client is ordinary work.
 | its content can be studied safely | **FALSE — visiting harvests the visitor** |
 | the incident involved client-side compromise | **unmeasured — inferred from three separate statements, not proven** |
 | GMO runs a vulnerability bounty that would cover its client | **unmeasured — no such programme found yet** |
+
+## Round 28: the blacklist-delete lead is dead, and the reason is that two sets are not one set
+
+**Refutation condition: "if the deleted path always names the node the checker blacklisted, and that
+node has no legitimate local file, it is a no-op."** → **dead, but not for the reason I expected.**
+
+## The structural finding
+
+There are **two different blacklist sets**, and they are disjoint by design:
+
+```text
+PlatformInconsistencyCheckerWorker
+  blacklistNode (:153-180)
+    -> _syncPal->blacklistTemporarily(:161, :164)
+      -> TmpBlacklistManager::blacklistItem (tmpblacklistmanager.cpp:65-89)
+        -> insertInBlacklist (:182-191) -> SyncNodeCache::update(TmpLocalBlacklist / TmpRemoteBlacklist)
+
+BlacklistPropagator
+  for (auto &remoteNodeId : blackList)  (:79)   <- SyncNodeType::BlackList
+```
+
+and `syncpalworker.cpp:253-263` **explicitly subtracts** `TmpRemoteBlacklist` from `BlackList` before
+propagation, with the comment "Remove temporary blacklisted nodes from the list of blacklisted nodes".
+
+**So `ForbiddenChar`, `ReservedName`, `NameLength`, `ForbiddenCharEndWithSpace` and
+`ForbiddenCharOnlySpaces` never reach the propagator at all.** The propagator only serves the user's
+own selective-sync exclusions (`appserver.cpp:1930` `BLACKLISTED_NODE_SETLIST`,
+`nodecreatemissingfoldersjob.cpp:133`, persisted in the `syncnode` table).
+
+## And the path is the local name, not the server name
+
+```text
+localPath = syncDb()->path(dbId, ...)        blacklistpropagator.cpp:191
+SyncDb::path  concatenates nameLocal of the node and its ancestors
+                                             syncdb.cpp:1331-1372 (nameLocal at :1356-1372)
+```
+
+**The deleted file is the local copy of a node the *user* excluded, at that node's own DB path.**
+The server's rejected name never becomes the path.
+
+## One claim I had overstated
+
+I wrote in round 26 that the propagator deletes "with no checks at all." **That is wrong.**
+`blacklistpropagator.cpp:207-230` checks existence first, including an `AccessDenied` branch at
+:211-219. What `setBypassCheck(true)` removes is `SyncLocalDeleteJob::canRun`'s four guards
+(`synclocaldeletejob.cpp:128-139`, `:141-144`, `:147-155`, `:160`) — **not every check upstream.**
+
+| claim | state |
+|---|---|
+| the propagator's path is the node's DB local name chain | **measured-true** |
+| PICH inconsistency types reach this propagator | **measured-false — different set** |
+| the two blacklist sets are subtracted from each other before propagation | **measured-true — syncpalworker.cpp:253-263** |
+| the deleted path can be the server's rejected name | **measured-false** |
+| the propagator performs no existence check | **measured-false — I overstated this in round 26** |
+| a server rename to a forbidden name deletes the legitimate local file | **measured-false — the chain does not exist** |
+
+**Third lead in three rounds to die on structure rather than on a missing check.** The pattern in
+this codebase is consistent: the checks are there, and where they are not, the code path that would
+need them is not reachable.
