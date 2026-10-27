@@ -6886,3 +6886,98 @@ asset worth $2,500 for a critical, with source available and already on disk.
 | 19 desktop application scopes exist across 54 bounty programmes | **measured, exact type match** |
 | ExpressVPN's desktop scope is HIGH at $2,500 | **measured** |
 | lightway's 39k lines have been audited | **FALSE — only counted, phase 2 round 9** |
+
+# Phase 3 — round 3: lightway's fragment map has no per-packet bound, and the outbound path does
+
+## Scope, read before touching code
+
+```text
+https://github.com/expressvpn/lightway      scope_type=other  asset_value=HIGH
+https://github.com/expressvpn/wolfssl-rs    scope_type=other  asset_value=HIGH
+Any Applications under https://www.expressvpn.com/latest   application  HIGH
+out_of_scope: "All domains or subdomains not listed"  — GitHub IS listed
+```
+
+**My refutation condition was "if the GitHub source is out of scope, close the direction." It is
+in scope, at HIGH, worth $2,500 for a critical.** The direction stays open.
+
+## The surface, counted
+
+```text
+Rust files     156
+lines       39,391
+crates      lightway-core, -client, -server, -boring, -expresslane, -app-utils
+
+files with the most slice/offset/parse operations:
+  fragment_map.rs 74   session.rs 51   gso.rs 48   borrowed_bytesmut.rs 35   batch_receive.rs 34
+```
+
+**`fragment_map.rs` — IP fragment reassembly — is the densest parsing surface in the crate.**
+
+## What the code does correctly
+
+| defence | where |
+|---|---|
+| packet-ID count bounded | `LruCache<u16, FragmentedPacket>` with `DEFAULT_MAX_ENTRIES = 4096` |
+| empty fragments rejected | `if frag.data.is_empty() { return Err(Empty) }` |
+| overlaps rejected | `if frag.end_offset() > curr.start && frag.start_offset() < curr.end()` |
+| out-of-order fragments handled | `insert(idx, …)` for non-contiguous-before |
+| last-fragment-before-tail rejected | `FragmentMapError::LastFragmentBeforeCurrentTail` |
+| panic in `add_wire_frag` unreachable | the caller's two conditions map exactly onto its two branches |
+
+**That is careful code, and the panic I found first is defensive, not a bug.**
+
+## The asymmetry
+
+```rust
+// OUTBOUND — connection.rs:1427
+if self.connection_type.is_datagram()
+    && data.len() > wire::Data::maximum_packet_size_for_plpmtu(self.outside_mtu) {
+    return Err(ConnectionError::InvalidInsidePacket(InvalidPacketError::InvalidPacketSize));
+}
+
+// INBOUND fragment — connection.rs:2668
+match self.fragment_map.add_fragment(frag) {
+    FragmentMapResult::Complete(data) => {
+        self.handle_outside_data_bytes(data, is_encoded)?;   // no size check
+        Ok(())
+    }
+```
+
+`handle_outside_data_bytes` (connection.rs:2574) forwards straight to `send_to_inside` or the
+decoder. **There is no `maximum_packet_size_for_plpmtu` check on a reassembled packet.**
+
+## The unbounded quantity
+
+```text
+OFFSET_MASK = 0x1fff, OFFSET_SHIFT = 3   ->  offsets 0 .. 65528 in steps of 8  =  8192 slots
+fragments: Vec<Fragment>                 ->  never checked against any length
+LRU bounds packet IDs (4096), not fragments per ID
+```
+
+**A peer can therefore fill one packet ID with up to 8192 non-overlapping 1-byte fragments, and
+hold 4096 such IDs.**
+
+## What I have and have not established
+
+| claim | state |
+|---|---|
+| no bound on `fragments.len()` per packet ID | **measured, by reading the whole file** |
+| no size check on the reassembled packet | **measured, connection.rs:2668 → 2574** |
+| the outbound path does check size | **measured, connection.rs:1427** |
+| reachable only after handshake | **measured — `State::Online` required at 2665** |
+| 8192 fragments fit in one ID | **measured — from the offset mask** |
+| memory per fragment | **unmeasured — depends on allocator; ~100 B estimated, not observed** |
+| a server actually holds 4096 IDs × 8192 fragments | **unmeasured — no running instance** |
+| `lightway-server` bounds connections or memory elsewhere | **unmeasured — not read** |
+| this is a reportable vulnerability | **unmeasured — and I will not score it until reachability is shown** |
+
+**Per the seventh step, no CVSS score is produced this round.** A score would need the impact
+inputs to be measured, and the only thing measured so far is the absence of a bound.
+
+## Why this is a lead and not a finding yet
+
+The difference matters. A missing bound is a *precondition* for a memory-exhaustion DoS. Whether
+it is exploitable depends on three things I have not measured: the real per-fragment cost, whether
+`lightway-server` caps concurrent connections, and whether an authenticated peer is inside
+ExpressVPN's threat model for this programme. **Any of the three could close it.**
