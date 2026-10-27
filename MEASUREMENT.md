@@ -10607,3 +10607,59 @@ viewManager.ts:111                  ipcMain.handle(TOKEN_REQUEST, this.handleTok
 **A minimal Electron app is being built on the lab: two local origins on 127.0.0.1, a preload mirroring
 externalAPI, the same will-navigate rule, and an attacker page that calls window.authManager.tokenRequest()
 and writes the result into document.title.** Nothing leaves the VM.
+
+## Round 44: the invalidated-snapshot lead is dead, and a claim from round 35 needs correcting
+
+**Refutation condition: "if every invalidate path either clears the snapshot or sets a flag the sync worker
+checks before diffing, this lead is dead."** → **dead, by a five-link chain:**
+
+```text
+filesystemobserverworker.cpp:34-45   invalidateSnapshot -> _liveSnapshot.init() + setRestart(true)
+livesnapshot.cpp:40-50               init() clears _items to ROOT ONLY, then setValid(false)
+syncpalworker.cpp:699-712            Idle -> UpdateDetection1 requires local.isValid() && remote.isValid()
+syncpal.cpp:1947-1955                the diff consumes ConstSnapshot copies, taken only after that gate
+syncpalworker.cpp:345-351            the remote observer thread is JOINED before the copy
+remotefilesystemobserverworker.cpp:340-346  any non-complete exit invalidates
+```
+
+**So a truncated or invalidated listing cannot be diffed as deletions.**
+
+## The correction: I wrote in round 35 that there is no mass-deletion brake. That was imprecise.
+
+A detector exists — `SyncPalWorker::checkForMassDeletions`, `syncpalworker.cpp:192-219`:
+
+```cpp
+const auto nbOfLocalDeleteOpsToPropagate = _syncPal->_syncOps->countOps(ReplicaSide::Local, OperationType::Delete);
+... alertThreshold = size / ln(size) ...
+if (alertThreshold && totalCountOfLocalDeleteOps >= alertThreshold) {
+    LOG_SYNCPAL_WARN(_logger, "Mass deletions detected: " << ...);
+    sentry::Handler::captureMessage(sentry::Level::Warning, "SyncPalWorker::checkForMassDeletions", ...);
+}
+```
+
+**Read precisely, it does two things I had not measured:**
+
+| property | value |
+|---|---|
+| it exists | **yes — :192-219** |
+| it blocks the propagation | **no — no return, no abort, only LOG + Sentry** |
+| which side it counts | **`ReplicaSide::Local` only** — a server-driven mass deletion is not counted at all |
+| my round-35 wording | "measured-false — none found" |
+
+**Corrected statement: kDrive has a mass-deletion *detector* that only alerts, and only for local-side
+deletions. It is not a brake, and it does not cover the server-driven case.** The practical conclusion of
+round 35 stands; the sentence supporting it did not.
+
+## Residual, recorded and not pursued
+
+`syncpalworker.cpp:500`→`:504` separates the validity gate from the observer join by about four statements.
+An invalidation landing exactly there would be copied as root-only. **Microseconds, not attacker-steerable,
+and the mass-deletion detector would fire loudly.** Not pursued.
+
+| claim | state |
+|---|---|
+| an invalidated snapshot can be diffed | **measured-false** |
+| the observer thread is joined before the snapshot copy | **measured-true — :345-351, called at :504** |
+| a mass-deletion brake prevents propagation | **measured-false — a detector exists and only alerts** |
+| the detector covers server-driven deletions | **measured-false — it counts `ReplicaSide::Local`** |
+| the four-statement race is reachable in practice | **unmeasured, and not attacker-steerable** |
