@@ -13249,3 +13249,256 @@ navidrome            stopped
 that would prevent `pkill -f` from killing its own wrapper. **Adding the lesson with a plausible-looking test path
 would have made the suite green and the guard imaginary.** The record stays here, where it costs nothing and
 claims nothing.
+
+## filebrowser: the only candidate whose unauthenticated surface reaches data
+
+**Built, run and measured on the lab** — v2.63.23 / commit 833d908, loopback only.
+
+```text
+unauth registrations   7 of 32
+  GET /health            http.go:45
+  /static                http.go:46   -> static.go:117
+  / (SPA index)          http.go:47   -> static.go:107
+  /api/login             http.go:52   -> auth.go:156
+  /api/signup            http.go:53   -> auth.go:184
+  /api/public/dl/        http.go:93   -> public.go:131
+  /api/public/share/     http.go:94   -> public.go:119
+the other 25 sit behind withUser/withAdmin (auth.go:116,146)
+```
+
+**And the patterns came back almost empty, which is the point:**
+
+| pattern | count | verdict |
+|---|---|---|
+| P1 tautological | **0** | `ConstantTimeCompare(token, link.Token)` compares input to a stored secret — not itself |
+| P2 missing sibling | 2 | `public.go:113` canonicalises by hand *because* public routes skip the middleware, and the comment says so; `static.go:132` joins unsanitised. **Inert: gorilla/mux `cleanPath` 301-redirects `..` before the handler** |
+| P3 identity not capability | 1 | `withHashFile` (`public.go:17`) resolves the hash, loads the **owner**, grants their permissions. **Confined** by the ScopedFs rebase and `checkerPrefix`; traversal probes returned 301/404 |
+| P4 dead branch | 1 | `Perm.Execute=false` landed only 2026-03-28 (v2.62.2). **Version-windowed**, and still not exec because `Commands` defaults empty |
+| P5 concatenation | 2 | **0 exploitable**, same `cleanPath` reason |
+
+## The one thing that did land, and it is not RCE
+
+```text
+POST /api/signup  ->  a live login token
+GET  /api/raw/secret.txt     ->  200, the operator's file
+GET  /api/raw/shared/a.txt   ->  200, another user's share root
+GET  /api/resources/         ->  the whole tree listed
+server log: "new user: eve9, home dir: [/]"
+```
+
+**Cause:** `Defaults.Apply` copies `Scope` (`.` -> `/`) into the new user, and `createUserDir` defaults false,
+so a self-registered account's filesystem **is the served root** rather than a private home.
+**`--create-user-dir` is the flag that would make it a `ScopedFs` over `/users/<name>`.**
+
+**Two honest limits, both stated by the delegation rather than extracted:**
+- **`/api/signup` is off by default** (405 without `--signup`). The finding lives only where an operator enabled signup.
+- Turning the read into admin-JWT forgery needs the settings DB **inside** the served root. The delegation placed
+  `db.db` there to demonstrate it and **said so** — that step is placement-conditional, not measured on a stock layout.
+
+**So: unauthenticated read of the entire served tree, conditional on a documented feature being enabled.**
+**Not RCE. A real access-control consequence, and the first thing in this phase that reaches data rather than nothing.**
+
+# Phase 8 — Azure AI Hosted Agents
+
+## Round 91: pattern 5 on the storage layer — 13 sites, zero reachable
+
+**Refutation condition: "if every request-derived component is validated before being joined into a path or
+storage key, this pattern produces nothing."** → **it produces nothing reachable.**
+
+```text
+grep hits (path/file/key/dir filtered)     15
+distinct construction sites                13
+sites where a REQUEST-derived component reaches a path/key   6
+  of those, charset-validated (no '/', '\', '..')           5
+  validated only for non-empty + length                     1
+joins with no validation at all                             0
+confirmed cross-object access                               0  (unmeasured, no live traffic)
+```
+
+**The five that hold use a real charset predicate:**
+
+```python
+// responses/store/_file.py:98, :113-114, :264
+_VALID_STORE_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+if not isinstance(value, str) or not _VALID_STORE_ID.match(value):
+    raise ValueError(...)
+return self._responses_dir / f"{_validate_store_id(response_id, 'response_id')}.json"
+```
+
+**`/`, `..` and `.` cannot match that class**, and the validator wraps all seven storage joins.
+
+## The one that does not hold, and why it is still not reachable
+
+```python
+// core/tasks/_local_provider.py:112
+return self._base_dir / agent_name / session_id
+// :193  validate_required_string(request.agent_name, "agent_name", MAX_AGENT_NAME_LEN)
+// _validation.py:147-153  non-empty + length only - no separator, no '..'
+```
+
+**`agent_name="../../x"` composes to `tasks/../../x/<session>/<task>.json`.** But three independent facts stop
+it being a finding:
+
+1. **The PATCH route rejects the field outright** — `_local_provider.py:305-314` says it is immutable.
+2. **On write the value comes from the record read back from disk**, not from the inbound request
+   (`TaskInfo.from_dict`, `_models.py:219`).
+3. **In the shipped manager it is operator configuration**, not request data —
+   `_manager.py:601`: `agent_name = self._config.agent_name or "default"`, from
+   `os.environ.get(_ENV_FOUNDRY_AGENT_NAME, "")` (`_config.py:123`).
+
+**So it is a latent gap in a dev provider, one substitution from hardening:** `validate_required_string` should be
+`validate_task_id` for these two fields. **Recorded as hardening note 26.**
+
+## And one dead branch
+
+`_file.py:342` builds `responses/<rid>.history.json` with a raw f-string and no validator. **Nothing in the tree
+writes `.history.json`**, so there is no producer. **Dead, and recorded as dead rather than as a bug.**
+
+| claim | state |
+|---|---|
+| the storage layer validates its id components | **measured-true — 7 of 7 joins, one regex** |
+| `/`, `..` or `.` can match that regex | **measured-false** |
+| any join has no validation at all | **measured-false** |
+| `agent_name`/`session_id` skip the separator check | **measured-true, and unreachable from a request** |
+| the `.history.json` path is a live unvalidated sink | **measured-false — no producer exists** |
+| cross-object access through a crafted id | **unmeasured — no live tenant, and none will be touched** |
+
+**The delegation's own caveat is the right one:** the three encoders were verified by reading the regex, not by
+executing them, and reachability stays unmeasured rather than being called false.
+
+## Round 92: pattern 4 produces nothing, and the method turns to patch diffing
+
+**Refutation condition: "if every operation that parses a request body invokes its applicable validator first,
+this pattern yields no finding."** → **yields nothing.**
+
+```text
+_request_validators.py      9,367 lines
+private _validate_* fns       962
+public entry point              1   validate_CreateResponse
+routes examined                 5
+routes that parse a body        1   POST /responses  -> validated before dispatch, measured-true
+body-parsing operations without validation   0
+```
+
+**The four siblings parse no body at all** - they validate the path id and read query fields. **No omission exists
+to find.** Two patterns in, two zeros, and both zeros are about a generated validator that covers its surface.
+
+## What that means under the operator's rules, not mine
+
+**Rule 4: a clean audit ending in a hardening note is $0.** Pattern 5's latent `agent_name`/`session_id` gap is a
+note, not a candidate. **It stays in the record and out of the stock.**
+
+**Rule 1 replaces the method: read the fix, not the code.** A thorough generator produces thorough code; **the
+change between versions is where a bug used to be.**
+
+```text
+azure-ai-agentserver-core         36 releases   2.0.0b4 .. 2.2.0   (+2.3.0b1,b2)
+azure-ai-agentserver-responses    23 releases   2.0.0   .. 2.3.0   (+2.4.0b1,b2)
+azure-ai-agentserver-invocations  14 releases   1.0.0   .. 1.2.0   (+1.3.0b1)
+```
+
+| claim | state |
+|---|---|
+| the Responses create route validates before dispatch | **measured-true** |
+| any body-parsing operation skips validation | **measured-false - zero** |
+| the validator set is hand-written | **measured-false - 962 generated functions** |
+| a stable predecessor exists to diff against | **measured-true - 36 / 23 / 14 releases** |
+
+## Round 93: the patch diff on core — one added check, and it is operator configuration
+
+```text
+files with handwritten changes   17   (10 then 7 across the two comparisons)
+raw unified-diff hunks          115   (81 then 34)
+checks added or tightened         1
+reportable under the $0 filter    0
+```
+
+**The one check:**
+
+```diff
+// 2.2.0 _config.py:133-138
+  is_hosted = bool(os.environ.get(_ENV_FOUNDRY_HOSTING_ENVIRONMENT, ""))
++ session_guid = os.environ.get(_ENV_FOUNDRY_AGENT_SESSION_GUID, "")
++ if is_hosted and session_guid and re.fullmatch(r"[0-9a-f]{32}", session_guid) is None:
++     raise ValueError(...)
+```
+
+**A format check on a session-incarnation identifier.** The implied class is identity ambiguity from a malformed
+guid — **and the value is an environment variable the operator sets.** That is the `$0` exclusion the rules name
+explicitly: *anything caused by user configuration*.
+
+**So the diff is not clean under the literal test — one check was added — and it is clean under the filter that
+decides whether a round was worth spending. Both statements are recorded.**
+
+**Everything else in `tasks`, `storage`, `streaming`, `_tracing`:** no added validation, no escaping, no bounds or
+rate limit, no redaction, no containment check, no tightened comparison. **2.0→2.1 was task-lifecycle work and a
+new local state backend; 2.1→2.2 was tracing flush/export.**
+
+| claim | state |
+|---|---|
+| a check was added between 2.1.0 and 2.2.0 | **measured-true — the session GUID format** |
+| that check guards an attacker-supplied value | **measured-false — an environment variable** |
+| any other hardening change exists in the diff | **measured-false — 115 hunks examined** |
+| a release note mentions security or a CVE | **measured-false — METADATA only, no changelog in the wheels** |
+| this produces a reportable finding | **measured-false — excluded class** |
+
+**This is the cap I promised for the SDK work: one round, and it ends in a note.** Two more diffs are running;
+they get the same treatment and no more rounds after that.
+
+## alist: no unauthenticated RCE, but an unauthenticated process spawn with stderr reflection
+
+**Measured on a local build with ffmpeg 6.1.1 — built, run, and probed, not read.**
+
+```text
+unauth handler routes   41    (24 root group, 10 api pre-auth, 7 public)
+static dirs              4  + NoRoute SPA catch-all
+self-authenticating     12    (webdav 10 with Basic, s3 2)
+```
+
+## The chain that exists, and why it stops
+
+```text
+GET /sd/:share_id/*path?type=thumb
+  -> ShareDown -> Down -> fs.Link(type=thumb) -> Local.Link -> getThumb
+  -> GetSnapshot -> exec ffprobe/ffmpeg
+```
+
+**What it produced, with no token and no sign:**
+
+```text
+ffprobe spawned, exit status 1,
+**2220 bytes of ffmpeg stderr echoed into the JSON response** -
+   version, build flags, and the absolute server path /tmp/locroot/pub/sub/x.mp4
+```
+
+**Then the injection question, answered by measurement rather than by hope:**
+
+```text
+ffmpeg-go v0.5.0 run.go:258   exec.CommandContext(..., args...)   no shell
+a file named `a:concat`       NOT treated as a protocol - fell through to imaging, 'unknown format'
+x.mp4                         argv contained the literal absolute path
+=> injection measured-FALSE
+```
+
+**So: a fixed-argv spawn and a stderr reflection. Neither is code execution.**
+**`-protocol_whitelist file` arrived in v3.66.0 and `sanitizeFilePath` in v3.61.0**, so the maintainers
+have already moved on this — and the measurement dates the exposure: **v3.55.0 through v3.60.0 for the
+sanitisation, to HEAD for the spawn.**
+
+## The pattern results, with counts
+
+| pattern | finding | state |
+|---|---|---|
+| P1 tautological | `pkg/sign/hmac.go:29-46` parses expiry **out of the untrusted sign string** and compares it to now; `expires==0` skips the check. Every issued sign ends `:0` (`LinkExpiration` default 0) | **measured-true — signatures never expire. Not forgeable; HMAC is still verified.** |
+| P2 missing sibling | `/sd`, `/sp` carry `downloadLimiter`; their **HEAD twins do not** (`router.go:54-55,58-59`). Bigger: `/d`,`/p` gate on `signCheck` (`:46`) but `/sd`,`/sp` reach the same `Down`/`Proxy` with **no sign at all** | **measured-true** |
+| P3 identity not capability | session keyed on `user.ID`+`Client-Id`; `ShareDown` trusts the path after `resolveShareTarget` | **containment held: `/../secret.txt`, `/%2e%2e/`, `/sub/../../` all 404** |
+| P4 dead branch | `SecureJoin` guards every **Decompress** path only; the unauthenticated `Extract` paths (`/ae`,`/ad`,`/ap`) **never write** | **the guard is absent exactly where unauthenticated input lands — and it does not need to be there** |
+| P5 concatenation | `common/proxy.go:164`, `archive.go:142` build URLs with `Sprintf`; `GetApiUrl` (`common/base.go:22`) takes an attacker `X-Forwarded-Host` | **code-measured, host-header injection into returned URLs. Not live-measured.** |
+
+**P1 and P2 are the two worth keeping.** P1 is a real logic defect: **a signature that cannot expire is a
+signature whose revocation depends entirely on the HMAC key.** P2 is a guard applied to the GET and not to
+the HEAD of the same handler — the same missing-sibling shape, in a place where it only costs a rate limit.
+
+**And a residual named rather than pursued:** on `/ae`, `/ad`, `/ap` the sign covers only `rawPath`;
+**`inner` and `pass` are unsigned** (`middlewares/down.go:31-38`), so **one leaked archive sign is a reusable
+capability for arbitrary inner paths.**
