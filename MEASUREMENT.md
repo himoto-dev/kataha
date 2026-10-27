@@ -11374,3 +11374,49 @@ CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high
 attacker-chosen one and persists it across restarts** — a durable integrity failure on its own.
 
 **Stock is now 15, with 3 laboratory-measured findings and 1 source-supported chain.**
+
+## Round 60: the surface measured, and finding 3 promoted from source to harness
+
+**Refutation condition: "dead if only token methods are reachable, or `desktopAPI`/`callManager` are absent
+on a foreign page."** → **refuted. All 51 methods are present and callable from a foreign origin.**
+
+```text
+harness ~/kchartest/surf   4311 = the server origin, 4312 = the foreign origin
+two windows measured separately: the server view, and the calls widget after a 302
+```
+
+## What a foreign page can actually reach
+
+| method | reachable | handler effect |
+|---|---|---|
+| `tokenRequest` / `refreshToken` | both windows | the recorded finding, re-confirmed |
+| `resetToken` + legacy `TOKEN_REFRESHED` | both | `fs.writeFileSync` to a **fixed** token path, content attacker-supplied |
+| `logout` | both | revoke + clearCache + clearStorageData |
+| **`getDesktopSources(opts)`** | **server view only** | `desktopCapturer.getSources(opts)` -> screen and window thumbnails |
+| `shareScreen` | blocked | `:392` sender check holds |
+| `openLinkFromCalls(url)` | widget only | `viewManager.ts:356-359` drops any URL not on a configured server |
+| `sendBrowserHistoryPush(path)` | server view only | navigates the view to serverOrigin + path |
+| `sendNotification(...,url,...)` | server view only | native notification with attacker title, body and url |
+| **`openKmeetCallWindow(callInfo)`** | **both, no sender check at all** | spawns a `nodeIntegration:true`, `contextIsolation:false`, `webSecurity:false` window** loading local call.html |
+| `addTeam` / `deleteTeam` | present, call rejects | no registration exists |
+| shell call / caller-chosen write / download | **none** | enumerated all 51 names |
+
+**And the leak probe failed honestly:** `unregister` and `callManager.on*` return sanitised objects,
+`invoke`/`send`/`on` are `undefined`, and no raw-channel bypass was found. **A negative result, recorded.**
+
+## Finding 3 is now harness-measured
+
+`getDesktopSources` returns the source list **from the foreign origin inside the server-view window**, and
+is **blocked in the widget window** — which is the same asymmetry the source read predicted, now observed.
+**One caveat kept: the permission prompt did not appear under headless xvfb, so the grant path in a real
+session is unmeasured** and the finding says so.
+
+## The one row that is a hardening note, not a finding
+
+**`openKmeetCallWindow` has no sender check and spawns a Node-enabled window from any page.** But the window
+loads **local** `call.html` and the script it injects comes from `currentServer.url`, not from `callInfo`.
+**So a foreign page can spawn windows at will, and cannot choose what runs in them** — window flooding is
+real, code execution through `callInfo` is unmeasured and I am not claiming it.
+
+**Hardening note 13: gate `openKmeetCallWindow` on the sender, as `shareScreen` and `resizeCallsWidget`
+already are.**
