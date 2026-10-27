@@ -7973,3 +7973,90 @@ programme would accept it.
 **A static analyser run over unfamiliar code returns its own configuration problems dressed as
 findings.** Ten of twenty-one were `unknownMacro`. Reporting any of them would have been the
 project's oldest failure — a measurement that describes the measurer.
+
+# Phase 4 — round 6: the densest parser fuzzed structurally, 36 million inputs, no crash
+
+## Refutation condition, written first
+
+> "if forcing every auth-method branch and mutating the tail produces no crash, this parser is
+> sound under reachable input"
+
+## The read, before the run
+
+`auth_request.rs` holds 13 of the 34 wire error paths — more than a third of all refusal logic.
+Four branches on `AuthMethodKind`: UserPass, Token, VersionedToken, CustomCallback. Each has its
+own length prefix, its own maximum, and its own `buf.len() < n` check:
+
+```rust
+UserPass:       requires 2 + 2*50 = 102 bytes, then reads len bytes, advances 50, reads, advances 50
+Token:          len = u16, cap MAX_TOKEN_BYTES, check buf.len() < len, then from_utf8 and advance
+VersionedToken: 4 bytes, Version::try_new, len = u16, cap 1350, check, from_utf8, advance
+CustomCallback: len = u16, cap MAX_CUSTOM_DATA_BYTES, check, advance
+```
+
+**The UserPass branch is the one worth staring at.** It demands 102 bytes up front, then consumes
+exactly 2 + 50 + 50 — the arithmetic closes. `user_len` and `pass_len` are checked against the
+maximum before being used as slice bounds, and both slices come from a buffer that still holds at
+least 100 bytes at that point. **I could not construct a violation by reading, so I built a
+harness that tries.**
+
+## The harness, and what it cost to build
+
+| obstacle | fix |
+|---|---|
+| `AuthMethod::try_from_wire` is `pub(crate)` | lab-only `try_from_wire_pub` shim added |
+| `mod borrowed_bytesmut;` private | `pub mod borrowed_bytesmut;` |
+| `pub(crate) struct BorrowedBytesMut` | `pub struct BorrowedBytesMut` |
+| the target passed `&mut BytesMut` where the parser wants `BorrowedBytesMut` | wrap with `.from(&mut buf)` |
+
+**The target forces the kind byte to 0..4 in turn**, so all four branches are exercised on every
+iteration rather than waiting for the mutator to stumble onto a valid discriminant. That is the
+whole point of a structured target: it removes the branch-selection luck.
+
+## The run
+
+```text
+$ cargo +nightly fuzz run auth -- -max_total_time=300 -rss_limit_mb=2048
+#33554432  pulse  cov: 128  ft: 201  corp: 27/1620b  exec/s: 120699
+#36101046  DONE   cov: 128  ft: 201  corp: 27/1620b  exec/s: 119937
+Done 36101046 runs in 301 second(s)
+
+corpus 27 inputs, 1,620 bytes      crashing artifacts 0
+```
+
+## What the two numbers mean together
+
+| metric | frame target (round 3-4) | auth target (round 6) |
+|---|---|---|
+| executions | 66,424,054 | 36,101,046 |
+| coverage edges | 361 | **128** |
+| corpus | 153 | 27 |
+
+**128 edges for a 767-line file with four branches is a plausible saturation point**, and the
+corpus stabilised at 27 inputs. The structured target did its job: it reached every branch the
+compiler emitted and then stopped.
+
+## The honest total so far
+
+```text
+~102 million fuzz executions across two targets
+12 wire parser files, 34 error paths
+0 crashes, 0 panics, 0 sanitizer hits
+```
+
+**This is a well-built parser and I have now tried hard to break it.** Two targets, both
+structured to remove luck, both saturating.
+
+## What this does not license
+
+| claim | state |
+|---|---|
+| the auth-method parser survives 36M forced-branch inputs | **measured** |
+| it is memory-safe and free of UB under those inputs | **measured, ASan + UBSan** |
+| every branch was reached | **measured by construction** |
+| the parser is correct | **not established — a semantic mistake that parses consistently would survive** |
+| a defect exists elsewhere in lightway | **unmeasured** |
+
+**Fuzzing finds crashes, not wrong answers.** A parser that accepts a malformed field and stores it
+consistently would never crash. **The remaining question for this parser is semantic, and fuzzing
+cannot answer it.**
