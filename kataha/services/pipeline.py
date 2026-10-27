@@ -72,7 +72,7 @@ def gate(finding: Finding, stage: Stage, target: Target | None = None) -> list[s
     if stage.rank >= Stage.HYPOTHESISED.rank:
         if not finding.claims:
             reasons.append("no claims: a finding with nothing asserted is a note")
-        if not finding.refuted_by.strip():
+        if not (finding.refuted_by or "").strip():
             reasons.append(
                 "no refutation condition: a claim that cannot be disproved "
                 "cannot be measured, only believed"
@@ -95,7 +95,7 @@ def gate(finding: Finding, stage: Stage, target: Target | None = None) -> list[s
     if stage.rank >= Stage.REMEDIATED.rank:
         if finding.remediation_verified is True:
             pass
-        elif finding.remediation_skipped_reason.strip():
+        elif (finding.remediation_skipped_reason or "").strip():
             pass
         else:
             reasons.append(
@@ -104,7 +104,7 @@ def gate(finding: Finding, stage: Stage, target: Target | None = None) -> list[s
             )
 
     if stage.rank >= Stage.SCORED.rank:
-        if not finding.cvss_vector.strip():
+        if not (finding.cvss_vector or "").strip():
             reasons.append("no cvss vector")
         else:
             try:
@@ -119,7 +119,7 @@ def gate(finding: Finding, stage: Stage, target: Target | None = None) -> list[s
             reasons.extend(render_reasons(finding, target))
 
     if stage.rank >= Stage.SUBMITTED.rank:
-        if not finding.submitted_ref.strip():
+        if not (finding.submitted_ref or "").strip():
             reasons.append(
                 "no submission reference: without one the report cannot be found "
                 "again, and a report that cannot be found was not filed"
@@ -131,7 +131,7 @@ def render_reasons(finding: Finding, target: Target) -> list[str]:
     """Reasons the rendered fields do not satisfy the target."""
     reasons: list[str] = []
     for f in target.fields:
-        value = finding.rendered.get(f.name, "")
+        value = finding.rendered.get(f.name) or ""
         if not value.strip():
             if f.required:
                 reasons.append(f"{target.name}: field {f.name!r} is empty")

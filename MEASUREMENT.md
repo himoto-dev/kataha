@@ -11693,3 +11693,46 @@ are source-only.
 **A note on why I did not merge them:** merging would produce one 9-page report where the 8.8 is buried
 among three 6.5s, and it would make the widget finding look like a duplicate of the view finding. **Four
 reports plus an index preserves each defect's own fix.**
+
+## Round 68: the admission gate crashed on my own findings, and the crash was the useful part
+
+Running `pipeline.summarise` over the four kChat findings raised
+`AttributeError: 'NoneType' object has no attribute 'strip'` on **every one of them**.
+
+**Cause: five places in `gate` and `render_reasons` assumed an optional string field was a string.**
+`remediation_skipped_reason`, `submitted_ref`, `cvss_vector`, `refuted_by`, and any `rendered` value are
+`None` on a finding that has not reached that stage — which is the normal case for a finding at `measured`.
+
+```diff
+- elif finding.remediation_skipped_reason.strip():
++ elif (finding.remediation_skipped_reason or "").strip():
+- value = finding.rendered.get(f.name, "")
++ value = finding.rendered.get(f.name) or ""
+  ... and the same for submitted_ref, cvss_vector, refuted_by
+```
+
+**Six tests added** (`tests/unit/test_pipeline_none_fields.py`): each None-able field is set to `None` and
+every stage is evaluated, plus a fully-`None` `rendered` dict, plus a sparse `summarise`.
+
+## What the gate says now, for all four
+
+```text
+discovered     ok         hypothesised   ok         measured       ok
+remediated     ok         scored         ok
+rendered       BLOCKED    no submission target named, so nothing can be rendered
+submitted      BLOCKED    same
+```
+
+**Five of seven stages pass for all four findings, including `scored`, which runs the CVSS vector through
+`cvss.score` and rejects it if it does not parse.** The only block is the one `POLICY.md` already documents:
+no YesWeHack `Target` is defined, because its field shape was never observed.
+
+| claim | state |
+|---|---|
+| all four findings pass the gate through `scored` | **measured-true — output above** |
+| the gate crashed on ordinary sparse findings before this round | **measured-true** |
+| the crash is fixed and covered by tests | **measured-true — 6 tests, suite green** |
+| the remaining block is the unobserved destination shape | **measured-true** |
+
+**This is the kind of round that feels like housekeeping and is not:** the gate is this project's own
+admission test, it had never been run over these findings, and running it is what criterion 5 asks for.
