@@ -8546,3 +8546,67 @@ conversion.
 
 **This is the first surface in twelve rounds where I have a specific, executable hypothesis about
 server-controlled input reaching a filesystem-affecting object.**
+
+# Phase 4 — round 13: the CSV hypothesis was wrong, and the caller is why
+
+## The hypothesis, written before the measurement
+
+`readRemoteSnapshotItemFields` mutates `RemoteSnapshotItem` field by field as it walks the line, and
+`getItem` can abandon a line *after* some fields are already set. **The concern: a discarded line
+leaves a half-populated item that something later trusts.**
+
+## The measurement
+
+`handleRemoteSnapshotItem`, the only production caller:
+
+```cpp
+if (iterationState.ignore && !item.id().empty() && !item.name().empty()) {
+    SyncPath parentPath;
+    if (bool dummy = false; !_liveSnapshot.path(item.parentId(), parentPath, dummy)) { … }
+    _syncPal->addError(Error(_syncPal->syncDbId(), "", item.id(), item.type(),
+                             parentPath / item.name(), ConflictType::None,
+                             InconsistencyType::ForbiddenChar));
+}
+
+if (iterationState.ignore || iterationState.eof) return ExitCode::Ok;   // never inserts
+
+itemHandlingMonitor.start();
+++iterationState.itemCount;
+if (iterationState.error) { return {ExitCode::LogicError, ExitCause::FullListParsingError}; }
+if (stopAsked()) return ExitCode::Ok;
+return insertItemInRemoteSnapshot(item, existingFiles);
+```
+
+**A partially parsed item is never inserted.** It is surfaced as an `InconsistencyType::ForbiddenChar`
+error and the loop moves on. The `!item.id().empty() && !item.name().empty()` guard exists precisely
+to decide whether enough of the item was parsed to report meaningfully.
+
+| claim | state |
+|---|---|
+| the parser mutates the item before it can abandon a line | **measured — true** |
+| a half-parsed item reaches the snapshot | **FALSE — the `ignore` flag is checked before insertion** |
+| a half-parsed item reaches an error record | **measured — and only when id and name are both present** |
+| `error` (as opposed to `ignore`) aborts the whole listing | **measured — `LogicError / FullListParsingError`** |
+
+**This is the third hypothesis in a row to die on the caller rather than the parser**, and the
+pattern is now worth naming: **the parsing code is defensive, and the code that consumes it is
+equally careful.**
+
+## What the CSV parser does not do, which is a different question
+
+The `ignore` path is correct. What has *not* been measured is whether the parser can be made to
+produce a **complete, accepted** item that is nevertheless wrong — the class of defect that no
+flag catches. Specifically:
+
+1. `state.doubleQuoteCount` is incremented on every `"` in the name column, and the branch that
+   uses `prevCharDoub…` was truncated in my read. **An unbalanced quote across lines is the classic
+   CSV desync**, and it is unmeasured.
+2. The `\"` guard runs *after* field parsing, so a name containing `\"` is parsed and then
+   discarded — safe here, but it means the parser's behaviour on that input was never defined,
+   only neutralised.
+3. `endOfFileDelimiter` is compared against the **whole line** before parsing. A file whose name
+   happens to equal the delimiter would terminate the listing early. **Whether the delimiter is
+   server-choosable is unmeasured.**
+
+**Those three are executable questions, and the parser can be extracted and driven without the
+daemon** — `RemoteSnapshotItemHandler` depends on `RemoteSnapshotItem` and a logger, nothing more.
