@@ -5069,3 +5069,74 @@ reading the six hits told them apart.
 **Version disclosure itself is informational.** It is out of scope on most programmes and worth
 nothing on the rest; the value was supposed to come from the second step, and the second step
 has no data.
+
+# Phase 2 — round 7: analog targets are unbountied, and Host reflection is benign
+
+## First: the 14 hypotheses point at a repository nobody pays for
+
+`analog_targets` holds fourteen open hypotheses, and **all fourteen are `mosquitto/mosquitto`**:
+
+```text
+send_recv_asymmetry   1.4   sibling_omission   1.4
+authz_gap             1.2   boundary_missing   1.2
+error_swallowed       1.2   null_unchecked     1.1
+default_danger        1.0   (and seven duplicates)
+```
+
+Eclipse Mosquitto is an MQTT broker. **It is not one of the 54 YesWeHack programmes and has no
+bounty attached.** A defect found there has nowhere to be filed, which makes the whole table a
+leftover from a phase that never mapped its hypotheses to a programme.
+
+The refutation condition was written before the measurement — *the repository must be an
+in-scope asset* — and it failed on 14 of 14.
+
+## Second: a technique in the class that has been working
+
+Two findings so far came from handing the application an input and reading what it does with it.
+Host and `X-Forwarded-Host` are the cheapest such inputs.
+
+```text
+hosts                       151
+requests                    302   (Host, then X-Forwarded-Host)
+hosts reflecting the marker   4
+```
+
+| host | header | where |
+|---|---|---|
+| app.swapcard.com | Host | body |
+| studio.swapcard.com | Host | body |
+| team.swapcard.com | Host | body |
+| selfcare.ooredoo.qa | X-Forwarded-Host | body |
+
+### Both classes refuted by reading the context
+
+**Swapcard** — all three hosts return the same 108,143 bytes and the marker sits in a JSON blob:
+
+```text
+"origin":"kataha-probe.invalid","tokens":{"accessToken":null,...}
+```
+
+The application **records** the origin. No consumer was found: it is not interpolated into a link,
+a script source, or a redirect. **Recording an attacker-controlled string is not a vulnerability
+until something acts on it**, and the refutation condition said exactly that.
+
+**`selfcare.ooredoo.qa`** — the marker appears in an Akamai script tag:
+
+```text
+botagentjs_ICA7NVfqrux_...js|reportUrl=/rb_...|domain=kataha-probe.invalid
+```
+
+That `domain=` parameter is **Akamai Bot Manager's own**, assembled from the Host header by
+design. It is the CDN describing which site it is protecting, not the application trusting input.
+
+## What the round establishes
+
+| claim | state |
+|---|---|
+| 14 analog hypotheses exist | measured, and none is bountied |
+| 4 of 151 hosts reflect a Host-derived string | measured |
+| the reflection reaches a link, script source or redirect | **false for 4 of 4** |
+| Host header injection is possible on this population | **not observed** |
+
+**Zero findings from 302 requests**, and the technique joins the list of things this population
+does correctly.
