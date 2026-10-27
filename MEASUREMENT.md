@@ -9578,3 +9578,77 @@ emit a node that has them together.**
 | the bypass can still fire via `conflict != None && isDehydratedPlaceholder` | **unmeasured — next, and needs lite sync** |
 
 **Two of three disjuncts remain. The first one — the one the comment names — is gone.**
+
+# Phase 4 — round 22: the leak site, measured as far as the boundary allows
+
+YG asked whether the leak site itself is worth investigating. **This round measures that question
+instead of answering it from intuition.**
+
+## Refutation condition, written first
+
+> "if the leak site's infrastructure can be characterised without contacting it, the question has a
+> usable answer; if the only entry point is a visit, it does not"
+
+## What was checked, and what each check returned
+
+| source | result |
+|---|---|
+| `joshhighet/ransomwatch` `posts.json` | **capped at 200,000 chars, content reached only 2022** — `gmo`/`onamae` not found, and **that absence is unmeasured, not false** |
+| `ransomware.live` front page, 401,354 bytes, complete | `GMO` −1, `onamae` −1, `お名前` −1, `Desktop Cloud` −1 |
+| `api.ransomware.live/v2/recentvictims` | 404 — endpoint gone; the `application/json` route is also unavailable through this fetcher |
+| `security-next.com` front page | **hit** — headline: 「GMO「デスクトップクラウド」で侵害 - 利用者から金融口座の不正操作報告」, and separately 「GMOに身代金要求」 |
+| `scan.netsecurity.ne.jp` front page | **hit** — 「お名前.com デスクトップクラウド」に不正アクセス、見舞金として一律5,000円 |
+| `onamae.com/desktopcloud/` | **404** — the product page is gone, consistent with report 1's service suspension |
+
+**Not one of these names a leak-site domain.** The incident is reported; the site is not.
+
+## The two halves, separated
+
+**Content — excluded, and not for reasons of taste.** GMO states in report 10 and report 12:
+
+> 当該サイトにアクセスした方の情報は、攻撃者に取得されていることを確認しています。
+
+**A visit makes the visitor a victim, and the payload of the visit is other victims' personal data.**
+Both halves of that are disqualifying, and the first one is disqualifying on YG's behalf, not the
+programme's.
+
+**Infrastructure — legitimate, and currently unaddressable.** Passive characterisation (certificate
+transparency, passive DNS, ASN, historical scans) needs one input: **the domain**. Without it there
+is nothing to characterise.
+
+## The measurement that decides the question
+
+```text
+public attribution of this incident to a named group      not found in 2 trackers, 2 news front pages
+leak-site domain named in any of those sources            no
+statements from the victim naming the site                no (and it would defeat their own request)
+routes to the domain that do not involve visiting it       none identified
+```
+
+**So the leak site is presently unmeasurable inside this project's boundary.** That is a result,
+not a reluctance: the only entry point that exists is the one that makes YG a victim.
+
+## What the same reading did turn up, which is measurable
+
+`security-next.com` carries a detail the GMO advisories do not: **users reported unauthorised
+operations on financial accounts.** That matches the compensation tier of 15,000 yen for account
+credentials, and it points at the client rather than at a web endpoint:
+
+| observation | source |
+|---|---|
+| service suspended, product page now 404 | onamae.com, report 1 |
+| customer PCs collected nationwide and analysed for malware | reports 10, 12 |
+| users report unauthorised financial-account operations | security-next.com |
+| 15,000 yen tier for account IDs and passwords | report 12 |
+
+**A distributed desktop client that may have delivered malware, or may itself be the weakness, is
+in this project's lane.** It is a binary, it is (or was) publicly downloadable, and static analysis
+of a shipped client is ordinary work.
+
+| claim | state |
+|---|---|
+| the leak site is not publicly attributed or named yet | **measured across four sources** |
+| its infrastructure can be studied without visiting it | **FALSE today — the domain is unknown** |
+| its content can be studied safely | **FALSE — visiting harvests the visitor** |
+| the incident involved client-side compromise | **unmeasured — inferred from three separate statements, not proven** |
+| GMO runs a vulnerability bounty that would cover its client | **unmeasured — no such programme found yet** |
