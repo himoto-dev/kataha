@@ -10038,3 +10038,55 @@ suffix. **That is not a security property failure, it is a birthday bound nobody
 
 **A TOCTOU that requires the attacker to already be on the box is not a vulnerability, it is a
 hardening note.** It goes in the box with the other five.
+
+## Round 34: the create/rename collision — the client renames and keeps the local file
+
+**Refutation condition: "if every create/rename destination is proven empty by an identity check
+immediately before the filesystem call, this lead is dead."** → **held for every local-write path.**
+
+## The chain, and it is the right shape
+
+```text
+conflictfinderworker.cpp:226-254   corresponding parent matched BY NODE ID (:229)
+                                   same normalized name child that was Created (:247)
+                                   -> Conflict(CreateCreate)
+conflictresolverworker.cpp:83-86   CreateCreate -> generateLocalRenameOperation
+conflictresolverworker.cpp:185,195 loser gets Move to parent/newName
+platforminconsistencycheckerutility.cpp:259
+                                   _conflict_<YYYYMMDD_HHMMSS>_<10 random alnum>
+executorworker.cpp:1067            LocalMoveJob(origin, dest)
+```
+
+**The local file is renamed and kept. No Delete operation is generated for it.** A server that sends
+a name colliding with a different local node produces a conflict, and the user's file survives under
+a suffixed name.
+
+**And the one `rename(2)` that is reachable without a FileExists check cannot be aimed**: the suffix
+carries 10 CSPRNG alphanumeric characters (`:259`), so the destination cannot be pre-seeded by the
+server.
+
+| claim | state |
+|---|---|
+| a same-path different-node create becomes a conflict | **measured-true — matched by node id** |
+| the local loser is renamed and kept | **measured-true** |
+| the local loser is deleted or overwritten | **measured-false** |
+| the conflict name is predictable enough to pre-seed | **measured-false — 10 random alnum** |
+| a server create onto an existing local file overwrites it | **measured-false — "Do not propagate this file" (executorworker.cpp:543-567)** |
+| a non-bypassable guard survives the bypass | **measured-true — symlink-traversal refusal at iohelper.cpp:955-969** |
+
+## The single residual, named honestly
+
+`downloadjob.cpp:548-582` `moveTmpFile` moves the completed temporary file onto `localPath` with
+`IoHelper::moveItem` at `:564` **and no re-check**. The `FileExists` guard ran earlier, at `:109-113`,
+before the transfer.
+
+**That is the same TOCTOU shape as the move race in round 33: it needs a local actor to create the
+exact path inside the transfer window.** No server can. It is a hardening note.
+
+## The two surviving residuals, side by side
+
+| residual | who must win the race | reportable |
+|---|---|---|
+| `localmovejob.cpp` check-then-rename | a local process | no — that actor already owns the machine |
+| `downloadjob.cpp:564` tmp-to-final | a local process | no — same reason |
+| `fragment_map` unbounded growth | the peer | no — DoS, forbidden by policy |
