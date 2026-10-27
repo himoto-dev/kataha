@@ -10149,3 +10149,62 @@ decision, not a vulnerability, and it would not be paid.
 | a hostile server can cause local deletion by omitting items | **measured-true, and by design** |
 | the client has a mass-deletion brake | **measured-false — none found** |
 | that absence is a vulnerability | **no — the server is the authority for remote state** |
+
+# Phase 5 — round 36: kChat, and the first chain that reaches a code-execution sink
+
+**Target changed.** `desktop-kChat` is the second in-scope GitHub scope on the Infomaniak programme and
+had never been opened: **Electron/TypeScript, 30,259 lines** (src/main 14,350 / src/renderer 11,806).
+
+## The chain, measured end to end
+
+```text
+src/main/windows/kmeetCallWindow.ts:182   new BrowserWindow
+       :189  sandbox: false
+       :191  nodeIntegration: true
+       :192  contextIsolation: false
+       :196  webSecurity: false
+       :202  loadURL('kchat-desktop://renderer/call.html')          local shell
+       :213  webContents.send('load-server-url',
+                            `${currentServer.url}static/kmeet.js`)   REMOTE url
+
+src/main/preload/call.ts:140              ipcRenderer.on -> forwards to renderer
+src/renderer/calls/call.ts:23-25          window.jitsiNodeAPI.onLoadServerUrl(url => loadFile(url))
+src/renderer/calls/call.ts:7-13           document.createElement('script'); script.src = src;
+                                          document.head.appendChild(script)
+```
+
+**And the CSP does not stop it** — `call.html:5` names `img-src`, `style-src` and `media-src`, and
+**has no `script-src` directive at all**, so a `<script src>` from any origin is permitted.
+
+**With `nodeIntegration: true` and `contextIsolation: false`, that script runs in the renderer with
+`require()` available.** There is no app-level guard: `app.on('web-contents-created')` does not exist
+anywhere in `src`, and all 13 navigation guards are per-window — **none covers this window.**
+
+## What the inventory found around it
+
+| window | loads | nodeIntegration | contextIsolation | webSecurity |
+|---|---|---|---|---|
+| mainWindow.ts:99 | local | unset | unset | unset |
+| callDialingWindow.ts:77 | local | unset | unset | unset |
+| callsWidgetWindow.ts:147 | remote | unset | unset | unset |
+| **kmeetCallWindow.ts:182** | **local shell + remote script** | **true** | **false** | **false** |
+| callWindow.ts:14 | **nothing — dead code, no call sites** | true | unset | unset |
+| webContentEvents.ts:190 | remote, origin-checked | unset | unset | unset |
+
+**One live window carries all four weakened settings, and it is the only one that does.**
+
+## The honest limit of this round
+
+**I have a sink, not yet a vulnerability.** `currentServer.url` comes from configuration;
+`handleAddServer` is explicitly disabled (`serverViewState.ts:410-414`, "servers are provisioned via
+configuration"). **If nothing but a local config write can set that URL, the attacker is already on
+the machine and this is a hardening note.**
+
+| claim | state |
+|---|---|
+| a remote script is injected into a Node-enabled, non-isolated, webSecurity-off window | **measured-true** |
+| the CSP permits it (no `script-src`) | **measured-true — call.html:5** |
+| no global navigation guard exists | **measured-true — no `web-contents-created` in src** |
+| `callWindow.ts` with nodeIntegration is unreachable dead code | **measured-true — zero call sites** |
+| a third party can choose `currentServer.url` | **unmeasured — the deciding question** |
+| content loaded by the Jitsi SDK into that window comes from a third party | **unmeasured — next** |
