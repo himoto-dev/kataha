@@ -6734,3 +6734,78 @@ precisely what the programme invites.
 Finding *which* programmes cover desktop software needs either web search (down) or scope
 inspection per programme (Playwright, one programme at a time). **Both are available in
 principle; the first is cheaper and it is the one that is broken.**
+
+# Phase 3 — round 1: the desktop-software target is Kiteworks, at $50,000
+
+## Method constraint
+
+**DeepSeek web search is unavailable** (its endpoint returns 401 for this session's key). Every
+fetch in this phase goes through `web_fetch` or a platform's JSON endpoint, and page content is
+treated as data, never as instruction.
+
+## Precondition, counted
+
+```text
+YesWeHack public API, /programs?page=N          56 programmes  (pages 1-2; page 3 empty)
+  with bounty=true                              see ranking below
+Bugcrowd engagements.json                       264 engagements (already matched, round 1)
+```
+
+## Scope type, read per programme
+
+An `application` scope type is the marker for desktop software. Three programmes carry one:
+
+| programme | max | `application` scopes | verdict |
+|---|---|---|---|
+| **Kiteworks** | **$50,000** | **4** | **target** |
+| TeamViewer | $10,000 | 1 | the download *page*, not the client — out |
+| HARMAN International | $4,000 | 0 | websites only |
+
+Kiteworks, in full:
+
+```text
+[challenge]                  Crown Jewel Heist
+[web-application]            Kiteworks Core
+[web-application]            Email Protection Gateway (EPG)
+[web-application]            Managed File Transfer (MFT)
+[web-application]            Secure Data Forms (SDF)
+[web-application]            API Playground
+[mobile-application-android] Kiteworks Android App
+[mobile-application-ios]     Kiteworks iOS App
+[application]                Kiteworks for Desktop
+[application]                Kiteworks Desktop Client 2.0
+[application]                Kiteworks for Outlook Desktop
+[application]                Kiteworks for Office Desktop
+```
+
+**Four desktop-application scopes, and two of them are plug-ins that run inside Outlook and
+Office.**
+
+## Why that is the right target for this phase
+
+| property | why it matters |
+|---|---|
+| it is desktop software, installed and executed | the layer YG asked to drop to |
+| it runs **inside** another process | shared address space with a mail client that parses hostile attachments |
+| it consumes untrusted input by design | attachments, documents, server responses |
+| it is a *client* | trusted by the server it talks to, and often less hardened than the server |
+| the programme is public and pays | $50,000 ceiling, no guessing about whether it is wanted |
+
+**"Kiteworks for Outlook Desktop" is a plug-in that loads into Outlook and handles attachments**
+**from whoever sends them.** That is a native-code attack surface reachable by an email, which is
+the definition of a target worth auditing.
+
+## What this round did not establish
+
+| claim | state |
+|---|---|
+| Kiteworks has four desktop scopes | **measured, from the programme API** |
+| the programme pays up to $50,000 | **measured** |
+| the plug-ins parse attacker-controlled input | **unmeasured — inferred from what an Outlook plug-in is** |
+| the programme's rules allow this work | **unmeasured — README not yet read** |
+| the installers are obtainable without an account | **unmeasured** |
+
+**The last two are the next round's work, and the second-to-last is the one that can close this
+direction without warning.** A programme that restricts analysis to named researchers, or forbids
+client-side testing, would make everything above moot. **Read the policy before touching the
+software.**
