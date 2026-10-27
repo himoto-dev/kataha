@@ -8898,3 +8898,52 @@ meaning was in a constructor three files away.**
 **Lesson 35:** when two arguments to a comparison are read through *different* accessors, the
 question is not "why different" but "what does each accessor mean for this type". Read the
 constructor before the comparator.
+
+# Phase 4 — round 17: the build was killed by my own timeout, at 1212 of 1483 steps
+
+## What happened
+
+```text
+[1204/1483] Building CXX object qtbase/src/printsupport/...
+[1212/1483] Building CXX object qtbase/src/plugins/platforms/vnc/...
+ninja: build stopped: interrupted by user.
+ERROR: Exiting with code: 5
+Received SIGTERM!
+```
+
+**`timeout 2400` fired while Conan was compiling Qt itself from source.** 1,212 of 1,483 steps were
+done. The cache reached 16 GB.
+
+**This is not a failure of the target and must not be recorded as one.** It is my budget, applied
+to a build that needed more of it. Conan chose to build Qt from its own recipe rather than use the
+system Qt6, and Qt from source on two cores is a multi-hour job.
+
+## The decision that follows
+
+Two options, and the choice matters:
+
+| option | cost | what it buys |
+|---|---|---|
+| raise the timeout and let Conan build Qt | another 1-3 hours of wall clock | a fully Conan-managed build |
+| point Conan at the system Qt6 already installed | minutes | the daemon binary, which is all that is needed |
+
+**The second is correct for this goal.** The system Qt6 is 6.4.2 from Ubuntu noble, which is what
+the daemon will link against on a user's machine anyway. **A Conan-built Qt is a more faithful
+reproduction of Infomaniak's release pipeline, and reproducing their pipeline is not the objective —
+running the parser on hostile input is.**
+
+## What this round establishes
+
+| claim | state |
+|---|---|
+| the dependency graph resolves | **measured — 99 packages, 16 GB, no resolution errors** |
+| Qt6 builds from source on this machine | **unmeasured — killed at 1212/1483** |
+| the build needs more than 40 minutes | **measured** |
+| the daemon can be built | **still unmeasured** |
+
+## The honest note on budget
+
+**Seventeen rounds, and the most expensive single action so far produced no measurement of the
+target.** That is worth stating plainly rather than burying: the decision in round 10 to build
+kDrive was right, the execution was slower than the budget allowed, and the recovery is to stop
+trying to reproduce the vendor's build and instead link against the Qt that is already there.
