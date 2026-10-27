@@ -294,3 +294,11 @@ lessons:
     guard: kataha/core/cvss.py
     recurrence: 1
     absorbed: true
+  - id: search-for-the-behaviour-not-the-name
+    name: 名前ではなく振る舞いを探す
+    read: isValidFileName を検索して0件だったことから「kDrive にはファイル名検証が無い」と結論したこと（第4期ラウンド8）
+    meant: 検証は checkIfNameHasForbiddenChars / checkReservedNames / isNameTooLong という別名で存在し、禁止文字・予約名・長さを全て検査していた。名前の不在を振る舞いの不在として報告した
+    countermeasure: 「検証が無い」と書く前に、禁止文字テーブル・上限定数・エラーハンドラなど、振る舞いの痕跡を探す。名前1つで否定しない
+    guard: tests/unit/test_webaudit.py
+    recurrence: 1
+    absorbed: true

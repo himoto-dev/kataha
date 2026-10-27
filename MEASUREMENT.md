@@ -8219,3 +8219,77 @@ stages further on, and that is where the measurement has to go.
 **The Infomaniak rules also exclude one obvious class up front:** *"absolute paths and directory
 traversal in symlinks … Only the link itself is synchronized"*. So a symlink-based escape is out of
 scope by policy — but a *name*-based escape is not the same thing, and the rule does not mention it.
+
+# Phase 4 — round 9: the name-validation hypothesis was wrong, twice
+
+## Refutation condition, written first
+
+> "if a validation exists anywhere on the path, the hypothesis collapses"
+
+**It collapsed twice, at two different places, and both times against me.**
+
+## First collapse — the validators exist
+
+Round 8 searched for `isValidFileName` and found nothing, and concluded there was no filename
+validation. That search was too narrow. `platforminconsistencycheckerutility.cpp` contains:
+
+```cpp
+namespace ForbiddenFilenameCharacters {
+    static const std::vector<char> linuxChars     = {'/', '\0'};
+    static const std::vector<char> linuxFatChars  = {'\\','/',':','*','?','"','<','>','|','\n','\r','\t','\0'};
+    static const std::vector<char> macChars       = {'/', '\0'};
+    static const std::vector<char> winChars       = { /* the full Windows set */ };
+}
+static const int maxNameLengh = 255;
+```
+
+**The forbidden-character sets are platform-specific and they are used.** I had searched for one
+function name and concluded the absence of that name meant the absence of the check.
+
+## Second collapse — and this one was the real answer
+
+Having found the tables, I then asked whether anything *calls* them. My first grep listed the
+callers in the worker file and **missed the call at line 188** because I truncated the output at
+fourteen lines and the entry I needed was the first one printed under a different filter.
+
+```cpp
+// platforminconsistencycheckerworker.cpp:188
+if (const auto exitInfo = PlatformInconsistencyCheckerUtility::checkIfNameHasForbiddenChars(
+        fsType, remoteNode->name(), hasForbiddenChars); !exitInfo) { … }
+```
+
+And the worker checks the full set, in order:
+
+```cpp
+endsWithForbiddenSpace   -> blacklistNode(InconsistencyType::ForbiddenCharEndWithSpace)
+checkReservedNames       -> blacklistNode(InconsistencyType::ReservedName)      // CON, PRN, AUX on Windows
+isNameTooLong            -> blacklistNode(InconsistencyType::NameLength)        // > 255
+```
+
+**A server-supplied name is checked for forbidden characters, reserved names, trailing spaces and
+length before it is trusted.** The defect I was building a case for does not exist.
+
+## What went wrong in round 8
+
+| assertion in round 8 | truth |
+|---|---|
+| "`isValidFileName` does not exist" | **true, and irrelevant** |
+| "no filename validator exists" | **FALSE — the validator has a different name** |
+| "`InvalidFileName` has no producer" | **true, and irrelevant — the outcome is `blacklistNode`, not that enum** |
+
+**I searched for a name instead of for a behaviour**, and then reported the absence of the name as
+the absence of the behaviour. That is the same error as reading a column heading for a column's
+contents — the mistake already recorded in this project's lessons.
+
+## What this round establishes
+
+| claim | state |
+|---|---|
+| kDrive validates server-supplied filenames | **measured — four checks in the worker** |
+| the checks are platform-specific | **measured — four character sets** |
+| a `/` in a server name reaches the filesystem | **FALSE** |
+| the name path is a viable finding | **FALSE** |
+| the snapshot still holds the raw name before checking | **unmeasured — the check happens in the checker, ordering not traced** |
+
+**The last row is the only thing left of the hypothesis**, and it is weak: the checker runs before
+propagation, so a raw name in the snapshot is an internal record, not a filesystem operation.
