@@ -11420,3 +11420,59 @@ real, code execution through `callInfo` is unmeasured and I am not claiming it.
 
 **Hardening note 13: gate `openKmeetCallWindow` on the sender, as `shareScreen` and `resizeCallsWidget`
 already are.**
+
+## Round 61: the guard is tautological, proven against a deleted-guard build, and it writes to disk
+
+**Refutation condition: "dead if the guard compared `event.origin` against the configured server."** →
+**it compares against `window.location.origin` — the page's own origin.**
+
+```text
+externalAPI.ts:253-255   if (origin !== window.location.origin) return;
+                         IKOrigin appears once, in the reset-teams payload at :311, never as a target
+```
+
+## The control that makes this a proof and not an opinion
+
+The delegation built the bridge **byte-identically** (md5 `4875c4bbfae646c088e3e5d166bfd10e` =
+`sed -n '249,379p'` of the source) and a second build with **the guard deleted**:
+
+| case | verbatim build | guard-deleted build |
+|---|---|---|
+| own-origin message from a foreign page | **IPC delivered** (`senderFrameUrl http://127.0.0.1:4312/foreign`) | IPC delivered |
+| cross-origin iframe posting to its parent | **zero IPC** (`origin=4313`, and `"null"`) | **IPC delivered** |
+
+**So the guard works, and what it blocks was never the threat.** It authenticates a frame to itself.
+Removing it changes nothing about the own-origin path — the two builds are identical there.
+
+## What reached a real handler
+
+```text
+token-refreshed  -> TokenManager.handleStoreToken (tokenManager.ts:106-114, save :117-119)
+                    ** a tokens.json was written to disk containing the probe payload **
+update-teams     -> ipcMain, attacker-chosen server URL, measured
+```
+
+**The filesystem write is measured, not traced.** In the packaged application `safeStorage` encrypts the
+payload, but the write happens and a poisoned token is what the client presents next.
+
+## Finding 4, strengthened rather than multiplied
+
+**I did not split the token write into a fifth finding.** The root cause is one line; splitting it would
+inflate the count and weaken both reports. Finding 4 now carries **10 claims, 8 held**, covering both
+impacts, and its title names the shared cause:
+
+```text
+The legacy postMessage bridge authenticates a page to itself, so a page in the server view
+can replace the server list and overwrite the stored session token
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high
+```
+
+| claim | state |
+|---|---|
+| the guard is tautological | **measured-true, with a deleted-guard control** |
+| it blocks cross-frame senders | **measured-true** |
+| it does not block a page posting to itself | **measured-true** |
+| `token-refreshed` writes attacker content to the token store | **measured-true — file on disk** |
+| `update-teams` delivers an attacker server URL to ipcMain | **measured-true** |
+| the handler installs and persists it | **measured-true from source** |
+| it becomes current, and the call window runs its script with Node | **unmeasured — declared** |
