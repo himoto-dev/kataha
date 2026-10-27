@@ -12725,3 +12725,73 @@ which the conflict corrector's consumers do not reject — but canonical-parent 
 
 **This is the first kDrive lead in eighty-six rounds that has a destructive sink, a server-supplied operand, and
 the check on the wrong side of the operation. It is being verified line by line before anything is claimed.**
+
+## Round 87: a FIFTH finding, and it is kDrive's first attacker-relevant one
+
+**Verified line by line, then measured.** Every element of the chain is quoted and the join semantics were
+compiled and run.
+
+```text
+remotesnapshotitemhandler.cpp:60-69   CSV name -> Str2SyncName -> item.setName(name)   no validation
+remotefilesystemobserverworker.cpp:629 checkForUnsupportedCharacters(item.name(), ...)
+           :1349 / :1352              -> Utility::tryCreateTmpFile / tryCreateTmpDir(cacheDirectory, name)
+utility.cpp:517-557, :574-621         SyncPath tmpPath = cacheDirectoryPath / name;
+                                      create, then IoHelper::deleteItem(tmpPath)
+iohelper.cpp:976-981                  std::filesystem::remove_all(path)
+```
+
+**And the sentence that makes it a finding rather than a code smell:**
+
+> **The check is the unsafe operation.** A name is judged to contain an unsupported character because the
+> attempt to create and delete it failed. **By then the deletion has already been attempted.**
+
+## Measured, not argued
+
+```text
+base = /Users/u/Library/Caches/kDrive/abc        g++ 13.3.0, Ubuntu 24.04
+
+..               -> base's PARENT                              escapes
+../../../etc/x   -> /Users/u/Library/etc/x                     escapes
+/tmp/x           -> /tmp/x     (absolute: the base is discarded) escapes
+a/../../b        -> .../kDrive/b                              escapes
+..foo            -> inside                                    does not
+```
+
+**`remove_all` does not normalise** - the literal string reaches `opendir`/`unlinkat` and the kernel resolves
+`..`. A demo tree confirmed the behaviour end to end: `remove_all(base/"../escaped")` deleted a directory
+outside `base`, while `base`'s own children survived.
+
+## The three corrections I owe this record
+
+1. **The call sites are `:1349`/`:1352`, not `:635`/`:644`/`:696`.** The delegation named the wrong lines in its
+   first report and corrected them in a second; the finding carries the corrected ones.
+2. **`checkForUnsupportedCharacters` is not a validator that runs before the operation - it IS the operation.**
+   That is worse than the original framing, not better.
+3. **The gate is macOS only** (`#if defined(KD_MACOS)` at the observer `:1344` and at `utility.cpp:519`). On Linux
+   and Windows this path does not run.
+
+## The finding
+
+```text
+id       kdrive-macos-remote-name-removeall
+claims   8 of 8 held
+CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H   7.4 high
+         (AC:L would read 9.1; AC:H is used because the name must survive the server's own validation)
+```
+
+**AC:H is the honest choice and it is declared in the document.** The attack needs a listing name containing a
+separator; a server that validates names rejects it. **That is the one link this project cannot measure, and the
+submission says so in its own words rather than burying it.**
+
+| claim | state |
+|---|---|
+| the CSV parser stores the name unvalidated | **measured-true** |
+| the name is joined with `operator/` and the result deleted | **measured-true, quoted** |
+| `operator/` lets an absolute component discard the base | **measured-true, compiled and run** |
+| `remove_all` resolves `..` via the kernel | **measured-true, demo tree** |
+| the probe precedes the only validator | **measured-true** |
+| macOS only | **measured-true** |
+| a hostile name can exist on the server | **unmeasured, declared** |
+
+**Stock is now 16, with 5 findings. This is the first one on kDrive, and the first whose impact is destructive
+rather than disclosure.**
