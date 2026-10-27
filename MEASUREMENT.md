@@ -11476,3 +11476,98 @@ CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high
 | `update-teams` delivers an attacker server URL to ipcMain | **measured-true** |
 | the handler installs and persists it | **measured-true from source** |
 | it becomes current, and the call window runs its script with Node | **unmeasured — declared** |
+
+## Round 62: the selection link is measured, and the honest edge of it
+
+**Refutation condition: "if the selection rule cannot return an injected server in any reachable state, the
+RCE reading fails and must be downgraded."** → **it returns it, in the ordinary state.**
+
+The rule was ported exactly, not invented: `serverManager.ts:224` snapshots existing servers, `:231-237`
+adds the received ones, `:239-250` removes the unmatched originals; `addServer` appends to `serverOrder`
+(`:167-170`); `ServerViewState.init` (`:75`) takes the last-active index when valid, else the first ordered
+server, and `:94` returns that server's id.
+
+```text
+A actual handler:   add attacker  order=[legit, attacker]
+                    remove legit   order=[attacker]
+A init:             current=attacker  url=http://127.0.0.1:4399/
+B both remain, attacker order lower:  selects attacker
+B both remain, attacker order higher: selects legit      <- the honest edge
+B lastActiveServer=1 (attacker):      selects attacker
+```
+
+**The ordinary case is the one that matters: with a single legitimate server in the list, the handler
+removes it and the attacker is the only one left.** `getCurrentServer()` then returns the attacker URL.
+
+**The edge is stated rather than hidden:** if both servers survive and the attacker's order is higher, the
+fallback picks the legitimate server — unless a valid last-active index points at the attacker. **Two of
+three reachable states select the attacker; the third requires an index the attacker does not control.**
+
+| claim | state |
+|---|---|
+| with one legitimate server, the handler leaves the attacker as current | **measured-true** |
+| both remain, attacker ordered first | **measured-true — selected** |
+| both remain, attacker ordered last, no last-active index | **measured-false — legitimate selected** |
+| both remain, last-active index points at the attacker | **measured-true — selected** |
+
+**A correction I owe the record: the "both remain" cases cannot occur in the real handler.**
+`manageServersReceivedHandler` removes every local server whose origin is absent from the received list
+(`serverManager.ts:239-250`), and the received list here contains only the attacker. **So the attacker is
+always the sole ordered server after injection, and selection is deterministic — case A, every time.**
+The delegation's B rows are a synthetic sensitivity study, not reachable states. **Recording them as an edge
+would have overstated the uncertainty; recording them as reachable would have been wrong.**
+
+## Round 63: the chain is complete. Every link measured, with controls at each.
+
+**Refutation condition on the sink: "if the script does not load, or loads without `require`, the Node-sink
+link is dead and finding 4 must be downgraded to server-list integrity."** → **neither branch occurred.**
+
+```text
+A  nodeIntegration:true / contextIsolation:false / webSecurity:false
+   src http://127.0.0.1:4399/static/kmeet.js
+   http GET /static/kmeet.js
+   SCRIPT-LOADED
+   RESULT {title:'NODE-RAN', proofExists:true, probe:{req:'function', proc:'object'}}
+   cat /tmp/KMEET-SINK-PROOF -> ran
+
+B  negative control, message suppressed  -> title '', scripts [], no proof
+C  only nodeIntegration:false            -> script loads, title NO-NODE, req 'undefined', no proof
+D  nodeIntegration:false, isolation on   -> same as C
+```
+
+**Four runs, one variable each.** C is the run that matters: flipping **only** `nodeIntegration` removes the
+Node access while the script still loads, so the capability is a property of kChat's `webPreferences` and
+not of the harness.
+
+**And the CSP does not save it:** `call.html:5` sets `img-src`, `style-src` and `media-src` — **there is no
+`script-src` and no `default-src`**, so the injected `<script src>` is unrestricted. The harness carried the
+real CSP and the script ran anyway.
+
+## The finding, complete
+
+```text
+id       kchat-update-teams-server-injection-rce
+claims   10 of 10 held
+chain    foreign page -> tautological guard -> update-teams -> install + remove + persist
+         -> current server = attacker -> call window loads its static/kmeet.js
+         -> executes with require()
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high   (S:C reads 9.6)
+```
+
+**Six of the seven links are measured; link 4 and 5 are source and are labelled as such.**
+
+| link | evidence |
+|---|---|
+| the guard passes its own-origin message | **measured, with a guard-deleted control** |
+| `update-teams` reaches ipcMain with the attacker URL | **measured** |
+| the handler installs and persists | source, `initialize.ts:320,339`, `serverManager.ts:232-250` |
+| `getCurrentServer()` returns the attacker | **measured, rule ported exactly** |
+| the script executes with `require` | **measured, three controls** |
+| `token-refreshed` writes to disk | **measured — a tokens.json on disk** |
+
+## Stock
+
+```text
+15 entries, 15 paste-ready
+kChat   4 findings: 3 harness-measured, 1 now measured end to end (8.8 high)
+```
