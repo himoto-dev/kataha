@@ -6239,3 +6239,51 @@ could see it** — because each suite only tests its own implementation against 
 were built to satisfy.
 
 **That is a class of defect the 9,551 passing Java tests cannot reach, and it is reachable here.**
+
+# Phase 2 — round 26: the second implementation of VerifySchnorr is the same implementation
+
+## Read side by side
+
+| step | Java (`SchnorrProofService`) | TypeScript (`schnorr_proof_service.ts`) |
+|---|---|---|
+| cross-group check | `proof.getGroup().hasSameOrderAs(statement.getGroup())` | `proof.group.hasSameOrderAs(statement.group)` |
+| x | `computePhiSchnorr(z, g)` | `SchnorrProofService.computePhiSchnorr(z, g)` |
+| f | `HashableList.of(p, q, g)` | `ImmutableArray.of(p, q, g.toHashableForm())` |
+| c' | `x.multiply(y.invert().exponentiate(e))` | `x.multiply(y.invert().exponentiate(e))` |
+| haux, empty iaux | `HashableList.of(GEN_SCHNORR_PROOF_SERVICE)` | `ImmutableArray.of(SCHNORR_PROOF)` |
+| haux, non-empty | `HashableList.of(GEN_SCHNORR_PROOF_SERVICE, i_aux)` | `ImmutableArray.of(SCHNORR_PROOF, i_aux)` |
+| hash | `recursiveHash(f, y, c_prime, h_aux)` | `recursiveHash(f, y.toHashableForm(), c_prime.toHashableForm(), h_aux)` |
+| e' | `byteArrayToInteger(h)` then `ZqElement.create` | `byteArrayToInteger(h)` |
+
+**Line for line, the two are the same algorithm.** Even the performance comment is the same
+comment:
+
+> *"Since |e| << |q|, inverting y before exponentiating with e yields better performance than
+> exponentiating y to a negated e"*
+
+appears verbatim in both files.
+
+**The empty-`iaux` branch — the one that cost a whole vector in round 19 — is present and correct
+in both.**
+
+## What a second implementation is worth when it is the same implementation
+
+| claim | state |
+|---|---|
+| the TS and Java VerifySchnorr have the same structure | **measured, by reading** |
+| they agree on the shared vectors | **measured, round 25** |
+| they agree on inputs outside the vectors | **unmeasured — and now much less likely to differ** |
+| the TS passes its own suite | **unmeasured, not run** |
+
+**Two implementations that read the same, target the same vectors and carry the same comment are
+not two independent readings of a specification.** They are one reading, transcribed. The
+differential test I proposed in round 25 would have compared a thing to itself.
+
+## What that means for the direction
+
+Cross-implementation testing was the last idea with a plausible route to a new class of defect.
+**The route is closed: there is no second reading to diverge from.**
+
+**This is not a null result.** It is the answer to a specific question — *is the TypeScript a
+second opinion?* — and the answer is no. That is worth knowing before spending rounds setting up
+`npm install` to compare them.
