@@ -8947,3 +8947,74 @@ running the parser on hostile input is.**
 target.** That is worth stating plainly rather than burying: the decision in round 10 to build
 kDrive was right, the execution was slower than the budget allowed, and the recovery is to stop
 trying to reproduce the vendor's build and instead link against the Qt that is already there.
+
+# Phase 4 — round 18: narrowing the build to what the parser actually needs
+
+## The recovery from round 17
+
+Round 17 ended with a decision: stop reproducing Infomaniak's Conan pipeline and link against what
+is already installed. **That decision ran into its own wall, and the walls are informative.**
+
+```text
+cmake -G Ninja            -> Ninja not installed              -> apt install ninja-build
+cmake, system Qt6         -> Poco 1.15.2 not found            -> Ubuntu ships 1.11.0
+conan --build=never       -> qt/6.12.0 binary missing         -> Conan requires its own Qt
+cmake -DBUILD_LIBRARIES_ONLY=ON -> sentry not found           -> find_package(sentry REQUIRED) is unconditional
+```
+
+**The version requirements are the real obstacle, not the build system:**
+
+| package | kDrive requires | Ubuntu 24.04 provides |
+|---|---|---|
+| Poco | 1.15.2 | **1.11.0** |
+| log4cplus | 2.1.2 | **2.0.8** |
+| xxHash | 0.8.2 | 0.8.2 — matches |
+| OpenSSL | 3.6.2 | 3.0.x |
+| sentry | (any) | not packaged |
+
+**Two of five are simply newer than the distribution.** That is a deliberate choice by the
+maintainers — a fixed dependency graph built from source — and it is not a defect. It does mean the
+daemon cannot be assembled from distribution packages.
+
+## What `BUILD_LIBRARIES_ONLY` did and did not remove
+
+```cmake
+option(BUILD_LIBRARIES_ONLY "BUILD_LIBRARIES_ONLY" OFF)
+option(BUILD_CLIENT "BUILD_CLIENT" ON)
+option(BUILD_GUI "BUILD_GUI" ON)
+option(BUILD_EXTENSIONS "BUILD_EXTENSIONS" ON)
+```
+
+Turning off the client, the GUI and the extensions still leaves `find_package(sentry REQUIRED)` at
+`CMakeLists.txt:259`, outside any conditional. **The crash reporter is mandatory even for a
+libraries-only build.**
+
+## The narrowed attempt now running
+
+Rather than the whole graph, only the four small packages are being built from Conan and Qt is left
+to the system:
+
+```text
+conan install . --build=sentry/* --build=poco/* --build=log4cplus/* --build=xxhash/* --build=openssl/*
+```
+
+**If that succeeds, the libraries can be configured against system Qt6 plus Conan-built Poco,** and
+the CSV parser becomes reachable without ever building Qt from source.
+
+| claim | state |
+|---|---|
+| distribution packages cannot satisfy kDrive's versions | **measured — Poco and log4cplus are too old** |
+| `BUILD_LIBRARIES_ONLY` still requires sentry | **measured** |
+| Qt must come from Conan for a full Conan build | **measured** |
+| the libraries can be built against system Qt6 | **unmeasured — running** |
+| the parser can be driven under a sanitizer | **unmeasured** |
+
+## The cost accounting, honestly
+
+**Eighteen rounds. Two of them (10 and 17) went entirely to build infrastructure, and neither
+produced a measurement of the target.** The alternative — auditing 113k lines of C++ by reading —
+is what rounds 8 and 9 did, and it produced one real defect in dead code.
+
+**Both paths are expensive. The build path has the higher ceiling**, because it is the only one that
+can reach a memory-safety defect, and memory safety is the only class where a C++ client can be
+expected to fail.
