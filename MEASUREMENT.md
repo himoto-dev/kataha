@@ -13575,3 +13575,64 @@ produce more $0.** I am recording the recommendation and declining it, with the 
 | spreading the metadata shape would pay | **measured-false — it is a DoS class** |
 
 **Two of three SDK diffs are in, both $0. The third is invocations, and it is the last round this target gets.**
+
+## Round 95: invocations was a genuine hardening release, and it is still $0
+
+**Refutation condition: "if no diff adds or tightens a check, this method yields nothing."** → **it does not fire.
+Eight checks were added or tightened — and every one is client-side SDK hygiene.**
+
+```text
+1.0.0 -> 1.1.0    2 files edited + a new voice/ package (2,878 lines).  ZERO validation added.
+1.1.0 -> 1.2.0   11 files, 46 hunks, 6 with content (+630/-114), 2 new files.
+                  byte-identical (cmp): _codec.py, _models.py, _invocation_ws.py, _sse.py
+```
+
+**The eight, and the one that is different in kind:**
+
+| change | what it fixed |
+|---|---|
+| **sensitive-data default flipped** | `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` defaulted to **`"true"`** in core; `_voice_host.py:152` deletes that and defaults to `"false"`, opt-in only |
+| baggage parsing | any key, any length → **5-key allow-list, 8,192-byte cap, ≤180 members, strict percent-decode** |
+| tracestate | passed through → **512-byte cap, ≤32 members, per-member regex, duplicate-key reject** |
+| `x-request-id` | first non-empty wins → **strict single value plus a format check** |
+| error logging | session id and traceback → **neither** (CWE-209, an explicit `$0` exclusion) |
+| close code | echoed the handler's exception code → **`CLOSE_INTERNAL_ERROR`** |
+| close frame after disconnect | send-after-close → early return |
+| `protocol_version` | unvalidated → regex-gated |
+
+**And the audio path was untouched:** `MAX_FRAME_BYTES = 1_048_576` enforced at decode in both versions, mirrored to
+aiohttp, non-text frames still close 1003. **Nothing to report in the class where a new protocol usually breaks.**
+
+## The one that is not a $0 class, and why it still is not a candidate
+
+**`_voice_host.py:152` — an SDK inheriting an observability default that exported message content to telemetry.**
+**CWE-359/532, and it is the only hit not on the exclusion list.**
+
+**It is still $0 for this project, for a reason the diff itself establishes:** the fix shipped. **A defect that the
+vendor already fixed is not a reportable finding — it is a changelog entry.** MSRC pays for vulnerabilities, not
+for history.
+
+**And the same is true of all eight: `1.2.0` contains the fix.** The only way this class pays is to find the
+equivalent defect in a package that has **not** yet been fixed — which is exactly the spreading the delegation
+recommended, and which the $0 filter already tells me is a note class.
+
+| claim | state |
+|---|---|
+| 1.1.0→1.2.0 added or tightened checks | **measured-true — eight** |
+| the sensitive-content default was `true` in 1.1.0 | **measured-true — core `_base.py:260`** |
+| any of the eight is unfixed at HEAD | **measured-false — 1.2.0 ships every fix** |
+| the audio/frame path changed | **measured-false — byte-identical** |
+| a CVE or security note exists in any wheel | **measured-false — keyword counts all zero** |
+| this produces a candidate | **measured-false** |
+
+## The SDK target is closed
+
+```text
+three packages, three diffs, one round each
+checks found:  1 + 6 + 8 = 15
+candidates:    0
+reason, once:  every defect these diffs reveal was FIXED in the release that revealed it,
+               and the remainder are DoS, stack-trace or user-config classes the rules exclude
+```
+**As promised, the SDK work ends here. The two Foundry control-plane audits are still running and they are the
+only part of this target with a route to money.**
