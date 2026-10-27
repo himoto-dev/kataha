@@ -4921,3 +4921,72 @@ Two tests, one for the `XXXXX` body and one for a bare `...`.
 **Every candidate in direction C has been a shape match with no credential behind it**, and each
 round removed one more reason the rule could be fooled. The rule is now considerably harder to
 fool and has produced nothing.
+
+# Phase 2 — round 6: direction D, one real CVE and twenty-two substring matches
+
+## Preconditions
+
+```text
+advisories in state/cve.db    3,820   (ident, products, cwes, cvss, severity)
+programme names searched         54
+advisories naming one            23
+```
+
+## The 23, read one by one
+
+**Twenty-two were wrong.**
+
+| match | what it actually hit |
+|---|---|
+| `post` (15) | Postgres, postal-mime, ApostropheCMS, postgresql, Jenkins Global Post Script Plugin, `/postfile/upload` |
+| `pine` (3) | Alpine, **Pine 4.x — a mail client from the 1990s**, c-client |
+| `blockchain` (3) | nimiq-blockchain, a malicious rubygem |
+
+**One was real:**
+
+```text
+CVE-2026-30859   high   CWE-284
+WeKnora has Broken Access Control - Cross-Tenant Data Exposure
+products: github.com/Tencent/WeKnora  >= 0, < 0.2.12   first_patched 0.2.12
+ref:      github.com/Tencent/WeKnora/security/advisories/GHSA-2f4c-vrjq-rcgv
+```
+
+## And the real one is unreachable, for the third time
+
+```text
+live hosts in scope            156
+tencent-shaped hosts             0
+```
+
+**A genuine cross-tenant data exposure in a Tencent product, and no Tencent host in the
+population this project can reach.** Same shape as the Mali firmware candidate and the
+`api.infomaniak.com` CORS ceiling: a real vulnerability that needs an instance nobody here can
+touch.
+
+## The instrument that produced 22 false positives
+
+The matcher was `name in products.lower()`. Replaced by `kataha/core/productmatch.py`:
+
+```python
+def matches_programme(products: str, name: str) -> bool:
+    # a hyphen continues an identifier; a dot separates one
+    return re.compile(r"(?<![a-z0-9-])" + re.escape(n) + r"(?![a-z0-9-])").search(...)
+```
+
+Seven tests. The two that took a second pass:
+
+```text
+'post'  vs 'org.postgresql:postgresql'   must not match   (lookahead: 'g' follows)
+'pine'  vs 'Alpine'                      must not match   (lookbehind: 'l' precedes)
+'blockchain' vs 'nimiq-blockchain'       must not match   (hyphen is not a boundary)
+'infomaniak' vs 'com.infomaniak.drive'   must match       (dot IS a boundary)
+```
+
+**The first version treated a hyphen as a word boundary and let `nimiq-blockchain` through.** A
+test caught it before the recount did.
+
+### Lesson 5, third instrument
+
+`mali` matched `malicious` (round 74). `arm` matched `pharma`. `"In Scope"` failed on
+capitalisation. Now `post` matched `Postgres`. **Every one of these was a substring standing in
+for a name**, and every one was caught by reading the matches rather than trusting the count.
