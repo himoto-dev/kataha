@@ -6,8 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from kataha.services.evoting_ref import (recursive_hash, verify_exponentiation,
-                                         verify_plaintext_equality, verify_schnorr)
+from kataha.services.evoting_ref import (recursive_hash, verify_decryption,
+                                         verify_exponentiation, verify_plaintext_equality,
+                                         verify_schnorr)
 
 REPO = Path("_cp")
 VECTORS = REPO / "src" / "test" / "resources"
@@ -95,3 +96,23 @@ def test_every_plaintext_equality_vector_matches():
             inp["i_aux"],
         )
         assert ok is (case["output"]["output"] == "true"), case["description"]
+
+
+def test_every_decryption_vector_matches():
+    cases = json.loads((VECTORS / "zeroknowledgeproofs" / "verify-decryption.json")
+                       .read_text(encoding="utf-8"))
+    assert len(cases) == 3
+    for case in cases:
+        ctx, inp = case["context"], case["input"]
+        c = inp["ciphertext"]
+        ok = verify_decryption(
+            _b64i(ctx["p"]), _b64i(ctx["q"]), _b64i(ctx["g"]),
+            _b64i(c["gamma"]),
+            [_b64i(x) for x in inp["public_key"]],
+            [_b64i(x) for x in c["phis"]],
+            [_b64i(x) for x in inp["message"]],
+            _b64i(inp["proof"]["e"]),
+            [_b64i(x) for x in inp["proof"]["z"]],
+            inp["additional_information"],
+        )
+        assert ok is (case["output"]["verif_result"] == "true"), case["description"]

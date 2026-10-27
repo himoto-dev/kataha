@@ -116,3 +116,35 @@ def verify_plaintext_equality(p: int, q: int, g: int, h: int, h_prime: int,
                             ("vector", [("integer", v) for v in c_prime]),
                             h_aux])
     return e == int.from_bytes(digest, "big") % q
+
+
+def verify_decryption(p: int, q: int, g: int, gamma: int, pks, phis, msgs,
+                      e: int, zs, iaux=()) -> bool:
+    """VerifyDecryption, algorithm 10.6.
+
+    The witness is the private key. phi maps it to (g^sk_i) || (gamma^sk_i), which
+    is the public key followed by the decryption of each ciphertext element.
+
+    The vector set includes a case with six public keys and five ciphertext
+    elements, exercising the `Require: ℓ ≤ k` boundary — only the first ℓ public
+    keys enter the statement.
+    """
+    inv = lambda a: pow(a, q - 1, p)
+    L = len(phis)
+    x = [pow(g, z, p) for z in zs] + [pow(gamma, z, p) for z in zs]
+    y = ([pks[i] % p for i in range(L)]
+         + [(phis[i] * inv(msgs[i])) % p for i in range(L)])
+    c_prime = [xi * pow(yi, (q - 1) * (e % q) % q, p) % p for xi, yi in zip(x, y)]
+    f = ("vector", [("integer", p), ("integer", q), ("integer", g),
+                    ("integer", gamma)])
+    items = [("string", "DecryptionProof"),
+             ("vector", [("integer", v) for v in phis]),
+             ("vector", [("integer", v) for v in msgs])]
+    if iaux:
+        items.append(("vector", [("string", s) for s in iaux]))
+    h_aux = ("vector", items)
+    digest = recursive_hash([f,
+                            ("vector", [("integer", v) for v in y]),
+                            ("vector", [("integer", v) for v in c_prime]),
+                            h_aux])
+    return e == int.from_bytes(digest, "big") % q

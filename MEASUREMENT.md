@@ -5880,3 +5880,66 @@ That is the argument for conformance vectors over code review, made by the vecto
 | the `iaux`-omission rule is implemented correctly | **measured, after one failure** |
 | the Java honours the same rule | **not executed** |
 | Decryption Proof is faithful | **unmeasured — 31 KB of vectors, the largest file** |
+
+# Phase 2 — round 20: all four zero-knowledge proofs, sixteen vectors, sixteen matches
+
+## The last algorithm
+
+```text
+cases  3
+3072-bits-verify-decryption-2        L=2  k=2  iaux 0
+3072-bits-verify-decryption-5        L=5  k=5  iaux 0
+3072-bits-verify-decryption-k-grea…  L=5  k=6  iaux 0
+```
+
+The third case is the interesting one: **six public keys, five ciphertext elements.** The
+specification states `Require: ℓ ≤ k`, and only the first ℓ public keys enter the statement. A
+loop written over `pks` instead of `range(ℓ)` produces a digest of the wrong length and verifies
+nothing.
+
+```python
+x = [g^z_i] + [gamma^z_i]                 # 2ℓ elements
+y = [pk_0 … pk_{ℓ−1}] + [phi_i/m_i]       # only ℓ public keys
+f = (p, q, g, gamma)
+haux = ("DecryptionProof", (phi_0…phi_{ℓ−1}), m, iaux)   # iaux omitted when empty
+```
+
+## Result: 3 of 3
+
+```text
+L=2 k=2  got=True expected=true
+L=5 k=5  got=True expected=true
+L=5 k=6  got=True expected=true
+```
+
+## The complete table
+
+| algorithm | vectors | result |
+|---|---|---|
+| RecursiveHash 5.5 | 7 | **7 of 7** |
+| VerifySchnorr 10.3 | 1 | **1 of 1**, `e+1` rejected |
+| VerifyExponentiation 10.9 | 3 | **3 of 3** |
+| VerifyPlaintextEquality 10.12 | 2 | **2 of 2** |
+| VerifyDecryption 10.6 | 3 | **3 of 3** |
+| | **16** | **16 of 16** |
+
+**Every zero-knowledge conformance vector the Swiss Post Voting System publishes, verified
+against implementations written from its own specification.** `kataha/services/evoting_ref.py`,
+gated by `tests/unit/test_evoting_ref.py`.
+
+## What the sixteen vectors do not say
+
+They are **positive conformance tests**: sixteen proofs that the system generates, all of which
+must verify. Not one of them is a malformed proof that must be rejected. The only negative case in
+this project is the one I wrote myself — `e+1` on the Schnorr vector.
+
+| claim | state |
+|---|---|
+| the specification's ZK vectors all verify under an independent implementation | **measured, 16 of 16** |
+| the Java implementation produces the same digests | **not executed** |
+| the library rejects malformed proofs | **unmeasured — no published negative vector** |
+| the library contains a defect | **unmeasured** |
+
+**The absence of negative vectors is itself worth recording.** A verifier that returns `True`
+unconditionally passes all sixteen. What distinguishes a verifier from a rubber stamp is
+rejection, and the published set does not test it.
