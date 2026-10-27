@@ -9538,3 +9538,43 @@ job.setBypassCheck(true);
 
 **This is the first mechanism in 26 rounds where an attacker-influenced value (a server listing) is
 plausibly the *cause* of a check being skipped rather than merely the content being checked.**
+
+## Round 27: the first disjunct is dead, twice over
+
+**Refutation condition: "if no path attaches Create and Delete to one node, the bypass condition is
+dead."** → **measured-false, two independent ways.**
+
+**Way 1 — construction.** A remote listing that drops id X and adds a new id Y at X's old path does
+not merge them: Delete X lands on the existing node X (`updatetreeworker.cpp:201-207`), while
+`getOrCreateNodeFromPath` **explicitly skips a same-name directory already marked Delete** and
+builds a separate node for Y (`:1037-1070`). Same-path Create/Delete coalescing exists only for the
+**local** side (`:425-449`).
+
+**Way 2 — a hard rejection.** Even if both were attached, the tree would not survive:
+
+```cpp
+// updatetreeworker.cpp:1282-1293
+bool UpdateTreeWorker::checkOperationTypes(const std::shared_ptr<Node> node) {
+    for (const auto type: {OperationType::Create, OperationType::Delete}) {
+        if (node->hasChangeEvent(type) && (node->changeEvents() | type) != type) {
+            ... integrityCheckFailureMsg ...
+            return false;
+        }
+    }
+    return true;
+}
+```
+
+**A node holding Create *and* Delete fails that loop on its first iteration.** `insertChangeEvent`
+is a bitwise OR (`node.cpp:123-125`), so the bits are representable — **but the tree refuses to
+emit a node that has them together.**
+
+| claim | state |
+|---|---|
+| the bypass predicate's first disjunct is unreachable from a remote listing | **measured-false — it is unreachable** |
+| a node with Create+Delete is rejected by the tree | **measured-true — :1284** |
+| `insertChangeEvent` can set both bits | **measured-true — bitwise OR** |
+| the bypass can still fire via `isSharedFolder()` | **unmeasured — next** |
+| the bypass can still fire via `conflict != None && isDehydratedPlaceholder` | **unmeasured — next, and needs lite sync** |
+
+**Two of three disjuncts remain. The first one — the one the comment names — is gone.**
