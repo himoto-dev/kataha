@@ -12665,3 +12665,63 @@ database, and then a delete job, without passing the `pathChanged` gate? **That 
 **And one asymmetry stands regardless of the trace:** `checkLocalTree` never checks for dot components, while
 `checkRemoteTree` does. **If a local scan ever produces a `..` component — from a symlink, a mount, or a
 crafted directory entry — nothing in the local path rejects it.**
+
+## Round 86: pattern 5 lands on kDrive — a server name joined into a delete, before the only check runs
+
+**Refutation condition: "if every server-supplied component is checked for separators before being joined into a
+local path, this pattern produces nothing."** → **the check exists, and it runs after the join.**
+
+```text
+join tokens in *.cpp                  50
+URL literal appends                   45 + 4 = 49
+localPath() joins                    38
+executor joins GUARDED by PICH       38 of 38  (via Node::getPath, node.cpp:247-263)
+```
+
+## The hit
+
+```text
+remotefilesystemobserverworker.cpp:629, :1024   ->  Utility::tryCreateTmpFile (:584) / tryCreateTmpDir (:529)
+    path = cacheDirectoryPath / <remote item NAME from the CSV listing>
+    then IoHelper::deleteItem(tmpPath)
+    macOS only (KD_MACOS)
+```
+
+**A name containing `..` or `/` addresses a path outside the cache directory, and the operation is create-then-
+delete.**
+
+## Why the existing check does not stop it
+
+```text
+PlatformInconsistencyCheckerUtility::checkIfNameHasForbiddenChars  utility.cpp:36-43   '/' rejected
+PlatformInconsistencyCheckerUtility::checkReservedNames          utility.cpp:186-194  '.' '..' rejected
+exactly ONE call site: platforminconsistencycheckerworker.cpp:188
+  inside checkIfPathAndNameAreValid, called only when pathChanged(node) - Create or Move
+  and the worker runs at Reconciliation1 (syncpalworker.cpp:647)
+  which is AFTER snapshot insertion and AFTER the macOS probe above
+```
+
+**So the guarantee is real and it is temporally after the dangerous operation, and gated on two change types.**
+**A name that never changes never passes it at all.**
+
+## The two weaker instances, recorded and not inflated
+
+| site | server component | what it addresses | why it is weaker |
+|---|---|---|---|
+| `drivepreferenceswidget.cpp:948`, `driveinfoclient.cpp:103`, `genericerroritemwidget.cpp:101` | the server path | `localPath + "/" + serverPath` then `exists()`/`openUrl` | **read/reveal only** — no mutation |
+| `uploadsessionchunkjob.cpp:59` + `abstractnetworkjob.cpp:702-709` | `upload_url`, redirect `Location` | the request URL, and the `Bearer` header goes with it | authority, not path — **already recorded as note 19** |
+
+**And instance 3 (`remotefilesystemobserverworker.cpp:635/644/696`) writes an `Error` path from `item.name()`,
+which the conflict corrector's consumers do not reject — but canonical-parent plus `isSubDir` rescues them.**
+**Inert downstream, and recorded as inert.**
+
+| claim | state |
+|---|---|
+| 50 joins, 38 of them protected only by a Create/Move-gated check | **measured-true** |
+| a remote name reaches `cacheDirectoryPath / name` then `deleteItem` | **unmeasured — being verified with quotes** |
+| `std::filesystem::operator/` lets an absolute component replace the base | **unmeasured — being compiled and run** |
+| the check runs after the probe | **measured-true — `syncpalworker.cpp:647`** |
+| the read-path instances are mutations | **measured-false — read/reveal only** |
+
+**This is the first kDrive lead in eighty-six rounds that has a destructive sink, a server-supplied operand, and
+the check on the wrong side of the operation. It is being verified line by line before anything is claimed.**
