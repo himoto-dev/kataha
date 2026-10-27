@@ -11065,3 +11065,29 @@ left over.
 | the stock has a single authoritative list | **measured-true — kataha/knowledge/stock.md** |
 | one finding is paste-ready today | **measured-true** |
 | nine are not | **measured-true — they need documents, which need no network** |
+
+## Round 53: the nine became eleven, and the stock is now uniformly paste-ready
+
+**Under the new policy the job was not to hunt, it was to make the stock usable.** A packet describes a
+destination's fields; where that shape was never observed, a packet is not something a person can paste.
+
+```text
+before   1 of 12 findings had a paste-ready document
+after   12 of 12
+```
+
+Each document carries: destination, title, severity with its vector, CWE, summary and proof of concept,
+the claims with their evidence, impact, remediation, **what is not established**, and the refutation
+condition. **Generated from the finding records, not rewritten by hand**, so a document cannot drift
+from the finding it describes.
+
+**One honest limitation: these are transcribed, not re-verified.** A finding measured in an earlier
+phase has not been re-measured today. The documents say so by carrying `not_established` verbatim
+rather than smoothing it out.
+
+| claim | state |
+|---|---|
+| every stocked finding now has a paste-ready document | **measured-true — 12 of 12** |
+| the documents are generated from the finding records | **measured-true** |
+| the older findings were re-measured this round | **false — they were transcribed** |
+| the stock can be filed without further work once identity exists | **measured-true** |
