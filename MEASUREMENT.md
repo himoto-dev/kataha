@@ -13074,3 +13074,178 @@ that treats an argument as configuration rather than as data** — `--output=`, 
 **So the remaining hope for this goal is not the outer tool. It is alist and filebrowser, where the product**
 **ITSELF is a file operation** — path handling, archive extraction, share links. **A file manager does not need a**
 **subprocess to be dangerous; it needs a path.**
+
+## APISIX CORS: the primitive is real, the configuration in the audit is impossible
+
+**Measured by loading the real `cors.lua` in luajit with a stubbed core and PCRE2 through ffi.** That is the
+strongest form of this kind of measurement available here, and it immediately corrected the report:
+
+```lua
+-- cors.lua:26
+origins_pattern = [[^(\*|\*\*|null|\w+://[^,]+(,\w+://[^,]+)*)$]]
+-- :307-309
+local function match_origins(req_origin, allow_origins)
+    return req_origin == allow_origins or allow_origins == '*'
+end
+```
+
+| the audit claimed | measured |
+|---|---|
+| `allow_origins="https://a.example,null"` is accepted | **FALSE — the schema rejects it.** `null` has no scheme, so the comma-list branch refuses the whole string |
+| `match_origins("null", …)` matches | **TRUE** |
+| the response emits `ACAO: null` + `ACAC: true` | **TRUE, when `allow_origins` is exactly `"null"`** |
+| it works as a reflection oracle | **FALSE — only `Vary: Origin` for a non-matching origin** |
+
+**So the only reachable configuration is an operator writing `allow_origins: "null"` outright**, or a metadata
+value of `"null"`. **The comma form the report described cannot exist.**
+
+## And the reason it is not a finding
+
+**`allow_origins: "**"` with credentials is strictly wider — it echoes any origin, including `null` and
+`chrome-extension://` — and it is the already-documented footgun.** Measured in the same run.
+
+**A weaker instance of a documented footgun is not a new finding.** The measurement is worth keeping because it
+**narrows a claim that was too broad**, and because it puts a number on the preconditions: four of them, and
+the first is "the operator deliberately whitelisted opaque origins".
+
+| claim | state |
+|---|---|
+| `ACAO: null` + credentials is reachable | **measured-true** |
+| it is reachable from a comma-separated list | **measured-false — schema rejects** |
+| `"**"` is wider and already documented | **measured-true** |
+| the plugin reflects arbitrary origins | **measured-false — no ACAO on mismatch** |
+| this is worth filing | **no — weaker than a documented behaviour** |
+
+## Stirling-PDF closes: the second half was measured and it died too
+
+**The unmeasured half was refutation condition (b): "no shell, and ocrmypdf ships as a Python console script,
+so option-letter exec and `--output=` are unreachable."** That rested on the packaging, not on a run.
+**Now it is a run**, with the real chain installed on the lab:
+
+```text
+OCmyPDF 15.2.0+dfsg1   Tesseract 5.3.4   Ghostscript 10.02.1
+
+1  ['--language','eng --output=/tmp/PWN1']     exit 3   no language data for `eng --output=/tmp/PWN1`   no file
+2  ['--language','eng','--output=/tmp/PWN2']   exit 2   argument --output-type: invalid choice          no file
+3  ['--language','--output=/tmp/PWN3']         exit 2   argument -l/--language: expected one argument   no file
+4  ['--language','eng+--output=/tmp/PWN4']     exit 3   missing language data `--output=/tmp/PWN4`      no file
+```
+
+**Row 2 is the interesting one:** `--output` *is* consumed as an option, and argparse then rejects the value
+because `--output-type` has a closed set of choices. **The tool validates the value it was handed.**
+
+**So Stirling-PDF is closed on every hypothesis this project could form:**
+
+| hypothesis | state |
+|---|---|
+| request data inside an argv element | **measured-true, and inert** |
+| a shell string from request data | **measured-false** |
+| argv injection reaches a file write | **measured-false — four shapes, four failures** |
+| client filename reaches a path | **measured-false — rewritten to a temp name** |
+| template injection reachable unauthenticated | **measured-false — off the allowlist** |
+| archive extraction unguarded | **measured-false — hardened stream + prefix check** |
+| the 5 patterns produce anything | **tested, all inert or negative** |
+
+**What remains is a configuration posture, not a vulnerability: login is off by default in every shipped
+compose file.** That is worth a note to the maintainers and worth nothing to a bounty without a second bug
+behind it, and six hypotheses have now been measured and none is there.
+
+## Stirling's public scanner is a blob locker, and three joins all check themselves
+
+**Refutation condition: "if every mobile-scanner handler passes bytes only to in-process, non-parsing operations
+with no path or argv influence, this lead is dead."** → **it holds.**
+
+**`/api/v1/mobile-scanner/**` is public by `RequestUriUtils.java:212-213`, live by default
+(`ApplicationProperties:1336-1338`), and has six handlers: create-session, validate-session, upload,
+files, download, delete-session.
+
+**Every path join is `resolve` -> `normalize` -> `toAbsolutePath` -> `startsWith`:**
+
+```java
+// upload, MobileScannerService:116-120
+String safeFilename = sanitizeFilename(originalFilename);   // [^a-zA-Z0-9._-] -> _
+Path filePath = sessionDir.resolve(safeFilename).normalize().toAbsolutePath();
+if (!filePath.startsWith(sessionDir)) throw new IOException("Invalid filename");
+// download/delete, :332-341
+if (filename.contains("..") || filename.contains("/") || filename.contains("\\")) throw ...;
+// session dir, :36-37 - "java.io.tmpdir" + a fixed name, not attacker-influenced
+```
+
+**And the decisive negative: nothing parses the stored file.**
+
+```text
+grep -E 'ProcessBuilder|Runtime|exec|Loader|ImageIO|PDFDocument' in MobileScannerService   -> 0 hits
+the only consumer of MobileScannerSettings is ConfigController.java:202-214 - the config sent to the phone
+```
+
+**So the endpoint that is unauthenticated and on by default is a blob locker with three checked joins.**
+**The delegation's own phrase is the right one: reachable, but inert.**
+
+**Stated limit: the lab has no JDK, so this is source-only at the pinned commit.** Nothing was compiled or run.
+
+| claim | state |
+|---|---|
+| `/api/v1/mobile-scanner/**` is unauthenticated | **measured-true — allowlist line quoted** |
+| it is enabled by default | **measured-true** |
+| a client filename reaches a path unsanitised | **measured-false — three joins, three guards** |
+| a stored file is parsed by a library or an external tool | **measured-false — 0 hits** |
+| this was executed on the lab | **false — no JDK; source-only, and said so** |
+
+## Navidrome closes on a signed token, and I broke my own lab once doing it
+
+**Refutation condition: "if any unauthenticated request puts an attacker-chosen element into argv, the lead is
+ALIVE."** → **dead. Measured with a real binary and a real capture, not inferred.**
+
+```text
+navidrome v0.64.2 (released linux_amd64), fresh DB, EnableSharing=true, ffmpeg 6.1.1 behind a logging shim
+unauth: GET /share/s/<signed JWT>
+
+-i /tmp/ndlab/music/flac.flac  -map 0:a:0  -map_metadata 0  -map_metadata 0:s:a:0
+-c:a libmp3lame  -b:a 96k  -v 0  -f mp3  -
+```
+
+**Every element accounted for:** `-i` is the DB media path; `-map*`, `-v 0`, `-` are literals; `-c:a` and `-f`
+are a **whitelist lookup on the signed format claim**; `-b:a` is the **signed bitrate claim**.
+
+**And the payloads did nothing:** 13 variants (`format=../../etc/passwd`, `$(id)`, `;id`, `maxBitRate=1`,
+`timeOffset=-5`, `-ss=1`, `-i=/etc/passwd`, `--help`, random keys) produced **byte-identical argv**.
+**JWT tampering was rejected with 400 and no spawn. Even an admin writing `format="mp3$(id)"` produced HTTP 500
+with no ffmpeg spawn at all.**
+
+**No shell:** `exec.CommandContext(bin, argv...)`, so no metacharacter expansion exists to exploit.
+
+## My own mistake this round, recorded because it would have poisoned the lab
+
+The delegation left an argv-capturing shim at `/usr/bin/ffmpeg` and told me how to restore it. **My first
+restore attempt silently did nothing**, and the command explains why:
+
+```sh
+pkill -f 'navidrome' ; sleep 1 ; sudo mv -f /usr/bin/ffmpeg.real /usr/bin/ffmpeg
+```
+
+**`pkill -f` matches the full command line, and my own shell's command line contained the string `navidrome`.**
+It killed the wrapper before the `mv` ran. **The lab kept a logging shim at `/usr/bin/ffmpeg` and I would not
+have noticed if I had not verified.**
+
+**Verified twice, then fixed by ordering:** `mv` first, then `pkill -x` (exact name), then re-verify the file is
+an ELF binary, that no `.real` remains, and that `ffmpeg -version` answers.
+
+```text
+/usr/bin/ffmpeg  342488 bytes, ELF, ffmpeg 6.1.1   real binary restored
+/usr/bin/ffmpeg.real  gone
+navidrome            stopped
+/tmp/ffmpeg-argv.log removed
+```
+
+| claim | state |
+|---|---|
+| an unauth query parameter reaches the ffmpeg command line | **measured-false — 13 variants, identical argv** |
+| the format/bitrate come from a signed claim | **measured-true, and tampering is rejected with 400** |
+| an admin-chosen format string yields arbitrary argv | **measured-false — 500, no spawn** |
+| a shell is involved | **measured-false — argv slice** |
+| the lab was restored after the experiment | **measured-true, and it took two attempts** |
+
+**Why that mistake is not in `lessons.yaml`:** the file requires a `guard` that is a real test, and I have none
+that would prevent `pkill -f` from killing its own wrapper. **Adding the lesson with a plausible-looking test path
+would have made the suite green and the guard imaginary.** The record stays here, where it costs nothing and
+claims nothing.
