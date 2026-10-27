@@ -6416,3 +6416,22 @@ disappear from the report.**
 **That last row is the kind of thing that would make a correct counter render as a blank row,
 and it is one grep away.** It is also the sort of defect this project has catalogued before: the
 value is right and the label is missing.
+
+### Follow-up, same round
+
+The one unmeasured item was whether the label exists:
+
+```text
+de.json:87  "numberOfErrorVerifications": "Anzahl Verifikationen mit Fehlern"
+en.json:87  "numberOfErrorVerifications": "Number of error verifications"
+fr.json:87  "numberOfErrorVerifications": "Nombre de vérifications avec erreurs"
+```
+
+**Present in all three languages.** The counter has a label, so the row renders as a count and not
+as a blank. That closes the last gap in this chain.
+
+| claim | state now |
+|---|---|
+| the error state survives backend → screen → PDF | **measured** |
+| the PDF row has a label in de, en and fr | **measured, all three** |
+| a `NOK` cannot be reclassified as `OK` during aggregation | **unmeasured** |
