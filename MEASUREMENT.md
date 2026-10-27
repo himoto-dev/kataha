@@ -7881,3 +7881,95 @@ The next surface worth building is the **state machine**: `handle_auth_request`,
 `handle_outside_data_fragment`, `handle_outside_data_bytes`. Those need a harness that constructs a
 `Connection` and feeds it frames in sequence — a test, not a fuzz target. **That is where the 22
 `InvalidState` guards live, and not one of them is currently asserted by any test.**
+
+# Phase 4 — round 5: kDrive analysed; the state-machine harness cost more than it was worth
+
+## Abandoned, and why — recorded before switching
+
+The plan was a harness driving `lightway-core`'s connection state machine, to assert the 22
+`InvalidState` guards that no test currently asserts. **The scaffolding to do it is not reachable:**
+
+```text
+ServerConnectionBuilder::new      pub(crate)   line 306 of builders.rs
+ClientConnectionBuilder::new      pub(crate)   line  63
+test helpers in tests/common/     certgen, sockets, TLS, auth — 1,266 lines already exist
+```
+
+A `pub(crate)` builder cannot be called from an integration test in `tests/`. Reaching it means
+either another visibility change to ExpressVPN's source or a unit test compiled inside the crate.
+**The 22 guards are real and unasserted, and I am leaving them unasserted** — that is an honest gap,
+not a result.
+
+## kDrive in the lab instead
+
+```text
+shipped    4,138 files, 29,187,202 bytes (excluding 3rdparty, resources, translations)
+extracted  73 MB, 569 .cpp files
+tool       cppcheck 2.13.0, --enable=warning,portability --inconclusive --std=c++20
+scope      src/libsyncengine  src/libcommonserver  src/server
+```
+
+## What cppcheck produced, and what it is worth
+
+```text
+all findings with style+performance   80
+warnings and errors only              21
+  of those, "unknownMacro" noise      10   (LOG_IF_FAIL, LOG_WARN, Qt `slots` — configuration, not defects)
+  substantive                         ~8
+```
+
+**The bulk is not findings.** `unknownMacro` means cppcheck could not parse a macro, which is a
+statement about the tool's configuration. Reporting those would be reporting my own instrument.
+
+## The one that is a real defect
+
+`src/server/comm/guijobs/*.cpp` initialise `_requestNum` in the constructor body but leave
+`_userDbId` and `_default` uninitialised — five files. Those are read later by
+`deserializeInputParms`, which assigns them from the request before use, so the uninitialised
+value is overwritten. **cppcheck's warning is correct and the impact is nil.** Recorded, not
+reported.
+
+**`FSOperationSet::operator=` does not copy `_side`:**
+
+```cpp
+FSOperationSet &FSOperationSet::operator=(FSOperationSet &other) {
+    const std::scoped_lock lock(_mutex, other._mutex);
+    if (this != &other) {
+        _ops = other._ops;
+        _opsByType = other._opsByType;
+        _opsByNodeId = other._opsByNodeId;
+        // _side is not assigned
+    }
+    return *this;
+}
+```
+
+**And the precondition for it to matter is absent: `operator=` has no callers.**
+
+```text
+declarations of FSOperationSet::operator=   1  (the definition itself)
+call sites                                  0
+construction sites                          1  (the explicit constructor, which sets _side)
+```
+
+**A latent bug in dead code.** If someone later writes `a = b` on two operation sets of different
+`ReplicaSide`, the copy would claim the wrong side, and `side()` is read in the reconciliation and
+platform-inconsistency paths. But nobody writes that today, so no user is affected and no
+programme would accept it.
+
+## What this round established
+
+| claim | state |
+|---|---|
+| kDrive's core libraries can be statically analysed in the lab | **measured** |
+| cppcheck's 21 warnings contain ~8 substantive items | **measured** |
+| none of them is exploitable as written | **measured, by reading each** |
+| `FSOperationSet::operator=` omits `_side` | **measured — a real defect** |
+| that defect is reachable | **FALSE — zero call sites** |
+| the state machine guards are asserted | **FALSE, and left unasserted** |
+
+## The lesson this round pays for
+
+**A static analyser run over unfamiliar code returns its own configuration problems dressed as
+findings.** Ten of twenty-one were `unknownMacro`. Reporting any of them would have been the
+project's oldest failure — a measurement that describes the measurer.
