@@ -5453,3 +5453,59 @@ module-configuration difference between my JDK 25.0.2 and the pinned 25.0.4.1.
 **The gap is one `--add-opens` flag or the pinned JDKs, not an unknown about the target.** That
 is a materially better position than round 12 began in: the code is buildable here, which means
 the specification's test vectors are reachable with one more environment fix.
+
+# Phase 2 — round 13: the shipped test suite cannot run as shipped
+
+## `--add-opens` worked, and the next error was underneath it
+
+Passing the module open to the forked JVM removed the `InaccessibleObjectException`. The JUnit
+console then found and started the container, and it failed in **test data setup**, not in a
+test:
+
+```text
+8 tests found
+0 tests started
+1 container failed
+
+java.lang.IllegalArgumentException: The given p bit length does not correspond
+to the given security level. [|p|: got 4, expected 3072]
+    at ch.post.it.evoting.cryptoprimitives.math.GqGroup.<init>(GqGroup.java:76)
+    at ...test.tools.data.GroupTestData.getSmallTestGroups(GroupTestData.java:40)
+    at ...test.tools.TestGroupSetup.testGroupSetup(TestGroupSetup.java:49)
+```
+
+**`getSmallTestGroups()` builds a group with a 4-bit `p`. The `GqGroup` constructor now requires
+3072 bits for the configured security level and rejects it.**
+
+## What that is and is not
+
+**It is not a vulnerability.** `GroupTestData` lives under `test.tools`; no production path
+reaches it.
+
+**It is a fact about the published repository:** the test helper and the constructor validation
+disagree, so `SchnorrProofServiceTest` cannot start against a fresh clone. Either the validation
+was tightened without updating the helper, or the helper is pinned to a group the constructor no
+longer accepts.
+
+## What that costs
+
+The whole point of this thread was to **run the specification's test vectors rather than read
+the code**. Sixty-one vectors ship with the library and the harness that feeds them does not
+start.
+
+| claim | state |
+|---|---|
+| the library compiles on this machine | measured, round 12 |
+| `--add-opens` clears the module error | **measured** |
+| the shipped test suite runs to completion | **false — setup fails at `GqGroup.<init>`** |
+| the specification's vectors pass | **still not run** |
+| the vectors would fail if run | **unknown — the failure is before any vector loads** |
+
+## The option that remains
+
+The vectors are JSON. **They can be checked without the Java test harness at all** — reimplement
+`VerifySchnorr` from the specification in Python and run the shipped vectors through it. That
+tests the specification against its own vectors, which is a different and weaker claim than
+testing the Java, but it is a claim that can actually be made here.
+
+**That is the next round, and it needs no build.**

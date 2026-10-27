@@ -51,3 +51,6 @@ _spec.txt
 _mvn/
 _target/
 _cp/pom-offline.xml
+_junit.jar
+_cp/cp.txt
+_cp/target/
