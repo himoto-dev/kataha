@@ -36,3 +36,17 @@ def test_a_real_shaped_key_is_still_reported():
     body = "const k = \"AIzaSyDMnOJKJFJr0D8QgU9XJfMxOPtZPNKW_is\";"
     obs = Observation(url="u", status=200, headers={}, body=body)
     assert len(scan_secrets(obs)) == 1
+
+
+def test_a_pem_header_with_xxxx_body_is_a_placeholder():
+    from kataha.services.webaudit import Observation, scan_secrets
+    body = '-----BEGIN PRIVATE KEY-----' + chr(10) + 'XXXXX The Private Key XXXXX' + chr(10) + '------END PRIVATE KEY------'
+    obs = Observation(url='u', status=200, headers={}, body=body)
+    assert scan_secrets(obs) == []
+
+
+def test_a_pem_header_with_dots_is_a_placeholder():
+    from kataha.services.webaudit import Observation, scan_secrets
+    body = '-----BEGIN PRIVATE KEY-----' + chr(10) + '...' + chr(10) + '-----END PRIVATE KEY-----'
+    obs = Observation(url='u', status=200, headers={}, body=body)
+    assert scan_secrets(obs) == []

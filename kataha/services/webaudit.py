@@ -131,6 +131,14 @@ def scan_secrets(obs: Observation, max_hits: int = 5) -> list[WebCandidate]:
             _le = text.find(chr(10), m.end())
             if looks_like_placeholder(text[_ls:_le if _le > 0 else len(text)]):
                 continue
+            # A PEM placeholder is not on the header line. OVH's SSL guide has
+            # '-----BEGIN PRIVATE KEY-----' then 'XXXXX The Private Key XXXXX',
+            # and venom's README has a bare '...'. Both matched this rule and
+            # neither is a key.
+            if 'PRIVATE KEY' in value:
+                _body = text[m.end():m.end() + 400].split('-----END')[0]
+                if _body.strip() in ('...', '') or looks_like_placeholder(_body):
+                    continue
             redacted = _redact(value)
             out.append(
                 WebCandidate(

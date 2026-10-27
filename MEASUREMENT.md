@@ -4847,3 +4847,77 @@ def test_a_real_shaped_key_is_still_reported():             # AIzaSy... -> one c
 **The last row is the open question.** Every search so far used `filename:`, which assumes the
 secret lives in a file whose name announces it. `config.py`, `settings.yaml` and a hundred test
 fixtures do not.
+
+# Phase 2 — round 5: 790 content hits, 34 candidates, none real, and a guard gap
+
+Direction C, second pass: **search by content instead of by filename.**
+
+```text
+orgs searched       27   (2 excluded by the module, now actually called)
+patterns             6   AIza, ghp_, AKIA, BEGIN PRIVATE KEY, sk_live_, xoxb-
+queries            162
+total hits         790   Tencent AKIA 329, Tencent private-key 185, ovh AKIA 70
+rate-limited        14   retried once each
+```
+
+Tencent's 329 `AKIA` hits dominate and are a single enormous organisation; the high-signal
+queries are the small ones. **51 files were fetched and scanned** across 13 org/pattern pairs.
+
+## The result
+
+```text
+files fetched        51
+with candidates      34
+real                 0
+```
+
+Two classes, both refuted by reading:
+
+**Google API keys in `google-services.json`.** Five Infomaniak Android repositories ship one.
+That file is Firebase client configuration — it is compiled into every install of the app and is
+public by construction. The key is restricted by package name, and the file exists to be read.
+
+**Private keys in OVH documentation.** Twenty-seven files, all of them guides:
+
+```text
+ovh/docs  ssl_custom/guide.en-gb.md
+  -----BEGIN PRIVATE KEY-----
+  XXXXX The Private Key XXXXX
+  ------END PRIVATE KEY------
+
+ovh/venom  executors/grpc/README.md
+  -----BEGIN PRIVATE KEY-----
+  ...
+  -----END PRIVATE KEY-----
+```
+
+## The guard missed both, and why
+
+`looks_like_placeholder` checks the matched value and the line it sits on. For a PEM block the
+match is `-----BEGIN PRIVATE KEY-----` and **the placeholder is on the next line.**
+
+So the guard passed both, and `scan_secrets` reported twenty-seven `critical` private keys in
+documentation.
+
+Patched:
+
+```python
+if 'PRIVATE KEY' in value:
+    _body = text[m.end():m.end() + 400].split('-----END')[0]
+    if _body.strip() in ('...', '') or looks_like_placeholder(_body):
+        continue
+```
+
+Two tests, one for the `XXXXX` body and one for a bare `...`.
+
+### The pattern across three rounds
+
+| round | what the instrument reported | what was true |
+|---|---|---|
+| phase-2 r3 | 2 secrets in 108 .env files | 0 |
+| phase-2 r4 | the guard was written and not called | — |
+| phase-2 r5 | 34 secrets in 51 files | **0** |
+
+**Every candidate in direction C has been a shape match with no credential behind it**, and each
+round removed one more reason the rule could be fooled. The rule is now considerably harder to
+fool and has produced nothing.
