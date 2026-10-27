@@ -10264,3 +10264,23 @@ credibility this project needs for a real finding.
 **I will record it as the seventh hardening note**, and it is the strongest one so far: four Electron
 protections off in one window, a CSP with no `script-src`, and a comment that asserts a control which
 does not exist.
+
+### Round 37, closing detail: the iframe origin is a constant too
+
+```ts
+// src/main/preload/call.ts:79-101
+const options = { roomName: callInfo?.channelID, sandbox: 'allow-scripts allow-same-origin ...',
+                  jwt: callInfo.jwt, ... };
+api = new JitsiMeetExternalAPI(KMEET_ORIGIN, options);   // <- fixed constant, not callInfo
+```
+
+**The one thing a caller can influence is `roomName` and `jwt` — not the origin.** `KMEET_ORIGIN` is
+`kmeet.infomaniak.com` (constants.ts:40). So even the embedded Jitsi iframe has a fixed origin.
+
+**Both origins in this window are fixed or configured: the script URL from `currentServer.url`, the
+iframe from `KMEET_ORIGIN`. The attacker has no route into either.**
+
+**Final position on kChat:** it is the strongest hardening note in the project — four Electron
+protections disabled, a CSP with no `script-src`, and a source comment asserting an allowlist that
+`grep` cannot find — and it is not a vulnerability, because the project's own criteria put "attacker
+controls the input" first, and nothing here gives an attacker an input.
