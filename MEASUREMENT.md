@@ -7042,3 +7042,94 @@ protocol offers: resource exhaustion, amplification, connection flooding, CPU bu
 **No finding yet, and one hypothesis correctly killed by reading the rules rather than by
 testing.** That is the procedure working: step 1 says read the policy before touching the target,
 and the policy was what closed it.
+
+# Phase 3 — round 5: the authentication path is gated at every step, and expiry is scheduled
+
+## Refutation condition, written first
+
+> "if the state machine is sound at every transition, there is no finding here"
+
+## Precondition, counted
+
+```text
+State variants                      Connecting, LinkUp, Authenticating, Online, Disconnecting, Disconnected
+`!matches!(self.state, State::Online)` guards in connection.rs   12
+transitions into State::Online      connection.rs:2531 (auth success), :2569 (auth response)
+auth trait methods with a Denied default                           4
+```
+
+## The trust boundary, read end to end
+
+```rust
+// connection.rs:2499
+match auth.authorize(&auth_request.auth_method, &mut self.app_state) {
+    ServerAuthResult::Granted { tunnel_protocol_version, handle } => {
+        ...
+        *auth_handle = handle;          // 2523
+        self.send_frame_or_queue(msg)?;
+        self.set_state(State::Online)?; // 2531 — the only way in
+        Ok(())
+    }
+    ServerAuthResult::Denied => {
+        self.send_auth_failure();
+        Err(ConnectionError::AccessDenied)   // state untouched
+    }
+}
+```
+
+**`Denied` cannot reach `Online`.** The state change is inside the `Granted` arm and nowhere
+else.
+
+## Expiry, the part that usually goes missing
+
+A common shape of bug is: the token is checked once, the handle is stored, and nothing ever
+re-checks it. Here the chain is complete:
+
+| step | where |
+|---|---|
+| handle stored on grant | `connection.rs:2523` |
+| `authentication_expired()` consults `handle.expired()` | `connection.rs:995-1005` |
+| the server calls it and disconnects | `connection_manager.rs:582-593` |
+| **that function is scheduled** | `connection_manager.rs:349-352`, `spawn_periodic_task(CONNECTION_AUTH_EXPIRATION_INTERVAL, …)` |
+
+```rust
+conn_manager.spawn_periodic_task(
+    CONNECTION_AUTH_EXPIRATION_INTERVAL,
+    Self::evict_expired_connections,
+);
+```
+
+**Three tasks are spawned this way** — idle eviction, auth expiry, pending-session cleanup — each
+with `MissedTickBehavior::Skip` and a `Weak` reference so the manager can be dropped cleanly.
+
+## One behaviour worth naming, which is not a bug
+
+In aggressive connection mode the server processes an auth request while already `Online` (the
+comment explains why: the first reply may have been lost). If that repeat request is `Denied`,
+the function returns `AccessDenied` but **the connection stays `Online` with its previous
+`auth_handle`**.
+
+**That is correct.** The earlier authentication is still valid; a later failed re-authentication
+does not retroactively invalidate it. The handle's own `expired()` governs.
+
+## Result
+
+| claim | state |
+|---|---|
+| `Denied` cannot transition to `Online` | **measured** |
+| every action requiring a tunnel checks `State::Online` | **measured, 12 guards** |
+| authentication expiry is enforced by a scheduled task | **measured, 4 links** |
+| the 4 default-deny trait methods deny by default | **measured, by reading** |
+| the auth path contains a bypass | **not found — and absence of evidence, not evidence of absence** |
+| `lightway-server`'s own `ServerAuth` implementation is correct | **unmeasured — it is in the server crate, not read** |
+
+## Two leads examined, two closed
+
+| round | lead | closed by |
+|---|---|---|
+| 3 | no bound on fragment reassembly | round 4: the programme forbids DoS testing |
+| 5 | auth state machine | **sound — no bypass found** |
+
+**Reading a correct system carefully produces no finding, and that is the expected result of
+reading a correct system carefully.** The value so far is the map: which surfaces exist, which are
+gated, and which the programme's own rules exclude.
