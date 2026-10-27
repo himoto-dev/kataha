@@ -8060,3 +8060,96 @@ structured to remove luck, both saturating.
 **Fuzzing finds crashes, not wrong answers.** A parser that accepts a malformed field and stores it
 consistently would never crash. **The remaining question for this parser is semantic, and fuzzing
 cannot answer it.**
+
+# Phase 4 — round 7: an over-length credential panics in debug and release alike, and it is not reportable
+
+## The hypothesis
+
+`AuthMethod::append_to_wire` pads the UserPass payload with
+
+```rust
+debug_assert_le!(user.len(), Self::MAX_USER_PASS_LENGTH);          // 50
+debug_assert_le!(password.len(), Self::MAX_USER_PASS_LENGTH);
+buf.put(user.as_bytes());
+buf.put_bytes(0, Self::MAX_USER_PASS_LENGTH - user.len());         // <-- unchecked subtraction
+```
+
+**`debug_assert_le!` compiles away in release.** If `user.len()` can exceed 50, the subtraction
+underflows to a near-`usize::MAX` value and `put_bytes` tries to reserve it.
+
+## Can a credential exceed 50 bytes?
+
+```rust
+// lightway-client/src/config.rs:714
+fn take_auth(token, user, password) -> Result<AuthMethod, Error> {
+    match (token, user, password) {
+        (Some(token), _, _) => Ok(AuthMethod::VersionedToken { version: Version::MAXIMUM, token }),
+        (_, Some(user), Some(password)) => Ok(AuthMethod::UserPass { user, password }),   // no length check
+        _ => Err(Error::InsufficientAuth),
+    }
+}
+```
+
+**No length validation anywhere on the path from configuration to the wire.**
+
+## Measured
+
+A probe builds `UserPass { user: "A"*n, password: "B"*m }`, serialises, reparses:
+
+```text
+debug build:
+  in 50/50 -> wire 103B -> out 50/50            (round trip correct at the maximum)
+  in 51/50 -> panic: assertion failed: left 51, right 50      (debug_assert_le!)
+
+release build:
+  in 50/50 -> wire 103B -> out 50/50
+  in 51/50 -> panic: capacity overflow  (alloc/raw_vec/mod.rs:28)
+```
+
+**Both builds panic. The release path panics somewhere else — inside the allocator, from the
+underflow — but it still panics.** So the practical consequence is the same in both profiles: a
+process abort, not memory corruption and not silent corruption of the wire format.
+
+## Why this is not a reportable finding
+
+| requirement for a report | state |
+|---|---|
+| attacker-controlled input reaches the sink | **FALSE — the value comes from the operator's own client configuration** |
+| a different trust principal can trigger it | **FALSE — same user, same process** |
+| it crosses a privilege boundary | **no** |
+| it exposes data or executes code | **no — it aborts the process that owns the configuration** |
+| it is a denial of service on a service | **no — it kills the local client, which the operator controls** |
+
+**A user who sets a 51-character password kills their own VPN client.** That is a usability bug in
+the reference client, not a vulnerability. ExpressVPN's rules forbid DoS testing, and this is not
+even a DoS against them.
+
+**CVSS is not computed this round because no impact vector holds.** Writing a score would require
+asserting an attacker and an affected component, and neither exists.
+
+## What it is, stated plainly
+
+```text
+defect          unchecked subtraction in a padded wire encoder
+reachability    operator-supplied client configuration
+effect          process abort (debug: assert, release: capacity overflow)
+severity        none as a vulnerability; a robustness bug worth a one-line fix
+```
+
+**The honest disposition is a note, not a submission.** If I filed it, the triager's first
+question — "what can an attacker do" — has no answer.
+
+## What the round is worth
+
+| claim | state |
+|---|---|
+| the round trip at the 50/50 maximum is correct | **measured — 103 bytes, 50/50 back** |
+| an over-length credential panics in debug | **measured** |
+| an over-length credential panics in release, differently | **measured** |
+| the wire format can be corrupted silently | **FALSE — measurement shows an abort** |
+| credentials are length-checked before reaching the encoder | **FALSE — measured, none** |
+| this is exploitable by an attacker | **FALSE** |
+
+**This is the first real defect I have found in four phases that is mine and not an instrument
+artefact** — a genuine unchecked subtraction, confirmed in two build profiles. **And it is not
+worth money.** Both statements are true and both belong in the record.
