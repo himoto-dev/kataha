@@ -9742,3 +9742,47 @@ Every parser in this codebase was written defensively. Every parser that could b
 and held. **The failures found so far (2 of 2) were logic, not memory**: an unchecked subtraction
 and a missing field copy. Logic errors do not crash, so no fuzzer will find them, and they are the
 class this codebase is least protected against.
+
+## Round 30: the replay window is dead, with arithmetic rather than prose
+
+**Refutation condition: "if a forged packet cannot change window state, and every counter case
+behaves as RFC 6479 prescribes, this lead is dead."** → **dead.**
+
+```text
+WINDOW_SIZE = 128 * 64 = 8192
+would_reject  replay_window.rs:43      preview, &self - cannot mutate
+commit        replay_window.rs:57      &mut self, called only after AEAD open
+```
+
+| counter case | behaviour | evidence |
+|---|---|---|
+| 0 | rejected outright | :44-46 |
+| exactly +8192 | passes preview; commit clears the bitmap, sets high, marks the bit | :47-48, :62-79 |
+| more than +8192 | same path | :62-66 |
+| far in the past (age >= W) | rejected | :50-51 |
+| `u64::MAX` | safe — `diff` computed from high, `saturating_sub` in the clear path | :69 |
+| repeated counter | first authenticated commit marks the bit; repeat rejected at :53 and re-checked at :58-60 |
+
+**The ordering that matters, confirmed in the session:**
+
+```text
+session.rs:391-400   would_reject   (read-only preview)
+session.rs:408-422   aead.open      (authentication)
+session.rs:425-431   commit         (only on success)
+```
+
+**A forged packet can make the peer do AEAD work and then be rejected; it cannot advance the
+window.** The comment at :40-42 says exactly this and the code honours it.
+
+**And it was measured, not only read:** `cargo test -p lightway-expresslane replay_window` → **8 passed,
+0 failed**, including a 5 × 100,000 differential run against a frozen reference implementation.
+
+| claim | state |
+|---|---|
+| an unauthenticated packet mutates window state | **measured-false** |
+| duplicate counters are accepted twice | **measured-false** |
+| max / exact-window / large-jump arithmetic is correct | **measured-true — including a differential test** |
+| a case-by-case printed harness was built | **unmeasured — the harness was the crate's own tests** |
+
+**Fifth consecutive lead to die on structure, and the first to die with a differential test rather
+than an argument.**
