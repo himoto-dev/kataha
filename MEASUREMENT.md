@@ -11176,3 +11176,64 @@ which was not stood up and is unmeasured.
 | an http page on an https server's host inherits it | **unmeasured** |
 
 **Hardening note 12: compare origin, not host.**
+
+# Phase 5 — round 56: a SECOND harness-proven finding, in a different window
+
+**Refutation condition: "dead only if the widget window installed the same navigate-and-redirect check its
+sibling pop-out has."** → **it does not, and the harness measured the difference directly.**
+
+## The code difference, which is the whole finding
+
+```text
+callsWidgetWindow.ts:147-162   new BrowserWindow, preload: externalAPI.js
+                    :182      loadURL(getWidgetURL())   <- computed at :124-144 from the server URL
+                    :174      will-navigate  -> onNavigate
+                    :175      did-start-navigation -> onNavigate   (NOT cancellable)
+                    :236-242  onNavigate allows ONLY exact string equality with getWidgetURL()
+                    :323-327  will-redirect -> unconditional preventDefault, ON this.popOut ONLY
+                              comment: "There's no reason we would allow a redirect from the call's popout."
+```
+
+**The sibling window has a deny-all redirect guard and the widget window has none.** The comment proves
+the team knows the pattern; its absence one object away is the defect.
+
+## The three-phase harness, with the control that makes it meaningful
+
+```text
+PHASE1  page-initiated nav to a foreign origin  -> will-navigate PREVENTED     guard works
+PHASE2  widget URL answers 302 -> foreign       -> will-navigate never fires
+                                                   will-redirect observed, no preventDefault
+                                                   did-navigate -> 127.0.0.1:4212
+        renderer hasAuthManager 'object', keys ['tokenRequest']
+        title ATTACKER-GOT:{"token":"SECRET-TOKEN-12345"}
+PHASE3  the sibling pop-out, same 302            -> DENY-ALL preventDefault
+                                                   getURL '', foreign content never loaded
+```
+
+**PHASE3 is what turns PHASE2 from an observation into a proof**: the same redirect against the sibling
+window is blocked, so the difference is the missing handler and not the harness.
+
+**And one negative result worth keeping:** `did-start-navigation` at `:175` looks like a guard and is not —
+the harness logged `equals=true` and `preventDefault` as a no-op while the navigation proceeded.
+
+## The second finding, filed into the stock
+
+```text
+id       kchat-calls-widget-redirect-token
+window   callsWidgetWindow.ts:147-182
+missing  any will-redirect guard (its sibling at :323 has a deny-all one)
+claims   7, six held and one measured false (the did-start-navigation guard)
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N   6.5 medium
+```
+
+**Stock is now 13, with 2 laboratory-proven findings in it.**
+
+| claim | state |
+|---|---|
+| the widget window has a will-navigate guard | **measured-true** |
+| it has any will-redirect guard | **measured-false** |
+| a 302 bypasses the navigate guard entirely | **measured-true — no will-navigate event fired** |
+| the foreign page reads the token | **measured-true** |
+| the sibling pop-out blocks the identical redirect | **measured-true — the control** |
+| `did-start-navigation` can act as a guard | **measured-false — not cancellable** |
+| the two kChat findings are one defect counted twice | **measured-false — different window, file, control and fix** |
