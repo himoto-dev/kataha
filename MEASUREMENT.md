@@ -12301,3 +12301,66 @@ testlocaljobs.cpp:240-248   a test asserting exactly that
 | a case-variant or sibling-prefix path passes containment | **measured-false — both modelled and rejected** |
 
 **Hardening note from this round: none.** The lead is dead and I am not manufacturing a note to keep it alive.
+
+## Round 79: lightway is clean under both patterns, and the matrix is not done
+
+**Refutation condition: "if comparisons all cross-source and consuming paths invoke their validators, both
+patterns yield nothing."** → **they yield nothing, measured.**
+
+```text
+Rust source files, all crates      162
+Rust lines                        45,215
+parser/validator-relevant subset   49 files / 16,186 lines
+```
+
+**Pattern 1 — every traced comparison has one side from local state:**
+
+```text
+hdr.session != self.session_id            wire value  vs  connection state
+pending_session_id == received session    stored pending  vs  wire
+last_config.key == self.expresslane...    incoming tick  vs  negotiated
+key ids, counters                         wire  vs  local counter
+```
+
+**Zero tautological guards. Naught cross-source.**
+
+**Pattern 4 — every validator that matters runs where it is needed:**
+
+```text
+Version::try_new              <- called by Header::try_from_wire and AuthMethod::try_from_wire
+ExpresslaneKey::is_invalid    <- called in the expresslane receive/decrypt paths
+check_expresslane_health      <- called on the parsed Pong before the health value is used
+VersionRangeInclusive::valid  <- debug_assert on a configured range only
+Fragment::validate            <- test-only
+```
+
+**So lightway is clean under patterns 1 and 4, on 16,186 lines of the subset that matters.** That joins
+kDrive's 1,245 comparisons with zero tautologies. **Two of the three targets have now been measured clean by a
+pattern rather than by a failed hypothesis, and that is a different kind of statement.**
+
+## The gap I am not going to paper over
+
+| pattern | kChat | kDrive | lightway |
+|---|---|---|---|
+| 1 tautological guard | done (the bridge) | done (1,245) | done |
+| 2 missing sibling | done (exhaustive) | **not run** | **not run** |
+| 3 identity vs capability | done (finding 4's sources) | done (1 entry, dead) | **not run** |
+| 4 dead-branch guard | done (12 pairs) | **not run** | done |
+| 5 concatenation | done (no sink) | **not run** | **not run** |
+
+**Nine of fifteen cells. The goal says all five patterns across all targets, so it is not complete, and calling
+it complete now would be the same error as the six-site claim I corrected two rounds ago.**
+
+**The two worth filling first, and why:**
+
+- **Pattern 2 on kDrive** — a sync engine has one guard kind repeated across every job type: `canRun`. **Do all
+  of them check?** That is the exact shape that produced finding 3 on kChat, applied to a codebase with dozens of
+  job classes.
+- **Pattern 5 on kDrive** — C++ builds paths by appending literals constantly. `QStringLiteral("/")` greps are
+  cheap and the shape is known.
+
+| claim | state |
+|---|---|
+| lightway has a tautological guard | **measured-false on the traced paths** |
+| lightway's untrusted parsers skip a validator | **measured-false on the traced paths** |
+| the rescan matrix is complete | **measured-false — 9 of 15 cells** |
