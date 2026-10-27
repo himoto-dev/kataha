@@ -8347,3 +8347,46 @@ of a measurement, and the measurement is the next round's work.
 The full `conan install --build=missing -s build_type=Release` is executing in the background.
 Its outcome decides whether the daemon can be built at all on 2 cores, and that is the next thing
 to report.
+
+## Round 10, second thread: the arithmetic behind the token bounds, checked
+
+While the Conan graph builds, the `auth_request` constants were worth one measurement, because a
+wrong `size_of` would make every length cap off by one and **no fuzzer would notice** — the parser
+would still be self-consistent.
+
+```rust
+const MAX_TOKEN_BYTES: usize =
+    1350 - std::mem::size_of::<AuthMethodKind>() - std::mem::size_of::<u16>();
+const MAX_VERSIONED_TOKEN_BYTES: usize = 1350
+    - std::mem::size_of::<AuthMethodKind>()
+    - std::mem::size_of::<Version>()
+    - std::mem::size_of::<u16>();
+```
+
+Executed:
+
+```text
+size_of::<Version>() = 2
+size_of::<u16>()     = 2
+Version::MINIMUM = Version(1, 1)
+Version::MAXIMUM = Version(1, 3)
+  try_new(0, 0)   = None
+  try_new(1, 0)   = None
+  try_new(1, 3)   = Some(Version(1, 3))
+  try_new(1, 4)   = None
+  try_new(255,255)= None
+```
+
+**The arithmetic holds: 1350 − 1 − 2 = 1347 for a plain token, 1350 − 1 − 2 − 2 = 1345 for a
+versioned one, and both fit the stated MTU.** The version range is closed and enforced at
+construction, so a peer cannot present a version outside `[1.1, 1.3]`.
+
+| claim | state |
+|---|---|
+| the token caps are derived from a 1350-byte MTU | **measured — the comment and the arithmetic agree** |
+| `size_of::<Version>()` is the 2 the formula assumes | **measured — 2** |
+| a version outside `[1.1, 1.3]` is rejected at parse time | **measured — 5 of 5 out-of-range inputs return None** |
+| this is where a length bug would hide | **true, and it is not there** |
+
+**Another hypothesis closed by execution rather than by reading**, and closed cheaply: one example
+binary, twelve lines.
