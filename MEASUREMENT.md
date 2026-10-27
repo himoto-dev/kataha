@@ -10208,3 +10208,59 @@ the machine and this is a hardening note.**
 | `callWindow.ts` with nodeIntegration is unreachable dead code | **measured-true — zero call sites** |
 | a third party can choose `currentServer.url` | **unmeasured — the deciding question** |
 | content loaded by the Jitsi SDK into that window comes from a third party | **unmeasured — next** |
+
+## Round 37: the kChat chain is real, and the attacker is missing — the same wall as round 7
+
+**Refutation condition: "the lead is dead only if every executable script and frame in the call window
+is fixed to a local origin by an enforced allowlist."** → **the condition is false; the allowlist does
+not exist. And the lead still is not a vulnerability.**
+
+## What is certain
+
+```text
+kmeetCallWindow.ts:178   currentServer = ServerViewState.getCurrentServer()
+                 :189   sandbox: false
+                 :191   nodeIntegration: true
+                 :192   contextIsolation: false
+                 :194-196  comment: "only loads trusted content from whitelisted origins"
+                           code:    webSecurity: false
+                 :211   send('load-server-url', `${currentServer.url}static/kmeet.js`)
+preload/call.ts:140      forwards the event
+renderer/calls/call.ts:4-13  createElement('script'); script.src = url; head.appendChild
+call.html:5              CSP has img-src, style-src, media-src — NO script-src
+```
+
+**The comment claims an origin allowlist. `grep` across `src/main` and `src/renderer` finds no such
+check — the phrase exists only in the comment.** That is a documentation defect independent of
+exploitability.
+
+## Why it is not a finding (criterion 1)
+
+| route to an attacker-chosen origin | state |
+|---|---|
+| user types a server URL in the UI | **measured-false — the add-server IPC handler is disabled (serverViewState.ts:410-414)** |
+| an invite or deep link registers a new server | **measured-false — unknown servers are ignored (viewManager.ts:328-360)** |
+| provisioning or config is written by an attacker | **unmeasured, and it requires local write access** |
+| the configured server itself is hostile | **true by definition of server compromise, which is the trust boundary** |
+
+**So the attacker is the same one as in round 7: someone who already has the machine, or who owns the
+server the client is explicitly designed to trust.**
+
+| claim | state |
+|---|---|
+| a remote script executes in a Node-enabled, non-isolated renderer | **measured-true** |
+| the CSP fails to restrict scripts | **measured-true — no `script-src`** |
+| the claimed origin allowlist exists | **measured-false — comment only** |
+| an ordinary user or invite can set the origin | **measured-false** |
+| the four weakened settings are a defect worth reporting as hardening | **yes** |
+| it is a demonstrable vulnerability today | **no — criterion 1 fails** |
+
+## What I will and will not do with it
+
+**I will not submit this as a vulnerability.** A report whose first line is "an attacker who can write
+the configuration file" is a report the triager closes in a minute, and filing it would spend the
+credibility this project needs for a real finding.
+
+**I will record it as the seventh hardening note**, and it is the strongest one so far: four Electron
+protections off in one window, a CSP with no `script-src`, and a comment that asserts a control which
+does not exist.
