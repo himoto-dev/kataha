@@ -10340,3 +10340,58 @@ branch catches every non-http(s) scheme and routes it to a user-facing dialog.**
 
 **Sixth lead in kChat to end the same way: the dangerous call is reachable, and the guard one line
 above it is real.**
+
+## Round 39: the token residual dies on host equality, and the IPC inventory closes kChat
+
+**165 production IPC handlers** (40 `ipcMain.handle`, 125 `ipcMain.on`), classified: 1 fs-read,
+3 fs-write/delete, **0 spawn**, 12 openExternal, 18 window-create, 32 config/credential, 99 benign.
+
+**And there is no sender validation anywhere:**
+
+```text
+grep -rn 'senderFrame|validateSender' src --include=*.ts   ->  0 hits
+34 of the 40 invoke handlers never look at event.sender
+```
+
+**That sounds like the defect. It is neutralised by the preload allowlist:**
+
+```text
+externalAPI.ts:163-197   exposes only desktopAPI / authManager / callManager,
+                         each method hard-wired to one channel constant,
+                         with no generic invoke/send passthrough
+none of the 16 fs/exec/openExternal channels appear in externalAPI.ts
+webContentEvents.ts:201  the remote plugin popup is created with preload: undefined
+                         -> that renderer has no ipcRenderer at all
+```
+
+## The one thing that crossed an origin boundary, and why it does not
+
+`TOKEN_REQUEST` → `handleTokenRequest` (viewManager.ts:298-301) returns `TokenManager.getToken()`
+**with no sender check**, and `authManager.tokenRequest` **is** on the externalAPI allowlist
+(`externalAPI.ts:166`). The popup window is also **reused across navigations** (webContentEvents.ts:184-188),
+so a window created for a kmeet popup keeps its preload when later navigated to a plugin URL.
+
+**Then the origin question decides it, and the answer is no:**
+
+```ts
+// common/utils/url.ts:52-58
+isUrlType = (urlType, serverURL, inputURL) => {
+    if (!isInternalURL(inputURL, serverURL)) return false;   // host equality
+    return pathname.startsWith(...)
+}
+isPluginUrl = (s, u) => isUrlType('plugins', s, u)
+// url.ts:30-32  isInternalURL: if (targetURL.host !== currentURL.host) return false
+```
+
+**Every URL that can inherit that preload is on the configured server's host — the same party that
+issued the token.** No third origin reaches it.
+
+| claim | state |
+|---|---|
+| 165 IPC handlers exist and are classified | **measured-true** |
+| no handler validates the sender | **measured-true** |
+| a remote renderer can reach an fs/exec/openExternal handler | **measured-false — allowlist excludes all of them** |
+| the remote plugin popup has an ipcRenderer | **measured-false — `preload: undefined`** |
+| the token handler is reachable from externalAPI | **measured-true** |
+| the reachable origin is anything other than the configured server | **measured-false — `isInternalURL` host equality** |
+| a same-host plaintext-http page could inherit it | **unmeasured residual — needs a network position on http** |
