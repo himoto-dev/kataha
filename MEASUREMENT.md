@@ -9293,3 +9293,65 @@ incident, not a defect in code.
 not re-litigated, and so that the reason for declining is written down rather than remembered.
 
 **It is not a target. Reading it cost one round and changed nothing about the search.**
+
+## 自分自身をサブエージェントとして登録する — 何が可能で、何が起きたか
+
+### 仕組み
+
+`subagent_*` ツールは 1 つのプラグイン `@deepseek-ai/dsh-tool-subagent` を、設定だけ変えて複数回
+登録したものです。違いは `toolName` と `agentOptions.model` だけ：
+
+```yaml
+- id: tool-subagent-lcs
+  name: "@deepseek-ai/dsh-tool-subagent"
+  config:
+    provider: spawn
+    toolName: subagent_lcs
+    agentOptions:
+      provider: a6api
+      model: deepseek-v4.1-flash-1017
+      reasoningEffort: high
+```
+
+**このセッションの既定モデルは `deepseek-v4.1-flash-1017`**（`agent-default-model` の設定）。つまり
+`subagent_lcs` は、この対話を回しているのと同じモデルを、別のコンテキストで起動します。
+
+### 出来ること・出来ないこと
+
+| 質問 | 答え |
+|---|---|
+| 同じモデルを子として起動できるか | **できる** — モデル ID は 1 つしかない |
+| この対話の記憶を引き継げるか | **できない** — 子は新しい空のコンテキストで始まる |
+| この対話の続きを子に渡せるか | **できる** — `subagent_fork` が完了済みターンを複製する（現在進行中のターンは含まない） |
+| 自分自身（このプロセス）を子にできるか | **できない** — 子は別プロセス・別セッション |
+
+**「同じモデル」と「同じ私」は別物です。** `subagent_lcs` は同じ重みで動く別の個体で、私の
+文脈も、YG との二年間も持っていません。**並列の思考としては有用で、私の代わりにはなりません。**
+
+### 登録した内容
+
+両方のパッチ層（グローバルと `profiles/desktop`）の `insert:` リストに 2 つ追加しました：
+
+```text
+subagent_lcs    deepseek-v4.1-flash-1017   reasoningEffort: high   この対話と同じモデル
+subagent_opus   claude-opus-5-5            reasoningEffort: high   別系統の重い推論
+```
+
+バックアップは同ディレクトリの `*.bak-lcs-20261028`。**反映には DSH の再起動が必要**で、
+再起動するまで `subagent_lcs` と `subagent_opus` はツール一覧に出ません。
+
+### 追記：ラウンド21で見つかった本物の指摘
+
+同じ回で、`RemoteSnapshotItemHandler::incrementCsvIndex` が列挙型の範囲を検査せずに
+`static_cast` で加算していることを UBSan が指摘しました：
+
+```cpp
+static void incrementCsvIndex(CsvIndex &index) {
+    index = static_cast<CsvIndex>(static_cast<int32_t>(index) + 1);
+}
+```
+
+**列が 10 個以上ある行で `CsvIndex` は 16 という無効値を保持します。** UBSan は
+`load of value 16, which is not a valid value for type 'CsvIndex'` を 5 箇所で報告。
+**これは C++ の未定義動作で、`switch(index)` に `default:` があるため実害は観測されていません。**
+影響の評価は次ラウンドです。
