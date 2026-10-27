@@ -87,3 +87,32 @@ def verify_exponentiation(p: int, q: int, bases, ys, e: int, z: int, iaux=()) ->
                             ("vector", [("integer", x) for x in c_prime]),
                             h_aux])
     return e == int.from_bytes(digest, "big") % q
+
+
+def verify_plaintext_equality(p: int, q: int, g: int, h: int, h_prime: int,
+                              c0: int, c1: int, d0: int, d1: int,
+                              e: int, z0: int, z1: int, iaux=()) -> bool:
+    """VerifyPlaintextEquality, algorithm 10.12.
+
+    Two ciphertexts under different keys, one plaintext. The phi-function maps the
+    pair (r, r') to (g^r, g^r', h^r / h'^r').
+
+    Note what haux carries here and Schnorr does not: c1 and c'1 go into the hash.
+    And note the specification's aside, which cost a vector to notice: if iaux is
+    empty it is *omitted*, not included as an empty vector.
+    """
+    inv = lambda a: pow(a, q - 1, p)
+    x = [pow(g, z0, p), pow(g, z1, p), (pow(h, z0, p) * inv(pow(h_prime, z1, p))) % p]
+    y = [c0 % p, d0 % p, (c1 * inv(d1)) % p]
+    c_prime = [xi * pow(yi, (q - 1) * (e % q) % q, p) % p for xi, yi in zip(x, y)]
+    f = ("vector", [("integer", p), ("integer", q), ("integer", g),
+                    ("integer", h), ("integer", h_prime)])
+    items = [("string", "PlaintextEqualityProof"), ("integer", c1), ("integer", d1)]
+    if iaux:
+        items.append(("vector", [("string", s) for s in iaux]))
+    h_aux = ("vector", items)
+    digest = recursive_hash([f,
+                            ("vector", [("integer", v) for v in y]),
+                            ("vector", [("integer", v) for v in c_prime]),
+                            h_aux])
+    return e == int.from_bytes(digest, "big") % q

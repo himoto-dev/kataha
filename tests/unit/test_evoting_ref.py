@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from kataha.services.evoting_ref import recursive_hash, verify_exponentiation, verify_schnorr
+from kataha.services.evoting_ref import (recursive_hash, verify_exponentiation,
+                                         verify_plaintext_equality, verify_schnorr)
 
 REPO = Path("_cp")
 VECTORS = REPO / "src" / "test" / "resources"
@@ -75,3 +76,22 @@ def test_every_exponentiation_vector_matches():
             inp["additional_information"],
         )
         assert ok is (case["output"]["verif_result"] == "true"), case["description"]
+
+
+def test_every_plaintext_equality_vector_matches():
+    cases = json.loads((VECTORS / "zeroknowledgeproofs" / "verify-plaintext-equality.json")
+                       .read_text(encoding="utf-8"))
+    assert len(cases) == 2
+    for case in cases:
+        ctx, inp = case["context"], case["input"]
+        c, d = inp["upper_c"], inp["upper_c_prime"]
+        ok = verify_plaintext_equality(
+            _b64i(ctx["p"]), _b64i(ctx["q"]), _b64i(ctx["g"]),
+            _b64i(inp["h"]), _b64i(inp["h_prime"]),
+            _b64i(c["gamma"]), _b64i(c["phis"][0]),
+            _b64i(d["gamma"]), _b64i(d["phis"][0]),
+            _b64i(inp["proof"]["e"]),
+            _b64i(inp["proof"]["z"][0]), _b64i(inp["proof"]["z"][1]),
+            inp["i_aux"],
+        )
+        assert ok is (case["output"]["output"] == "true"), case["description"]

@@ -5821,3 +5821,62 @@ and Plaintext Equality Proof** — 31 KB and 11 KB of vectors, not yet touched.
 | the Java produces the same digests | **not executed** |
 | Decryption and Plaintext Equality are faithful | **unmeasured** |
 | this library contains a defect | **unmeasured, and 11 vectors say nothing either way** |
+
+# Phase 2 — round 19: plaintext equality, and the empty-vector subtlety
+
+## The vector
+
+```text
+cases  2, both "3072-verify-plaintext-equality"
+context p, q, g
+input   upper_c {gamma, phis[]}, upper_c_prime {gamma, phis[]}, h, h_prime,
+        proof {e, z:[z0,z1]}, i_aux []
+```
+
+## First attempt: 1 of 2
+
+The implementation matched the second case and failed the first. The difference between them was
+one field: `i_aux` is `[]` in the failing case.
+
+**The specification says, in an aside under step 5:**
+
+> haux ← ("PlaintextEqualityProof", c1, c′1, iaux)   ▷ *If iaux is empty, we omit it*
+
+I had included it as an empty vector. Omitting it when empty fixed the case:
+
+```python
+items = [("string", "PlaintextEqualityProof"), ("integer", c1), ("integer", d1)]
+if iaux:
+    items.append(("vector", [("string", s) for s in iaux]))
+```
+
+**2 of 2 after the fix.** The same aside appears under Schnorr and Exponentiation, where every
+published vector happens to carry a non-empty `iaux` — **so the rule was invisible there and only
+this vector could expose it.**
+
+## Three algorithms, thirteen vectors
+
+| algorithm | vectors | result |
+|---|---|---|
+| RecursiveHash 5.5 | 7 | **7 of 7** |
+| VerifySchnorr 10.3 | 1 | **1 of 1**, `e+1` rejected |
+| VerifyExponentiation 10.9 | 3 | **3 of 3** |
+| VerifyPlaintextEquality 10.12 | 2 | **2 of 2** |
+
+**Thirteen published conformance vectors, thirteen matches**, all from implementations written
+from the specification text.
+
+## What one vector is worth
+
+The plaintext-equality case with an empty `iaux` is the only vector in the entire set that
+exercises an omission rule stated in a parenthetical. **A single case carried a rule that three
+other algorithms share and no other vector tests.**
+
+That is the argument for conformance vectors over code review, made by the vectors themselves.
+
+| claim | state |
+|---|---|
+| three of four ZK algorithms match their vectors | **measured, 13 of 13** |
+| the `iaux`-omission rule is implemented correctly | **measured, after one failure** |
+| the Java honours the same rule | **not executed** |
+| Decryption Proof is faithful | **unmeasured — 31 KB of vectors, the largest file** |
