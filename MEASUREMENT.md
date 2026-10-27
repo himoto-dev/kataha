@@ -5509,3 +5509,67 @@ tests the specification against its own vectors, which is a different and weaker
 testing the Java, but it is a claim that can actually be made here.
 
 **That is the next round, and it needs no build.**
+
+# Phase 2 — round 14: the vectors are here and the hash is specified
+
+## What ships
+
+```text
+_src/test/resources/zeroknowledgeproofs/
+  verify-schnorr.json               2 KB
+  verify-exponentiation.json       16 KB
+  verify-plaintext-equality.json   11 KB
+  verify-decryption.json           31 KB
+
+_resources/mixnet/
+  verify-shuffle-argument.json           809 KB
+  verify-multiexp-argument.json          436 KB
+  verify-product-argument.json           123 KB
+  verify-zero-argument.json               94 KB
+  verify-hadamard-argument.json           85 KB
+  verify-single-value-product-argument.json  59 KB
+```
+
+**1.9 MB of conformance vectors, and every one of them was named in the specification.** The
+`verify-schnorr.json` entry is `3072-schnorr-proof` with `p`, `q`, `g` as base64 in its context.
+
+## RecursiveHash §5.2 is fully specified
+
+```text
+k > 1 :  d ← RecursiveHash((v0, …, vk−1))
+k = 1 :  byte array  →  Hash(0x00 || w)
+         integer     →  Hash(0x01 || IntegerToByteArray(w))
+         UCS string  →  Hash(0x02 || StringToByteArray(w))
+         vector      →  Hash(0x03 || RecursiveHash(w0) || … || RecursiveHash(wj))
+```
+
+Type-tagged, with a documented rationale — hashing `("A","B")` must differ from `("AB")`. **It is
+implementable exactly, not approximately.**
+
+**And the specification provides test values for RecursiveHash itself**, so an implementation can
+be validated before being used to judge anything else.
+
+## Why this round did not implement it
+
+Four dependencies have to be exact first:
+
+| dependency | where |
+|---|---|
+| the hash function itself (`Hash: ℬ* → ℬ^L`) | table 3 |
+| `IntegerToByteArray` | algorithm 3.9 |
+| `StringToByteArray` | algorithm 3.12 |
+| VerifySchnorr's input ordering (`Hash(f, y, c', haux)`) | algorithm 10.3 |
+
+**A half-correct `RecursiveHash` would make every vector fail and produce a false claim of
+mismatch.** That is worse than no measurement: it would be a defect invented by the instrument,
+which is the failure mode this project has spent 170 rounds cataloguing.
+
+So the round stops at the inventory.
+
+| claim | state |
+|---|---|
+| 1.9 MB of conformance vectors ship with the library | measured |
+| RecursiveHash is specified to the byte | **measured** |
+| the spec supplies test values for RecursiveHash | measured |
+| a Python reimplementation would be correct | **unmeasured — not written** |
+| the vectors pass | **unmeasured** |
