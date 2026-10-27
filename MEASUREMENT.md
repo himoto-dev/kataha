@@ -12155,3 +12155,52 @@ project does not stand up against the target.**
 
 **The value here is the correction.** I had a tidy story about a systematic inversion; it was one site, with a
 narrow trigger. **Recording it as systematic would have been the more impressive sentence and the false one.**
+
+## Round 76: patterns 1 and 3 across kDrive — 1,245 comparisons, zero tautologies, one entry
+
+**Refutation condition: "if every comparison has one side derived from the server or a different object, this
+pattern produces nothing on kDrive."** → **almost met, and broken in exactly one place.**
+
+```text
+libsyncengine          249 files / 1.78 MB
+comparison lines       807 '=='  +  438 '!='   =  1,245
+literal tautologies    0
+host/origin comparisons 0        <- grep for host/serverUrl/authority: 2 hits, both proxy/session setup
+isSubDir sites         7
+normalisation-equality 4
+```
+
+**Zero host comparisons in a synchronisation engine is the strongest negative this project has produced.**
+It means the whole "does this URL belong to my server" class — the class that produced every kChat finding —
+**does not exist in kDrive's core.** That is a measured fact about 1.78 MB of C++, not a feeling about it.
+
+## The one shortlist entry
+
+```text
+synclocaldeletejob.cpp:42   remoteRelativePath == localRelativePath
+  :84   remote side from GetFileInfoJob::path()  (getfileinfojob.cpp:88-99)
+  :105  local side from normalizedSyncPath()
+        getfileinfojob only strips a leading '/' and rewrites the first component for V3->V2
+        -> NO normalisation on the remote side, normalisation on the local side
+```
+
+**The asymmetry is real and the consequence is named:** unequal comparison →
+`checkIfRemoteFileHasBeenMoved` returns Ok → `canRun` returns Ok → `moveToTrash()`/`hardDelete()`.
+**A differently-encoded but identical logical name would read as "the item moved" and authorise deleting the
+local copy.**
+
+**A second entry, of the pattern-3 shape:** `synclocaldeletejob.cpp:70-74` constructs the job with
+`setBypassCheck(true)`, so the per-item checks at `:127-161` never run; `conflictingfilescorrector.cpp:212`
+reaches that constructor having verified only `isSubDir` containment (`:203`). **A container check standing in
+for a per-item check, immediately before a destructive operation.**
+
+**Both are being verified now, and neither is being called a finding yet.**
+
+| claim | state |
+|---|---|
+| kDrive's comparison code is 1,245 lines across 249 files | **measured-true** |
+| any comparison has identical operands | **measured-false — zero** |
+| `libsyncengine` compares hosts or origins anywhere | **measured-false — zero** |
+| the remote path in `matchRelativePaths` is normalised | **unmeasured — being traced** |
+| the bypass constructor is reached with only a containment check | **measured-true from source** |
+| either is exploitable | **unmeasured** |
