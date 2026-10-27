@@ -10928,3 +10928,95 @@ which can only be observed by watching real traffic, and this project does not s
 
 **Recorded as hardening note 10.** The honest sentence for maintainers: *validate the scheme and host of
 `uploadUrlKey` and of any `Location` before following it, and drop `Authorization` on a cross-host redirect.*
+
+## Round 51: libparms is dead, and a discrepancy in my own ledger resolved in its favour
+
+**Refutation condition: "if every parameter write is local-origin, this lead is dead."** → **dead.**
+
+The parameter store is a **single-row `parameters` table** (`parmsdb.cpp:1534`), and every feeder is
+local: `parameterscache.cpp:112` after a local mutation, `parmsdb.cpp:3894` defaults, and
+`serverrequests.cpp:288` ← `applyClientParameters` whose only external caller is the GUI IPC handler
+`PARAMETERS_UPDATE` (`appserver.cpp:2298`). **No network parser reaches it.**
+
+Server data that does persist lands in `User`/`Account`/`Drive`/`Sync`, and the delegation enumerated
+every setter: account name, drive name/size/usedSize/admin/colour/accountId, user identity — **all
+cosmetic, with no consumer in `libsyncengine`** — plus `Sync.targetNodeId`, whose one network-derived
+assignment (`appserver.cpp:3471-3503`) *resolves a locally chosen path* against server-returned names
+rather than letting a response choose a path.
+
+## The ledger discrepancy
+
+The delegation reported `src/libparms` as "5 source files (not 4,616 lines)". Measured:
+
+```text
+find src/libparms -type f                              -> 11 files
+find src/libparms -name '*.cpp' -o -name '*.h'          -> 9 files
+  ... | xargs cat | wc -l                              -> 4616 lines
+```
+
+**4,616 was right**; the agent counted `.cpp` only (5 of them). **The coverage ledger in round 29
+stands.** Recorded because a reader of this file would otherwise find two numbers and no resolution.
+
+| claim | state |
+|---|---|
+| a server response can seed the parameters table | **measured-false** |
+| server data persists somewhere | **measured-true — User/Account/Drive/Sync** |
+| any persisted server value drives sync behaviour | **measured-false — cosmetic only** |
+| `src/libparms` is 4,616 lines across 9 C++/header files | **measured-true** |
+
+---
+
+# Phase 5 — final ledger, at round 51
+
+## What the programme produced
+
+```text
+targets audited        3   kDrive      137,828 C++      hermetic clone, HEAD 57c3060
+                           lightway    39,391  Rust     HEAD 8b78298
+                           kChat       30,259  TS       HEAD 316b816
+rounds                 51
+fuzz executions        118,000,000 across four targets
+leads opened           28
+leads closed           28
+real defects in code   2   unchecked subtraction (credential encoder)
+                           missing field copy (dead code)
+hardening notes        10
+FINDINGS               1   kchat-view-foreign-origin-token, 6.5 medium,
+                           lab-reproduced on two independent paths,
+                           remediation verified in the harness
+earned                 $0  (the finding is not yet filed)
+```
+
+## The one finding
+
+**kChat, 4 of 5 admission criteria met outright, the fifth conditional and declared.**
+The server view carries the `externalAPI` preload; `generateWillNavigate` never compares hosts;
+**the view has no `will-redirect` handler at all**. A foreign page that lands there reads the session
+token through `TOKEN_REQUEST`, which has no sender check. Proven twice (direct navigation and a 302),
+with a negative control (`foo://` prevented) and a verified fix (`preventDefault` on `will-redirect`).
+
+**Submission document:** `kataha/knowledge/submissions/kchat-view-foreign-origin-token.md`
+**Packet:** `kataha/knowledge/packets/kchat-view-foreign-origin-token.md` (blocked on an unobserved
+YesWeHack field shape, which I did not invent).
+
+## Why the other 27 died, in one line each
+
+| reason | count | shape |
+|---|---|---|
+| the guard exists and is deliberate | 14 | validation, mTLS, Authenticode, preload allowlist, host equality, integrity check, VFS absence |
+| the attacker cannot reach it | 8 | operator-controlled credential, server-owned certificate, config-chosen URL, local-only actor |
+| the impact is out of scope | 2 | memory growth (DoS, forbidden) |
+| my own reading was wrong | 3 | name-vs-behaviour, comparator-vs-constructor, count-without-denominator |
+
+## The honest summary
+
+**Two of these codebases are unusual.** kDrive carries 674 test cases, GPL source, its own Conan
+recipes and mTLS on a loopback IPC channel. lightway has one `unsafe` in its core and a fuzz corpus
+that saturates. **Neither was broken in 51 rounds of trying.**
+
+**kChat was broken once**, and the break is a missing origin check beside a preload that hands out a
+session token — a defect a VDP should have caught, in a file next to comments recording two earlier
+VDP fixes.
+
+**The 200-round budget was not the constraint. The constraint was that a fourth and fifth surface
+would have cost more rounds than a finding is worth, and the pattern was already established at 28.**
