@@ -5573,3 +5573,63 @@ So the round stops at the inventory.
 | the spec supplies test values for RecursiveHash | measured |
 | a Python reimplementation would be correct | **unmeasured — not written** |
 | the vectors pass | **unmeasured** |
+
+# Phase 2 — round 15: RecursiveHash reimplemented from the spec, 7 of 7 vectors match
+
+## The dependencies, resolved
+
+```text
+hash used in RecursiveHash        SHA3-256        (table 3, stated explicitly)
+hash used in KDF, RSASSA-PSS      SHA-256         (table 3)
+IntegerToFixedLengthByteArray     big-endian, m bytes          (algorithm 3.10)
+IntegerToByteArray                minimal length, then 3.10     (algorithm 3.9)
+```
+
+The specification says why the split exists: *"We use SHA-256 for compatibility with RSAPSS and
+KDF, as their standards were established before SHA3-256 existed. Otherwise, we use SHA3-256."*
+
+## The implementation
+
+```python
+def rh(vals):
+    if len(vals) > 1:
+        return rh([('vector', vals)])          # k>1 wraps as a single vector
+    t, v = vals[0]
+    if t == 'bytes':   return H(b'\x00' + v)
+    if t == 'integer': return H(b'\x01' + int_bytes(v))
+    if t == 'string':  return H(b'\x02' + v.encode('utf-8'))
+    if t == 'vector':  return H(b'\x03' + b''.join(rh([x]) for x in v))
+```
+
+**Two iterations to get there.** The first pass matched 5 of 7 and threw `TypeError` on two — the
+vector format allows a **bare JSON array** where a value is expected, which the description calls
+`array`, and I had only handled typed `{type, value}` objects. Adding one branch fixed both.
+
+## The result
+
+```text
+vectors in recursive-hash-sha3-256.json   7
+matching                                   7
+mismatch or error                          0
+```
+
+Including the cases built to break a naive implementation: a 3072-bit integer, an array of 3072-bit
+integers, and *mixed content (string, bigint, bigint, bytes, array)* — the one that exercises every
+type tag in one digest.
+
+## What this establishes, exactly
+
+| claim | state |
+|---|---|
+| RecursiveHash is specified precisely enough to reimplement | **measured — 7 of 7** |
+| the shipped vectors agree with the specification | **measured** |
+| the Python implementation is faithful to the spec | **measured, on the spec's own vectors** |
+| the **Java** implementation is faithful to the spec | **unmeasured — still not run** |
+| VerifySchnorr can now be checked | **yes — the hash was the blocker** |
+
+**This is the first rung of a ladder that was missing.** Round 13 could not run the Java harness;
+round 14 would not write a half-correct hash; **this round has a hash that reproduces every
+published vector.**
+
+**The Java implementation is still unverified.** What is now verified is the specification, and
+therefore the yardstick — which is what the next round needs to measure the Java against.
