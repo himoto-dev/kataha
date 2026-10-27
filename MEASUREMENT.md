@@ -12973,3 +12973,104 @@ brief.** The one finding that survived is the one whose every link was quoted be
 **Fifteen cells: one finding, seven notes, six counted negatives, five corrections.** A pattern that produces a
 finding one time in fifteen is still worth running fifteen times — **because the fourteen other cells now carry a
 number instead of an impression.**
+
+# Phase 8 — five OSS candidates, the unauthenticated surface only
+
+## Stirling-PDF: the argv hypothesis is measured-FALSE, with six reasons
+
+| # | claim | evidence |
+|---|---|---|
+| 1 | every external tool is invoked as an argv list, never a shell string | `ProcessExecutor.runCommandWithOutputHandling(List<String>, File)` only; shell-strings exist only at `SPDFApplication.java:156-160` (xdg-open at desktop startup, no request data) |
+| 2 | no request field is ever appended *inside* one argv element | the `.concat` sites are all `-sOutputFile=<temp we created>`, `-dPDFSETTINGS=/screen`, `--jpeg-quality=<int from switch>` |
+| 3 | argv slots that ARE request-influenced are two, and inert | `--language` (`String.join("+", langs)`) and `--dpi`; an opening-dash value is reachable but ocrmypdf ships Python console scripts, so no GNU option-letter exec hijack |
+| 4 | filenames are rewritten to server-generated temp names | `Files.createTempFile("gs_input_", ".pdf")`, `workDir.resolve("input.pdf")`; the `.ext` suffix round-trips through `createTempFile` and throws `InvalidPathException` on an injection char |
+| 5 | the only template render is out of reach | JinJava `templates/ai/create/document.html.jinja2` is `autoescape`, `withNestedInterpretationEnabled(false)`, and behind `/api/v1/ai/tools/**`, **not on the allowlist** |
+| 6 | the one unauthenticated write path is double-guarded | webhooks: HMAC-SHA256 **before** any write (`WebhookReceiverController.java:70`), plus source-exists and disabled-403 |
+
+**That is six independent reasons, each naming the mechanism.** The fifth and sixth are the ones that matter most:
+**the template escape and the archive extraction both have their guard, and both guards are the correct one.**
+
+## The thing this target actually has
+
+```text
+SECURITY_ENABLELOGIN=false  is the default in EVERY shipped compose file
+  docker/compose/docker-compose.yml:21   fat.yml:25   ultra-lite.yml:24   embedded/compose/*:21-27
+UserAuthenticationFilter:82-86  returns before any check in that mode
+  -> all 323 @*Mapping routes are unauthenticated
+```
+
+**So Stirling's unauthenticated surface is config-conditional, not code-conditional.** That is a different
+class from the other four candidates and it is not an RCE by itself. **What it is worth depends on one
+unmeasured question: in that default mode, is there an endpoint that takes a *server-side path* rather than an
+upload?** If yes, the default configuration turns it into a file-read primitive. If every endpoint only
+accepts uploads, the default is "a stranger can use your converter", which is bad practice and not a finding.
+
+| claim | state |
+|---|---|---|
+| a request field reaches inside an argv element | **measured-false** |
+| a shell string is ever built from request data | **measured-false** |
+| a client filename reaches a path unsanitised | **measured-false — rewritten to a temp name** |
+| template injection is reachable unauthenticated | **measured-false — endpoint off the allowlist** |
+| archive extraction is unguarded | **measured-false — hardened stream + prefix check** |
+| login is disabled by default in shipped compose | **measured-true** |
+| that default yields a server-side file read | **unmeasured** |
+
+## APISIX: the control-API candidate is dead on a `listen` directive
+
+**Refutation condition: "if the control listener is bound to 127.0.0.1 in the stock template, it is dead."**
+→ **it is.**
+
+```text
+ngx_tpl.lua:695-697   if enable_control then
+                        listen {* control_server_addr *}
+ops.lua:498-505       control_server_addr = validate_and_get_listen_addr("control port", "127.0.0.1", nil, 9090, nil)
+                      with a control table:            same "127.0.0.1" default, then override from yaml
+                      -> it does NOT inherit admin/data ip
+```
+
+**So the 15 unauthenticated control routes exist and are local-only.** The finding collapses to a
+design note: *a route family with no token check is one config line from being reachable.*
+
+**The contrast is the interesting part:**
+
+```text
+control   127.0.0.1:9090    no token check at all      <- loopback saves it
+admin     0.0.0.0:9180      admin_key_required=true    <- network-bound, token-gated
+```
+**The one that binds to the network has the check; the one with no check binds to loopback.** That is
+either good luck or good judgement, and it is worth naming because the two facts are independent.
+
+| claim | state |
+|---|---|
+| the control listener binds to 127.0.0.1 in stock config | **measured-true — `ops.lua:498-505`** |
+| it inherits the admin or data ip | **measured-false** |
+| the admin API binds to 0.0.0.0 | **measured-true — `:9180`** |
+| the admin API defaults to requiring a token | **measured-true — `admin_key_required=true`** |
+| an unauthenticated network peer can read the control API | **measured-false** |
+
+## Interim comparison, five candidates, at the point four have reported
+
+| candidate | unauthenticated surface | distance to execution | state |
+|---|---|---|---|
+| **apisix** | public proxy (no middleware by design) + 15 control routes + 7 plugin routes | `os.execute`/`io.popen` exist in 3 sites, **all CLI-only, none on an HTTP path** | **no RCE. control API dead (loopback). CORS `null` being measured.** |
+| **navidrome** | 18 route declarations; real auth sits on the Subsonic/native/Jellyfin groups | `exec.CommandContext` with a config template; request influences format/bitrate only | **no pattern hit. argv measurement running.** |
+| **Stirling-PDF** | 10 allowlist classes when login is on; **all 323 mappings when login is off (the shipped default)** | external tools run as argv lists; no request field inside an element | **argv injection measured-false, six reasons.** Config-conditional surface left. |
+| **alist** | enumerating | enumerating | **running** |
+| **filebrowser** | enumerating | enumerating | **running** |
+
+## What the first three have in common, and it is the useful part
+
+**All three invoke external tools, and all three invoke them as argv lists rather than shell strings.**
+APISIX's three `os.execute` sites are CLI-only. Navidrome's command comes from a config template with fixed
+substitution. Stirling's `ProcessExecutor` only accepts `List<String>`.
+
+**That is a generational shift in the ecosystem, and it invalidates the hypothesis I started with.**
+The "outer tool" RCE class needs a shell string or an attacker-chosen executable path, and modern projects
+in these languages do neither. **What remains is argument injection, and argument injection needs a sink
+that treats an argument as configuration rather than as data** — `--output=`, `-o`, a protocol handler.
+
+**None of the three has such a slot reachable unauthenticated, and each was checked for it specifically.**
+
+**So the remaining hope for this goal is not the outer tool. It is alist and filebrowser, where the product**
+**ITSELF is a file operation** — path handling, archive extraction, share links. **A file manager does not need a**
+**subprocess to be dangerous; it needs a path.**
