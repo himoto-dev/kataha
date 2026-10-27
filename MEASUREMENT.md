@@ -4668,3 +4668,68 @@ further querying changes that.
 
 **A is next and it needs a tool this machine does not have.** Whether an APK can be obtained at
 all is the precondition to count before anything else.
+
+# Phase 2 — round 2: app-association files, and the exclusion broke again
+
+## The mobile entry that needs no APK
+
+Direct APK download is closed on every mirror tested:
+
+```text
+apkpure direct   HTTP 403
+apkpure page     HTTP 403
+apkcombo         URLError
+f-droid          HTTP 404   (the app is not free software)
+apkmirror        HTTP 200   (a search page, and its download links are bot-walled)
+```
+
+So the mobile surface was approached through `/.well-known/`, which is published by web
+servers and needs no app.
+
+```text
+hosts        156
+requests     312   (assetlinks.json + apple-app-site-association)
+publishing    31
+AASA parseable as JSON  25
+```
+
+### The measurement
+
+`webcredentials` lists the app IDs permitted to autofill credentials for a domain. A team ID
+belonging to someone else there would be credential sharing. All 25 were read:
+
+```text
+www.bookbeat.com     webcredentials 9, all C23URLS3EG.com.bookbeat.*    one team
+service.post.ch      appIDs HPQRAFU4J8.ch.mote.swisspost,
+                            93Z54AFTFT.ch.post.postapp.preview         both Swiss Post
+kdrive/infomaniak    864VDCS2QY across five hosts                      one team
+```
+
+**Nine distinct team IDs across 25 hosts, every one consistent with the domain's owner.**
+
+Refutation condition, written first: *any team ID in `webcredentials` or `applinks` that does
+not belong to the domain owner.* **Zero met it.**
+
+`service.post.ch` does carry two teams, and one app ID is `ch.post.postapp.preview` — a preview
+build listed in production. That is hygiene, not a vulnerability, and it is the same owner.
+
+## And the exclusion broke a third time
+
+`www.ezviz.com` appears in the 156 live hosts carried from phase 1 and was probed again this
+round. **Round 147 created `kataha/core/exclusions.py` and it was not called by the sweep.**
+
+A module that exists is not a module that runs. `filter_excluded` takes rows with a `program`
+key, and a bare hostname has no programme attached — so even a sweep that wanted to obey had no
+function to call.
+
+### What changed
+
+```python
+def excluded_host(host: str) -> Exclusion | None: ...      # by hostname fragment
+def hosts_for_sweep(hosts):
+    return [h for h in hosts if excluded_host(h) is None]
+```
+
+VFS and EZVIZ now match by host fragment (`vfsglobal`, `vfsevisa`, `ezviz`, `ys7.com`,
+`ezvizlife`), and `filter_excluded` checks the `scope` value as well as the programme name.
+**A hostname-only sweep can now obey without knowing which programme it came from.**
