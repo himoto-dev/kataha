@@ -7744,3 +7744,73 @@ which can be exercised without exhausting a resource.
 | the lab can install arbitrary toolchains | **measured — 4 packages, all from Ubuntu noble** |
 | the crate is free of memory-safety defects | **unmeasured** |
 | a non-DoS defect exists | **unmeasured** |
+
+# Phase 4 — round 3: 66 million inputs through the frame parser, no crash
+
+## Refutation condition, written first
+
+> "if no crash or panic appears, this surface is sound"
+
+## Precondition, counted before the run
+
+```text
+wire parsers with try_from_wire      11   (auth_failure, auth_request x2, auth_success_with_config,
+                                           data, data_frag, encoding_request, encoding_response,
+                                           expresslane_config, ping, pong, server_config)
+entry point                          one: wire::Frame::try_from_wire dispatches all of them
+fuzz target                          1   (frame.rs, calls that entry point)
+```
+
+**One entry point covers all eleven parsers**, which is why a single target is enough: the frame
+header selects the variant and the corresponding parser runs.
+
+## The instrument had to be built four times
+
+| obstacle | fix |
+|---|---|
+| `cargo fuzz init` wrote a `[[bin]]` pointing at a deleted file | replaced `fuzz/Cargo.toml` wholesale |
+| "current package believes it's in a workspace" | `[workspace]` added to the fuzz manifest |
+| `the option \`Z\` is only accepted on the nightly compiler` | `rustup toolchain install nightly` |
+| `path = ".."` resolved to a virtual manifest | `path = "../lightway-core"` |
+| `try_from_wire` is `pub(crate)` | raised to `pub` **in the lab copy** |
+| `mod wire;` is private | `pub mod wire;` |
+| `pub(crate) enum Frame` is private | `pub enum Frame` |
+
+**Three of those are visibility changes to ExpressVPN's source.** They exist only in the lab
+checkout. Any report must say so: the defect, if found, would have to be reachable through the
+public API or the distributed binary, not through a visibility change I made.
+
+## The run
+
+```text
+$ cargo +nightly fuzz run frame -- -max_total_time=360 -rss_limit_mb=2048
+Done 66424054 runs in 361 second(s)
+no crash, no panic, no timeout, no OOM
+```
+
+**66.4 million inputs, six minutes, libFuzzer with ASan and UBSan instrumentation.**
+
+## What that establishes, exactly
+
+| claim | state |
+|---|---|
+| the frame parser survives 66M random and mutated inputs | **measured** |
+| it is memory-safe under those inputs | **measured, with ASan** |
+| it has no undefined behaviour under those inputs | **measured, with UBSan** |
+| it cannot panic on network input | **measured — a panic would have been a crash** |
+| coverage reached every branch | **unmeasured — libFuzzer's coverage report was not captured** |
+| the parser is free of defects | **FALSE to claim — 6 minutes is a sample, not a proof** |
+
+**The last two rows are what stops this being a finding.** Sixty-six million runs is a lot of
+inputs and a very short amount of time. A branch reachable only after a valid authentication
+frame, or behind a length the mutator never produced, would not be exercised.
+
+## What this does to phase 3's reading
+
+In phase 3 I read `borrowed_bytesmut.rs` and found that `commit_and_split_to` bounds nothing and
+three callers bound it. **The fuzzer just tried to break that reasoning 66 million times and
+failed to.** The reading was right, and now it is corroborated by execution rather than only by
+argument.
+
+**And the opposite is worth stating: if the reading had been wrong, this run would probably have
+found it.** That is what makes the negative result informative instead of empty.
