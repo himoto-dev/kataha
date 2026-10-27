@@ -304,3 +304,4 @@ _prov.py
 _scope.py
 ipc_srv.cpp
 _logaudit/
+_logchk.py
