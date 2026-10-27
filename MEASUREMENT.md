@@ -12900,3 +12900,76 @@ pattern 5   ok      ok(*)    ok
 ```
 
 **Fifteen cells, five findings, everything else measured and recorded.**
+
+## Round 90: the PowerShell lead dies on a type, and the rescan is complete
+
+**Refutation condition: "if the value reaches the process as a separate argument with no shell, this lead is
+dead."** → **it reaches PowerShell as a script string, and the type still closes it.**
+
+```rust
+// client/src/platform/windows/dns_manager.rs:20-28
+fn add_nrpt_rule(dns_server: IpAddr) -> Result<(), DnsManagerError> {
+    let server = format!("'{dns_server}'");
+    let cmd = format!("Add-DnsClientNrptRule ... -NameServers {server}");
+    Command::new("powershell").args(["-NoProfile", "-Command", &cmd]).output()
+```
+
+**PowerShell does evaluate that string, so interpolation would be security-relevant** — but the parameter is
+`IpAddr`, and `config.rs:138` declares `tun_dns_ip: Ipv4Addr`. **An IP type admits digits, dots and colons, not a
+quote, a space or an ampersand.** Nothing in this path can supply arbitrary text.
+
+**The lead is dead because of a type, which is the best reason a lead can die.** A `String` there would have
+been a command injection reachable from a server-assigned value.
+
+| claim | state |
+|---|---|
+| PowerShell receives the value inside a script string | **measured-true** |
+| a quote or `&` could be supplied through this path | **measured-false — `IpAddr` / `Ipv4Addr`** |
+| the command-injection lead survives | **measured-false** |
+
+---
+
+# Phase 7 — the rescan ledger
+
+## The matrix, all fifteen cells
+
+| pattern | kChat | kDrive | lightway |
+|---|---|---|---|
+| 1 tautological guard | the bridge is tautological — already finding 2 | 1,245 comparisons, **0 tautologies**, 0 host comparisons in the whole library | 0 on the traced paths |
+| 2 missing sibling | exhaustive: 6/3/5/36/22/20 sites, gap = finding 3 | 10 `canRun` overrides, 2 classes without — both dead | 0 of 10 handlers deviate |
+| 3 identity vs capability | finding 4's sources | 1 entry (`apitranslator` name-based ids), server-owned | 1 residue: client re-keys its session id unconditionally; DTLS-gated |
+| 4 dead-branch guard | 12 pairs, 1 candidate, negative — but produced finding 2's 12th claim | remote names skip the `..` branch the local tree has; root-folder check unreachable; 19 destructive consumers, 1 guarded | every validator runs where it is needed |
+| 5 concatenation | authority confusion real, no sink | **the fifth finding** | 93 hits, all wire buffers or config paths |
+
+## What the rescan produced
+
+```text
+new findings          1   kdrive-macos-remote-name-removeall, 7.4 high
+new hardening notes   7   19 scheme acceptance, 20 inverted predicate, 21 asymmetric normalisation,
+                          22 checksum channel, 23 stored path components, 24 session-mismatch split,
+                          25 reject separators at the parser
+findings strengthened 1   finding 2 gained its 12th claim (no scheme validation at all)
+measured negatives    6   listed in the matrix above, each with its counts
+premises of mine that the scan refuted   5
+```
+
+## The five corrections I owe this record
+
+1. **"Six inverted `isInternalURL` sites"** — there is one, and the predicate is order-invariant in 568 of 576
+   combinations.
+2. **"`isValidFileName` / `isValidSyncDir` / `checkIfPathIsInsideDir`"** — none of the three exists at HEAD. I named
+   functions from the shape of the problem.
+3. **"The remote traversal has no `.`/`..` branch"** — it does, one call deeper, in `checkReservedNames`.
+4. **"PICH's blacklisting feeds the delete"** — PICH writes a *temporary* blacklist and the propagator reads the
+   *persistent* one, and startup propagation runs first.
+5. **"The observer calls the tmp probe at :635/:644/:696/:1024"** — the calls are at `:1349`/`:1352`, inside
+   `checkForUnsupportedCharacters`.
+
+**Five false premises in one scan, every one caught by a delegation that read the code instead of agreeing with the
+brief.** The one finding that survived is the one whose every link was quoted before it was claimed.
+
+## What the patterns are worth, measured
+
+**Fifteen cells: one finding, seven notes, six counted negatives, five corrections.** A pattern that produces a
+finding one time in fifteen is still worth running fifteen times — **because the fourteen other cells now carry a
+number instead of an impression.**
