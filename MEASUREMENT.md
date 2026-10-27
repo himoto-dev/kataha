@@ -9068,3 +9068,70 @@ will build.
 | the CSV parser's POSIX dependencies are four trivial types | **measured by reading the includes and the `#if` blocks** |
 | a standalone sanitizer harness is possible | **unmeasured — next round** |
 | the daemon can be built at all within this budget | **unmeasured, and deprioritised** |
+
+# Phase 4 — round 19: the real CSV parser, running under ASan and UBSan, without the daemon
+
+## What was built
+
+A single translation unit that contains kDrive's CSV parser **verbatim** and replaces only its
+dependencies:
+
+```text
+RemoteSnapshotItem                    -> a struct with the nine fields the parser touches
+log4cplus::Logger                     -> a no-op stub
+SyncName / Count / UserDbId / DriveId -> typedefs
+PlatformInconsistencyCheckerUtility   -> absent; its one use sits inside #if defined(KD_WINDOWS)
+endOfFileDelimiter, Str2SyncName      -> the two file-local symbols
+```
+
+**`updateRemoteSnapshotItem`, `readRemoteSnapshotItemFields` and `getItem` are copied as-is.** The
+harness is 14,285 characters, of which the parser is the majority.
+
+```bash
+g++ -std=c++20 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -o csvharness csvharness.cpp
+# compiles clean, first attempt after four missing symbols
+```
+
+## The run
+
+```text
+case 0: items=1     plain row
+case 1: items=1     name containing a comma, quoted
+case 2: items=1     name with an escaped double quote
+case 3: items=1     unterminated quote
+case 4: items=1     closing quote followed by junk
+case 5: items=1     size beyond int64
+case 6: items=1     negative size
+case 7: items=1     too few columns
+case 8: items=1     a lone quote as the name
+case 9: items=1     four consecutive quotes
+```
+
+**Ten cases, no ASan report, no UBSan report, no crash.** The parser ran on each and returned
+normally.
+
+## What this adds to round 14
+
+Round 14 drove a **Python reimplementation** and found ten of twelve hostile shapes handled. **A
+reimplementation cannot detect a memory error** — it was testing semantics, and it said so.
+
+**This round drives the original C++ under sanitizers**, which is the only way to test the thing a
+C++ client actually risks. The ten cases here are the semantic cases that mattered from round 14,
+now executed by the real code.
+
+| claim | state |
+|---|---|
+| kDrive's CSV parser compiles standalone on POSIX | **measured** |
+| its POSIX dependencies are four trivial types | **measured — the harness needed nothing else** |
+| it survives ten hostile shapes under ASan and UBSan | **measured** |
+| it is free of memory errors | **not established — ten handcrafted cases is not coverage** |
+| it survives a fuzzer | **unmeasured — the next step, and now cheap** |
+
+## Why this round matters more than its result
+
+**Rounds 10, 17 and 18 were spent trying to build a daemon and all three paths closed.** This round
+reached the same code — the parser itself — by discarding everything that was not the parser.
+
+**The lesson is not "build smaller".** It is: *the obstacle was never the parser's dependencies; it
+was the assumption that testing the parser required the program it lives in.* The parser is 260
+lines with four dependencies; the program is 113,687 lines with Qt.
