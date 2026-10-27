@@ -6044,3 +6044,66 @@ reading it again after assuming twice.
 
 **The lesson is the one this project keeps relearning: the obstacle was in the configuration, and
 I was looking in the code.**
+
+# Phase 2 — round 23: round 21's central claim was wrong, and here is the count
+
+## What round 21 said
+
+> "Two hundred rounds in, this project can verify that the system accepts what it should accept.
+> It still cannot test that the system rejects what it should reject, and for a voting system
+> that is the half that decides whether a proof means anything."
+
+**That was wrong.** It was wrong because I did not have the harness running, and I let a fact
+about the *published vectors* stand in for a fact about the *test suite*.
+
+## The count
+
+```text
+test files in internal/zeroknowledgeproofs        4
+test methods                                     73   (79 @Test annotations, 6 parameterised)
+methods containing assertThrows / assertFalse    55   = 75%
+assertThrows occurrences                         91
+assertFalse / .isFalse() occurrences              16
+```
+
+**Three quarters of the zero-knowledge test methods assert a rejection.** Named examples:
+
+```text
+verifyDecryptionWithCiphertextFromDifferentGroup
+verifyDecryptionWithPublicKeyFromDifferentGroup
+verifyDecryptionWithDecryptionProofFromDifferentGroup
+verifyDecryptionWithOtherCiphertext
+verifyDecryptionWithOtherPublicKey
+verifyDecryptionWithOtherMessage
+verifyDecryptionWithTooShortDecryptionProofZ
+genDecryptionProofWithMessageNotFromCiphertext
+invalidProofReturnsFalse
+wrongSizePreImage   wrongSizeCiphertexts   wrongSizeRandomness
+```
+
+`verifyDecryptionWithOtherCiphertext`, `WithOtherPublicKey`, `WithOtherMessage` are precisely
+the tests that catch a verifier which accepts anything: **change one input, require `false`.**
+
+## And they all pass
+
+```text
+internal.zeroknowledgeproofs   110 tests   110 successful   0 failed
+```
+
+## The corrected position
+
+| claim | round 21 | now |
+|---|---|---|
+| published conformance vectors are all positive | true | **true** |
+| **the test suite has no rejection tests** | **asserted** | **FALSE — 55 of 73 do** |
+| rejection is untestable here | asserted | **FALSE — tested and passing** |
+| the library rejects altered ciphertext, key, message and proof | unmeasured | **measured, passing** |
+
+## What the mistake was
+
+I conflated two populations: **the JSON conformance vectors**, which are 16 positive cases, and
+**the JUnit suite**, which is 110 tests, 75% of them negative. I measured the first, could not
+run the second, and reported the second's weakness as though it followed from the first's.
+
+**That is the same error as reading a subset as a population — the one this project has
+catalogued more than any other.** It took eight rounds and one environment variable to see it.

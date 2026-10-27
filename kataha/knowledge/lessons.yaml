@@ -270,3 +270,11 @@ lessons:
     guard: tests/unit/test_exclusions.py
     recurrence: 1
     absorbed: true
+  - id: a-population-you-cannot-run-is-not-a-population-you-measured
+    name: 動かせない集団は、測った集団ではない
+    read: JSON適合性ベクタ16件（すべて正例）を測り、動かせなかったJUnitスイート110件について『拒否は試せていない』と結論すること
+    meant: 実際には73メソッドのうち55（75%）が拒否を検証し、すべて通っていた。R21で『このプロジェクトは拒否を試せない』と書いたが、それは測定不能ではなく、単にハーネスが起動していなかっただけだった
+    countermeasure: 測れなかった集団について語るときは、その集団を測った集団と混同しない。『測れない』と書く前に、起動していないだけではないか確かめる
+    guard: tests/unit/test_evoting_ref.py
+    recurrence: 1
+    absorbed: true
