@@ -320,9 +320,9 @@ lessons:
     absorbed: true
   - id: a-count-needs-its-denominator
     name: 数には分母を添える
-    read: 12件のプログラム詳細取得が全て例外で失敗していたのに、except: continue のせいで「GitHubスコープを持つプログラムは0件」と出力したこと（第5期ラウンド41）
+    read: 12件のプログラム詳細取得が全て例外で失敗していたのに、例外を握りつぶす continue のせいで「GitHubスコープを持つプログラムは0件」と出力したこと（第5期ラウンド41）
     meant: 「該当なし」と「全滅」が同じ出力になった。実際は12件中0件が応答し、12件が失敗していた
-    countermeasure: 例外を握りつぶすループでは、必ず失敗件数を別カウンタで数え、率には分母（試行数・応答数・失敗数）を併記する。except: continue の後でカウントを増やさない
+    countermeasure: 例外を握りつぶすループでは、必ず失敗件数を別カウンタで数え、率には分母（試行数・応答数・失敗数）を併記する。例外を捨てる分岐ではカウントを必ず増やす
     guard: tests/unit/test_webaudit.py
     recurrence: 3
     absorbed: true

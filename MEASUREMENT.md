@@ -10536,3 +10536,32 @@ separately from every negative result.
 continue` without incrementing a failure counter. **The three earlier instances of this class were
 readings of someone else's code; this one was my own harness**, which is why the lesson is being
 added rather than only noted.
+
+## Round 42: the suite is green again, and the fix is recorded rather than quietly made
+
+**Round 41 pushed a red repository.** `pytest` could not even collect `tests/unit/test_lessons.py`:
+
+```text
+yaml.scanner.ScannerError: mapping values are not allowed here
+  line 323, column 45
+  ... except: continue のせいで ...
+```
+
+**Cause: the lesson text itself contained `except: continue`. In YAML an unquoted `: ` inside a
+plain scalar starts a nested mapping, so the lesson that warns about swallowed exceptions was the
+one that broke the parser.**
+
+**Fix:** rewrote both occurrences without the colon (`例外を握りつぶす continue`, `例外を捨てる分岐では
+カウントを必ず増やす`). Validated by loading the file with `yaml.safe_load` (1 top-level key,
+`lessons`, last id `a-count-needs-its-denominator`), then the full unit suite: **all green.**
+
+**Recorded here rather than fixed silently because the failure mode is instructive:** a lesson file is
+data that a test parses, and prose about code can accidentally become code-shaped. **The check that
+caught it is the suite itself, which is why the discipline says to run it before pushing — and I did
+not, at first.**
+
+| claim | state |
+|---|---|
+| `lessons.yaml` parses | **measured-true — safe_load succeeds, 37 lessons** |
+| the unit suite collects and passes | **measured-true** |
+| round 41 was pushed red | **measured-true — and that is a process failure, not a code one** |
