@@ -7220,3 +7220,76 @@ ExpressVPN itself configures the key, which I cannot see.
 | 3 | no bound on fragment reassembly | the programme forbids DoS testing |
 | 5 | auth state machine | sound — no bypass |
 | 6 | weak password hashing / JWT claims | **documented reference implementation; no observable impact** |
+
+# Phase 3 — round 7: the core library's only unsafe block is correct, and the rest is out of core
+
+## Precondition, counted — the whole repository, not a sample
+
+```text
+unsafe occurrences outside test code, by crate:
+  lightway-core            1     gso.rs:76
+  lightway-boring         11     OpenSSL FFI (session, context, debug)
+  lightway-app-utils      55     cmsg/iovec, iouring, tun, Windows IP helper, macos DNS
+  lightway-client         20     Windows event/IP, macos DNS, batch receive
+  lightway-server         12     UDP batch receive, send queue, SockAddr
+  lightway-expresslane     0
+```
+
+**The library that ExpressVPN's clients actually link is `lightway-core`, and it contains exactly
+one `unsafe` block.** Everything else is platform glue in the application crates.
+
+## The block
+
+```rust
+pub fn from_bytes(buf: &[u8]) -> std::io::Result<&Self> {
+    if buf.len() < VIRTIO_NET_HDR_LEN {
+        return Err(std::io::Error::new(InvalidInput, "buffer too short for VirtioNetHdr"));
+    }
+    let ptr = buf.as_ptr();
+    if ptr.align_offset(std::mem::align_of::<VirtioNetHdr>()) != 0 {
+        return Err(std::io::Error::new(InvalidInput, "buffer not aligned for VirtioNetHdr"));
+    }
+    // SAFETY: We verified length and alignment. VirtioNetHdr is repr(C)
+    // with no padding, and the returned lifetime is tied to `buf`.
+    unsafe { Ok(&*(ptr as *const VirtioNetHdr)) }
+}
+```
+
+| requirement for the cast to be sound | satisfied |
+|---|---|
+| `buf` at least `VIRTIO_NET_HDR_LEN` bytes | checked, returns `Err` |
+| `buf` aligned for `VirtioNetHdr` | checked with `align_offset`, returns `Err` |
+| no padding in the target type | documented — `repr(C)`, no padding |
+| returned reference cannot outlive the buffer | **elided lifetime ties `&Self` to `&[u8]`** |
+| the SAFETY comment is accurate | **yes — it names exactly the two checks performed** |
+
+**There is nothing to report here.** The checks are the two that the cast requires, and the
+lifetime is enforced by the signature rather than by a comment.
+
+## What the count itself establishes
+
+**39,391 lines, one `unsafe` in the linked library.** The remaining 98 `unsafe` occurrences are in
+crates that wrap C APIs where `unsafe` is unavoidable, and they are not what ExpressVPN ships to
+users as the protocol implementation.
+
+| claim | state |
+|---|---|
+| `lightway-core` has exactly one `unsafe` block | **measured — repo-wide grep** |
+| that block validates length and alignment | **measured** |
+| its SAFETY comment matches the code | **measured** |
+| the other 98 `unsafe` sites are sound | **unmeasured — 98 sites across 5 crates** |
+| memory safety is not a productive direction here | **partly measured — core is clean; app crates are not read** |
+
+## Four leads, four closed
+
+| round | lead | closed by |
+|---|---|---|
+| 3 | no bound on fragment reassembly | the programme forbids DoS testing |
+| 5 | auth state machine | sound — no bypass |
+| 6 | weak password hashing / JWT claims | documented reference implementation |
+| 7 | `unsafe` in the core library | **one block, and it is correct** |
+
+**The pattern is now clear and worth stating plainly: this is a small, carefully written library**
+**whose defensive decisions are visible in the code and whose limitations are documented in the
+README.** Finding a defect in it will not come from looking for missing checks in the obvious
+places, because the obvious places have them.
