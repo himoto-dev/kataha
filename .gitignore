@@ -109,3 +109,13 @@ _vm.py
 _vmkey.py
 _vmsudo.py
 _labtest.py
+
+_tool_subagent_*.md
+_msp.txt
+_tool_subagent_index.js
+_subagent_readme.md
+_asar*.py
+_ex*.py
+_models.json
+_models.py
+_keytest.py
