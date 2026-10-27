@@ -12620,3 +12620,48 @@ own comment names the threat: *"A corruption of ParmsDb can lead to unwanted del
 | the root-folder rejection in `validateLocalFolderForNewSync` is reachable | **measured-false — always called with Advanced** |
 | a hostile remote name actually reaches a delete | **unmeasured — two agents are tracing it now** |
 | this is an executed PoC | **false — the repo cannot be built; it is a structural chain** |
+
+## Round 85: the predicted gap is partly false — the remote tree does reject `.` and `..`
+
+**Refutation condition: "if some function rejects `.` and `..` for remote names before storage, this lead is
+dead and that function must be quoted."** → **it exists, and it is quoted:**
+
+```text
+PlatformInconsistencyCheckerUtility::checkReservedNames   utility.cpp:191-194
+    returns true for an exact '.' or '..'
+checkRemoteTree -> checkIfPathAndNameAreValid -> checkReservedNames
+forbidden character table includes '/' on every platform ('\' too on Windows)
+```
+
+**So the previous round's sentence — "the remote traversal has no `.`/`..` branch" — is wrong as a blanket
+statement.** The branch is not in the traversal; it is one call deeper, in the reserved-name table.
+**I wrote the gap from the shape of the traversal and missed the callee. That is the third time in this rescan
+that naming a function by intuition produced a false premise**, and the correction is worth more than the claim.
+
+## What survives the correction
+
+**The validator is conditional on `pathChanged`:**
+
+```text
+checkRemoteTree         validates only nodes whose path changed
+checkLocalTree          has NO dot check at all - only too-long and only-spaces
+the parser              constructs a SyncName and stores it; the JSON parser normalises Unicode only
+SyncName                no intrinsic validation
+```
+
+**So two statements are true and one is not:**
+
+| statement | state |
+|---|---|
+| an exact `.` or `..` remote name is blacklisted | **measured-true — `checkReservedNames`** |
+| a remote name containing `/` is blacklisted | **measured-true — the forbidden-char table** |
+| every remote name passes that validator before storage | **measured-false — only `pathChanged` nodes** |
+| names can exist in the parser or the live snapshot before validation | **measured-true** |
+| the local tree gets the same dot check | **measured-false — it does not** |
+
+**So the lead is not dead and it is not a finding. It is a question about ordering**: can a name reach the
+database, and then a delete job, without passing the `pathChanged` gate? **That trace is running.**
+
+**And one asymmetry stands regardless of the trace:** `checkLocalTree` never checks for dot components, while
+`checkRemoteTree` does. **If a local scan ever produces a `..` component — from a symlink, a mount, or a
+crafted directory entry — nothing in the local path rejects it.**
