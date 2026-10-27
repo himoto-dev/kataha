@@ -4733,3 +4733,66 @@ def hosts_for_sweep(hosts):
 VFS and EZVIZ now match by host fragment (`vfsglobal`, `vfsevisa`, `ezviz`, `ys7.com`,
 `ezvizlife`), and `filter_excluded` checks the `scope` value as well as the programme name.
 **A hostname-only sweep can now obey without knowing which programme it came from.**
+
+# Phase 2 — round 3: 108 public .env files, two candidates, both placeholders
+
+Direction C, public code hosting. The GitHub account carries `repo` and `read:org`.
+
+## Preconditions counted
+
+```text
+paying programmes            54
+GitHub orgs identified       34   (31 distinct)
+public repos across them     large: Tencent 308, OVH 179, Infomaniak 169, Outscale 82
+.env-shaped files found     108
+files fetched and scanned   108
+```
+
+## The measurement
+
+```text
+files with secret candidates   2
+candidates that are real       0
+```
+
+Both refuted by reading the line:
+
+```text
+Infomaniak/design-system/.env.example
+  GITHUB_TOKEN="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+MediaMarktSaturn/technolinator/docs/docker-compose/sample.env
+  QUARKUS_GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\###########\n..."
+```
+
+**Both match the shape perfectly and contain no credential.** One hundred and eight files,
+two matches, a hundred per cent false positive rate on this population.
+
+## The instrument gap that produced it
+
+`scan_secrets` matches a shape and never asked whether the value was a stand-in. `ghp_` followed
+by thirty-six characters is a GitHub token shape; thirty-six `x` characters are not a token.
+
+Added:
+
+```python
+def looks_like_placeholder(raw: str) -> bool:
+    # filler words, then any run of six or more identical characters
+```
+
+Five tests, including one that a real key — `AIzaSy...` — must survive. **The guard is not wired
+into `scan_secrets` yet**; it exists and is tested, and until it is called it has the same
+status as the exclusion module had in round 147: present, and not enforcing anything.
+
+## What direction C establishes
+
+| claim | state |
+|---|---|
+| 108 .env-shaped files are published by these orgs | measured |
+| none of them contains a live credential | measured, 108 of 108 read |
+| no .env file exists outside the filename patterns searched | **unmeasured** |
+| secrets live in source files rather than .env | **unmeasured** |
+
+**The last two matter.** This round searched `filename:.env`, which is one pattern. Credentials
+in `config.py`, `docker-compose.yml`, or a test fixture were not looked for, and the population
+that would contain them is every file in 1,000+ public repositories.

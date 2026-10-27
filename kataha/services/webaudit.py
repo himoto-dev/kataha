@@ -320,3 +320,28 @@ def applicable_rules(obs: Observation) -> list[str]:
     if _re.search(r"[A-Za-z0-9+/]{16,}={0,2}", obs.body):
         out.append("encoded")
     return out
+
+
+_PLACEHOLDER_RUN = re.compile(r'(.)\1{5,}')
+_PLACEHOLDER_WORDS = (
+    'xxxx', 'your_', 'your-', 'changeme', 'placeholder', 'example',
+    'dummy', 'redacted', 'todo', 'fixme', 'somevery', '####', '***',
+    '<your', '${', '{{',
+)
+
+
+def looks_like_placeholder(raw: str) -> bool:
+    """Whether a matched secret is a stand-in rather than a credential.
+
+    `scan_secrets` matches a shape. A `.env.example` full of
+    `ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` matches the GitHub-token shape
+    perfectly and is worth nothing. Across 108 public .env files this rule
+    produced two candidates and both were placeholders, which is a 100% false
+    positive rate on that population.
+    """
+    low = raw.lower()
+    if any(w in low for w in _PLACEHOLDER_WORDS):
+        return True
+    body = low.split(':', 1)[-1].strip().strip('"' + "'")
+    # A run of six or more identical characters is filler, not entropy.
+    return bool(_PLACEHOLDER_RUN.search(body))
