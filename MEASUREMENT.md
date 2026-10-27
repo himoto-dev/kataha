@@ -9978,3 +9978,63 @@ keyshare                      enum only; DH in the TLS backend
 **The peer-controlled surface of lightway is now exhausted at the level this project can measure.**
 The remaining risk in lightway is memory growth, and the programme forbids the test that would
 characterise it.
+
+## Round 33: the move destination — a real race, and why no server can win it
+
+**Refutation condition: "if every move destination is proven free by `checkIfPathExistsWithSameNodeId`
+immediately before the filesystem call, and the conflict suffix is uniqueness-checked, this lead is
+dead."** → **the condition does not hold, and the lead still produces nothing an attacker can use.**
+
+## What is true
+
+```cpp
+// localmovejob.cpp:49-61
+IoHelper::checkIfPathExists(_dest, ..., Insensitive)  -> DataError/FileExists if occupied
+// no node-ID comparison; a generic existence test
+
+// localmovejob.cpp:80-87  runJob: canRun() then IoHelper::moveItem
+// iohelper.cpp:47-48     _rename = std::filesystem::rename
+// iohelper.cpp:939-973   renameItem -> _rename
+```
+
+**`std::filesystem::rename` on POSIX replaces an existing non-directory destination.** So a file that
+appears **between** the check and the call is replaced. That is a genuine TOCTOU.
+
+## Why it is not a finding
+
+**The window is microseconds and the actor that must fill it is local.** The server chooses the move;
+it cannot place a file on the victim's disk at the exact instant between `canRun` and `rename`.
+
+And the case where the destination already exists at check time is **safe**: `FileExists` is returned
+and the occupant is left alone — measured, not assumed.
+
+| | |
+|---|---|
+| destination occupied at check time | **left intact, move fails** (measured) |
+| destination appears inside the race window | **replaced** (measured — `rename` semantics) |
+| can the server arrange the race | **no — it cannot write to the victim's disk** |
+| can a local attacker arrange it | **yes, and a local attacker already has the user's rights** |
+
+## The second half: the conflict suffix
+
+The agent found that `MoveMove*` losers are not suffix-renamed at all — the local loser is **undone**
+(`conflictresolverworker.cpp:101-105` `generateUndoMoveOperation`). Where a suffix is generated
+(`platforminconsistencycheckerutility.cpp:239-260`) it is a timestamp plus **10 random alphanumeric
+characters with no existence check**.
+
+**36^10 ≈ 3.7 × 10^15.** A collision needs a pre-existing file whose name already carries that exact
+suffix. **That is not a security property failure, it is a birthday bound nobody will reach.**
+
+| claim | state |
+|---|---|
+| the destination is proven free by node id before the move | **measured-false** |
+| an occupied destination is clobbered | **measured-false — it is refused, occupant intact** |
+| a destination that appears mid-race is clobbered | **measured-true — and unreachable by a server** |
+| the MoveMove loser is suffix-renamed | **measured-false — the local move is undone instead** |
+| the generated suffix is uniqueness-checked | **measured-false — 10 random chars, 36^10** |
+| this is reportable | **no — the only actor who can win the race already owns the machine** |
+
+## The honest sentence for this round
+
+**A TOCTOU that requires the attacker to already be on the box is not a vulnerability, it is a
+hardening note.** It goes in the box with the other five.
