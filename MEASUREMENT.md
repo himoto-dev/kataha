@@ -11271,3 +11271,58 @@ The 41-method `desktopAPI` surface reaches no filesystem, no shell and no downlo
 **One honest note: the configuration provisioning path at `serverManager.ts:224-250` was not assessed for a
 URL scheme or host allowlist.** That is where a server URL actually comes from, and it is the only
 remaining route into the `kmeetCallWindow` sink.
+
+## Round 58: a THIRD finding, and it is a different kind of harm
+
+**Refutation condition: "dead only if the handler rejected every sender that is not the calls widget, or
+returned no thumbnails."** → **neither holds. It returns thumbnails, and it never asks who the widget is.**
+
+## The check, and what it checks
+
+```ts
+// callsWidgetWindow.ts:70   registered once, globally, in the singleton constructor
+ipcMain.handle(GET_DESKTOP_SOURCES, this.handleGetDesktopSources);
+
+// :413-422
+if (this.mainView && event.sender.id !== this.mainView.webContentsId) { throw ... }
+const view = ViewManager.getViewByWebContentsId(event.sender.id);
+if (!view) { throw ... }
+```
+
+**It verifies which *view* asks, never which *document*.** And `isCallsWidget` — the helper that would
+have been right — is used at `:372`, `:505`, `:551`, `:575` and **not here**. The comment says why:
+*"Otherwise we want to allow for other plugins to ask for screen sharing sources."*
+
+**The permission gate repeats the mistake one level deeper:** `:441` passes
+`requestingUrl: view.view.server.url.toString()` — the **server's** URL, never `event.sender.getURL()` —
+and `permissionsManager.ts:216` short-circuits to true once a global `commons.screenShare.allowed` flag
+is stored.
+
+## Why this one matters more than the two token findings
+
+```text
+callsWidgetWindow.ts:462-468   {id, name, thumbnailURL: source.thumbnail.toDataURL()}
+                               base64 PNG of EVERY screen and EVERY window,
+                               at a resolution the caller supplies via opts.thumbnailSize
+```
+
+**The two recorded findings read a token. This one reads the user's screen.** And it composes with them:
+the foreign page that the token findings put inside the server view is exactly the sender this handler
+accepts, because it *is* `mainView.webContentsId`.
+
+**The irony is measurable:** the genuine calls widget is *rejected* (it is a BrowserWindow with no view,
+so `:421` throws), while the foreign page the app should fear is *accepted*.
+
+| claim | state |
+|---|---|
+| the handler is registered globally, not scoped to the widget | **measured-true — :70** |
+| it checks the sender against the server view, not the widget | **measured-true — :415** |
+| a sender must additionally resolve to a server view | **measured-true — :419-422** |
+| the real calls widget is rejected | **measured-true — no view, throws at :421** |
+| a page inside the server view passes whatever its origin | **measured-true** |
+| the permission gate can tell a foreign document from the server | **measured-false — :441 uses the server URL** |
+| thumbnails of every screen and window are returned | **measured-true — :462-468** |
+| a runtime capture was performed | **false — source-level only, and declared** |
+
+**Finding 3 into the stock: `kchat-desktop-sources-screen-capture`, CVSS 6.5 medium, 7 claims.
+Three findings now, none of them the same defect twice.**
