@@ -10805,3 +10805,41 @@ applied to the harness and observed to block the leak.
 and measuring it means sending traffic to Infomaniak, which this project does not do. **The client-side
 defect — no origin check on navigation, no `will-redirect` guard at all — is measured independently of
 that question.**
+
+## Round 48: the submission document, and why the pipeline still says "no target"
+
+**`pipeline.TARGETS` contains exactly two destinations: `github-advisory` and `intigriti`.**
+Infomaniak files on **YesWeHack**, whose report form this project has never observed.
+
+**I did not invent one.** A `Target` exists to state "the exact text for each field with its length
+against the target's limit", and a fabricated field list would carry the authority of a generated
+artefact while describing a form nobody has seen — the precise failure the packet module was written
+to prevent.
+
+**So the deliverable is a paste-ready document instead:**
+`kataha/knowledge/submissions/kchat-view-foreign-origin-token.md` — title, severity, CWE, summary,
+reproduction, impact, verified remediation, and an explicit `What is NOT established` section.
+
+## Announced
+
+```text
+announce('finding', 'kChat: foreign-origin page reads the session token (6.5, lab-reproduced)', ...)
+-> 204
+```
+
+**Policy says finding/submitted/correction are announceable, and this is the first `finding` this
+project has had in 48 rounds.**
+
+## Where the finding stands
+
+| criterion | state |
+|---|---|
+| 1 attacker controls the input | **conditional** — any route from the trusted origin to an attacker origin suffices; open redirect unmeasured |
+| 2 reproduced in the lab | **measured-true**, two independent paths, with a negative control |
+| 3 impact | **measured-true** — session token disclosure |
+| 4 in scope | **measured-true** — desktop-kChat |
+| 5 scored by cvss.py | **measured-true — 6.5** |
+| remediation verified | **measured-true** — preventDefault on will-redirect blocks it |
+
+**Four of five criteria are met outright. The fifth is the one I cannot measure without sending
+traffic to Infomaniak, and I have said so in the document rather than papering over it.**
