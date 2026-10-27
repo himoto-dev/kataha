@@ -6981,3 +6981,64 @@ The difference matters. A missing bound is a *precondition* for a memory-exhaust
 it is exploitable depends on three things I have not measured: the real per-fragment cost, whether
 `lightway-server` caps concurrent connections, and whether an authenticated peer is inside
 ExpressVPN's threat model for this programme. **Any of the three could close it.**
+
+# Phase 3 — round 4: the fragment-map lead is closed by the programme's own rules
+
+## The refutation condition, written before the measurement
+
+> "if `lightway-server` bounds connections or memory, the lead closes"
+
+**It closed for a different and better reason.**
+
+## The rule
+
+From the ExpressVPN programme rules, 12,555 characters:
+
+> **"Denial of service (DoS) attacks on ExpressVPN applications, servers, networks or
+> infrastructure are strictly forbidden."**
+
+> "Avoid tests that could cause degradation or interruption of our services."
+
+> "Do not use automated scanners or tools that generate large amount of network traffic."
+
+## What that does to the lead
+
+| what I have | what I cannot get |
+|---|---|
+| a measured absence of any per-packet fragment bound | **reachability** — testing it is forbidden |
+| a measured absence of a reassembled-packet size check | **impact** — cannot observe memory growth |
+| an 8192-slot offset space | **severity** — cannot score what I cannot measure |
+
+**A DoS finding I am forbidden to validate is a finding I cannot report responsibly.**
+Submitting "this might exhaust memory, I did not test it" would be the exact failure this
+project has catalogued: a claim whose `not_established` list is longer than its evidence.
+
+**The lead is closed, not abandoned.** It is recorded here as a code-level asymmetry — outbound
+packets are size-checked at `connection.rs:1427`, reassembled inbound packets are not — with no
+severity attached, because severity was never measured.
+
+## What this also rules out for the rest of the target
+
+**Every remaining idea in `lightway` must be non-DoS.** That eliminates most of what a VPN
+protocol offers: resource exhaustion, amplification, connection flooding, CPU burn. What remains:
+
+| surface | still available |
+|---|---|
+| `lightway-core` authentication / handshake logic | yes — a bypass is not a DoS |
+| `gso.rs` `unsafe` block | yes — memory safety is not a DoS |
+| `borrowed_bytesmut.rs` (35 parse ops) | yes — if a bug gives disclosure or corruption |
+| `lightway-boring`, `wolfssl-rs` crypto | yes — but inherited from upstream |
+| fragment reassembly | **no — closed this round** |
+
+## What the four rounds on this target have produced
+
+| round | measurement |
+|---|---|
+| 1 | 19 desktop-application scopes exist; Kiteworks has 4 |
+| 2 | Kiteworks pays $500 for a critical desktop bug; ExpressVPN is HIGH at $2,500 |
+| 3 | lightway's fragment map has no per-packet bound while the outbound path does |
+| 4 | **the programme forbids DoS testing, closing round 3's lead** |
+
+**No finding yet, and one hypothesis correctly killed by reading the rules rather than by
+testing.** That is the procedure working: step 1 says read the policy before touching the target,
+and the policy was what closed it.

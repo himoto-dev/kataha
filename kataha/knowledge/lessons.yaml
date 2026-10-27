@@ -286,3 +286,11 @@ lessons:
     guard: kataha/core/productmatch.py
     recurrence: 1
     absorbed: true
+  - id: a-bound-i-cannot-reach-is-not-a-vulnerability
+    name: 到達できない上限の欠如は、脆弱性ではない
+    read: lightway の fragment_map に断片数上限が無いことを見つけ、報告候補としかけたこと
+    meant: ExpressVPN のプログラム規則は DoS 試験を明示的に禁止している。到達性も影響も測れないため、重大度を付けられず、責任ある報告ができない
+    countermeasure: コード上の非対称を見つけたら、採点の前に脅威モデルと試験許可を確認する。測れないものは報告しない
+    guard: kataha/core/cvss.py
+    recurrence: 1
+    absorbed: true
