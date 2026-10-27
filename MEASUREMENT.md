@@ -11135,3 +11135,44 @@ and it is currently unreachable only because every modal happens to load local H
 
 **Hardening note 11: apply the origin check to the modal path too, before some modal starts loading a
 remote document.**
+
+## Round 55: preload inheritance in the popup is real, measured with a control, and origin-bounded
+
+**Refutation condition: the lead dies if the preload is re-evaluated per navigation, or every reusing URL is
+guaranteed same-origin.** → **neither holds, and the lead still yields no new cross-origin primitive.**
+
+The harness produced the one thing that settles it — **the same page in two windows**:
+
+```text
+CONTROL  fresh plugin window, no kmeet first  -> title PLUGIN-FRESH-NO-PRELOAD   (authManager undefined)
+OPEN     /kmeet/index.html   isKmeet=true     -> CREATE BrowserWindow id=3 preload=externalAPI.js
+OPEN     /plugins/plug1/     isPluginUrl=true -> REUSE id=3, no preload re-evaluation
+LOADED   id=3 title PLUGIN-FRESH-GOT:SECRET-TOKEN-REUSE-99
+         probe = {keys:['tokenRequest'], token:'SECRET-TOKEN-REUSE-99'}
+OPEN     http://localhost:4202/plugins/plug2/ -> DENY not a popup url (foreign host)
+```
+
+**Same bytes, two windows, two different security contexts.** That is the cleanest demonstration in this
+project that the preload is a property of the window, not of the document.
+
+## Why it is not a new finding
+
+```text
+url.ts:30-33  isInternalURL: if (targetURL.host !== currentURL.host) return false
+url.ts:52-58  isUrlType gates every predicate on isInternalURL
+```
+
+**Reuse is confined to the configured server's host:port**, so a plugin page that reuses the popup is
+content from the server — and the server already has the token. **The one gap left is that `host` is
+compared without `protocol`**: an `http://` page on the same host as an `https://` server would pass,
+which was not stood up and is unmeasured.
+
+| claim | state |
+|---|---|
+| the preload survives navigation of a reused window | **measured-true, with a matched control** |
+| a page that would get no preload gets `authManager` by reuse | **measured-true** |
+| a foreign host can reuse it | **measured-false — `isInternalURL`** |
+| scheme is compared | **measured-false — host only** |
+| an http page on an https server's host inherits it | **unmeasured** |
+
+**Hardening note 12: compare origin, not host.**
