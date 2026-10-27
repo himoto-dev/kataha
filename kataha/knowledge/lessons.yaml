@@ -310,3 +310,11 @@ lessons:
     guard: tests/unit/test_webaudit.py
     recurrence: 1
     absorbed: true
+  - id: enumerate-mechanisms-not-identifiers
+    name: 識別子ではなく機構を数える
+    read: peerCredentials/SO_PEERCRED/getuid/isTrusted/token/nonce を検索して0件だったことから「kDrive の GUI 間通信に認証は無い」と結論したこと（第5期ラウンド23）
+    meant: 実際には TLS_SERVER_USE + VERIFY_STRICT + クライアント証明書をCAとして登録しており、相互TLSで認証していた。検索した6つの識別子はどれもTLS認証では使われない
+    countermeasure: 「認証が無い」と書く前に、認証を実装しうる機構（TLS/mTLS、UNIX socket のパーミッション、ピア資格情報、トークン、鍵ファイル）を列挙し、それぞれについて確認する。識別子の不在は機構の不在ではない
+    guard: tests/unit/test_webaudit.py
+    recurrence: 2
+    absorbed: true
