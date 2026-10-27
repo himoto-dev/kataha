@@ -11779,3 +11779,65 @@ of that message exists in the codebase.**
 **Hardening note 16: build the path as a URL against a base (`new URL(path, serverURL)`) rather than by
 string concatenation.** Concatenation is one refactor away from a host escape, and this file already
 contains the pattern twice.
+
+## Round 70: the userinfo trick is real, the sink is absent, and the measurement strengthens finding 1
+
+**Refutation condition: "dead if `new URL(built).host` stays the server, or Electron refuses a userinfo URL."**
+→ **the host moves, and Electron accepts it.**
+
+Measured with the real kChat `url.ts` bundled, not a re-implementation:
+
+```text
+path '@127.0.0.1:4312/x'  ->  'http://127.0.0.1:4311@127.0.0.1:4312/x'
+                              {username:'127.0.0.1', password:'4311', host:'127.0.0.1:4312'}
+path '@/127.0.0.1:4312/x' ->  Invalid URL (empty authority)   <- the naive payload FAILS
+path '@evil.example/'     ->  host 'evil.example'             <- moves
+```
+
+**And Electron 33.4.11 does not normalise it:** `loadURL` resolved, the page landed on the attacker origin,
+**and the preload ran there with `ipcRenderer` reachable.**
+
+## What kChat does with it: nothing
+
+The built string is only a `lookupViewByURL` key (`serverManager.ts:118-143`). `isInternalURL` compares the
+host, the lookup misses, and the code falls back to `currentView.id` and sends a message. **The one `loadURL`
+sink (`MattermostWebContentsView.ts:195`) is fed from `view.url`/deep link, never from this string.**
+
+**So: a latent authority-confusion defect, not a reachable sink. Recorded as hardening note 17.**
+
+## The result that mattered more than the lead
+
+```text
+A  loadURL(userinfo URL)      -> will-navigate did NOT fire; only did-finish-load
+B  location.href (in-page)    -> will-navigate DID fire, not prevented
+```
+
+**`will-navigate` is not consulted for programmatic `loadURL`.** Finding 1 currently says the app's only
+origin control is a `will-navigate` handler that checks schemes. **This measurement says that control is also
+bypassed by `loadURL` — and `MattermostWebContentsView.load` (`:172-195`) is exactly a `loadURL` with no
+origin check.**
+
+**So finding 1 is stronger than when it was filed:** two independent ways past the single control, one
+measured here. It now carries 9 claims, all held.
+
+## Also checked and clean: the `kchat-desktop://` protocol handler
+
+```ts
+// initialize.ts:370-387 - the comment is followed by real code
+const pathToServe = path.join(app.getAppPath(), 'renderer', url.pathname);
+const relativePath = path.relative(app.getAppPath(), pathToServe);
+const isSafe = relativePath && !relativePath.startsWith('..') && !path.isAbsolute(relativePath);
+if (!isSafe) return new Response('bad', { status: 400 });
+```
+
+**That is the correct containment check, implemented rather than merely cited.** The lead I opened from a
+comment closed on the next screen of the same function.
+
+| claim | state |
+|---|---|
+| `@evil.example/` moves the host through concatenation | **measured-true** |
+| `@/host/` (naive payload) works | **measured-false — empty authority, Invalid URL** |
+| Electron accepts a userinfo URL and runs the preload on the moved origin | **measured-true** |
+| kChat hands that string to a load | **measured-false** |
+| `will-navigate` fires for programmatic `loadURL` | **measured-false — it does not** |
+| the `kchat-desktop://` handler contains path traversal | **measured-false — `isSafe` is implemented** |
