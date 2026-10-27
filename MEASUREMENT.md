@@ -11925,3 +11925,115 @@ view.** Answering it means sending traffic to Infomaniak, which this project doe
 
 **That is the boundary of what a hermetic audit can deliver, and the four reports state it in their own
 "What is NOT established" sections rather than at the end of a summary like this one.**
+
+# Phase 7 — the pattern-driven rescan
+
+## Round 72: the patterns run, and the first thing they prove is that they work
+
+### Pattern 2 (missing sibling) on kChat — the top hit is a finding already filed
+
+```text
+will-navigate          6 sites      will-redirect        3 sites
+setWindowOpenHandler   5 sites      ipcMain.handle      36 sites
+loadURL               22 sites      shell.openExternal 20 sites
+```
+
+**The single guard-presence gap in the whole enumeration:**
+
+```text
+callsWidgetWindow.ts:174   this.win    will-navigate yes, will-redirect NO
+callsWidgetWindow.ts:323   this.popOut will-navigate yes, will-redirect YES (unconditional preventDefault)
+```
+
+**That is finding 3** — already recorded, already measured end to end with the pop-out as its control.
+
+**A pattern whose best hit is a known finding is a validated pattern.** If it had produced nothing, I would
+not know whether the method was weak or the codebase was clean. Producing exactly the one gap that a month
+of work also found is the result I wanted: **it means the enumeration is complete.**
+
+### Pattern 4 (guard in a dead branch) on kChat — the clean form is absent, one live pair remains
+
+**The hypothesis was "a validator with zero call sites". Measured: that shape barely exists.** kChat imports
+its validators nearly everywhere. What it has instead is guards that are tautological or inverted.
+
+| site | guard present | holds against an attacker value |
+|---|---|---|
+| `kmeetCallWindow.ts:144` `openExternal` <- `getPopupTarget` | 3-protocol whitelist only | **unmeasured — the SDK is not on the lab** |
+| `serverManager.ts:162` `addServer` -> `MattermostServer.ts:30` | `parseURL` only; **`isValidURL` never on this path** | **measured-true gap — `ftp:`, `file:`, `javascript:` survive** |
+| `initialize.ts:380` `path.join` + `isSafe` `:382` | present | **holds — the pattern's own false positive, correctly identified** |
+| `webContentEvents.ts:140/147/153/160/259` `openExternal` | `isValidURI` `:104` + `is*Url` | present |
+| `viewManager.ts:710` `openExternal(server.url)` | upstream config gate | not attacker-controlled |
+| `app.ts:186` `loadURL` | origin check `:124` | holds |
+
+**Two live items, and one of them is a new question.**
+
+**`addServer` accepts any scheme** — and the `update-teams` path from finding 2 feeds it. So the "server URL"
+in finding 2 does not have to be `http://attacker/`; **it can be `file:` or `javascript:`.** That is a question
+for the next measurement, not a claim.
+
+**And a systematic inversion was found:** `isInternalURL(targetURL, currentURL)` is called at several sites as
+`isInternalURL(serverURL, parsedURL)` — the arguments swapped, so it answers *"is the server external"*. The
+first read concluded the net effect is fail-open to `shell.openExternal`, *"the safe direction"*. **That
+conclusion was one site's worth of reasoning applied to all of them**, so it is being re-checked site by site.
+
+| claim | state |
+|---|---|
+| pattern 2 enumerates every guard site in `src/main` | **measured-true — 6/3/5/36/22/20** |
+| pattern 2's top gap is a new finding | **false — it is finding 3** |
+| pattern 4's clean form exists widely | **false — validators are imported nearly everywhere** |
+| `addServer` accepts non-http schemes | **measured-true** |
+| the `is*Url` inversion denies where it should allow | **unmeasured — being checked** |
+
+## Round 73: `addServer` takes any scheme, and the SDK that would settle the last row is private
+
+### The scheme question is answered, and the answer is 'all of them'
+
+```text
+MattermostServer.ts:29-34   updateURL assigns parseURL(url)! and throws only if parsing fails
+url.ts:10-19                parseURL is new URL(...) in a try - syntax only
+url.ts:25                   isValidURL does the http(s) check and is NOT called on this path
+```
+
+**Measured: `file:`, `javascript:` and any custom scheme survive into the stored server URL.**
+
+**Downstream, both consumers were traced:**
+
+| consumer | what a `file:` server URL produces | what a `javascript:` one produces |
+|---|---|---|
+| `kmeetCallWindow.ts:213` script src | `file:///path/static/kmeet.js` — a **local file executed as a script in a `nodeIntegration:true` window** | `javascript:...static/kmeet.js` as a `script.src`; **Chromium does not evaluate `javascript:` in `src`** |
+| `viewManager.ts:710` `shell.openExternal` | the file URL handed to the OS handler, **after a user clicks the link** on a failed/incompatible-server page | same, platform-dependent outcome, unmeasured |
+
+**Why this is a hardening note and not a finding.** The `file:` script load needs the attacker to control a local
+file at a path of their choosing, and this project found no primitive that writes an attacker-chosen path —
+`token-refreshed` writes a **fixed** path. The `shell.openExternal` route needs a user click on a page that is
+already showing a failed server. **Neither is an autonomous impact, so it is recorded as note 19, not as stock.**
+
+**But it sharpens finding 2, which now states something stronger than before:** the injected server URL is
+**not validated at all**, not merely "not validated for host" — `isValidURL` exists at `url.ts:25`, does exactly
+the right check, and the path that installs a page-supplied server never calls it.
+
+### The one row that stays open, and why it stays open honestly
+
+```text
+package.json:177        "@infomaniak/jitsi-meet-electron-sdk": "^6.0.12"
+package-lock.json:3811  "resolved": "https://npm.pkg.github.com/download/@infomaniak/..."
+.npmrc                  //npm.pkg.github.com/:_authToken=${NPM_TOKEN}
+                        @infomaniak:registry=https://npm.pkg.github.com
+```
+
+**The SDK is on a private GitHub Packages registry and needs a token this project does not have.** The
+delegation ran `npm pack` and got E404, then stopped **without inferring the behaviour** — which is the
+correct outcome and the one the brief demanded.
+
+**So `kmeetCallWindow.ts:144` stays UNMEASURED.** The row is not closed and it is not guessed. The upstream
+`jitsi/jitsi-meet-electron` project is public and is being read next, **with the explicit caveat that an
+upstream read is not proof about the fork** — that distinction is written into the brief.
+
+| claim | state |
+|---|---|
+| `updateURL` accepts non-http(s) schemes | **measured-true** |
+| `isValidURL` is absent from the server-install path | **measured-true** |
+| a `file:` server URL yields a local-file script in a Node-enabled window | **measured-true at the string level** |
+| that script can be attacker-chosen | **measured-false — no primitive writes an attacker-chosen path** |
+| `getPopupTarget` constrains the URL | **unmeasured — private registry** |
+| an upstream read settles the fork | **no — stated as a caveat, not a proof** |

@@ -1,0 +1,807 @@
+﻿src\libsyncengine\db\dbnode.h:90: bool operator==(const DbNode &other) const {
+src\libsyncengine\db\dbnode.h:91: return _nodeId == other._nodeId && _parentNodeId == other._parentNodeId && _nodeIdLocal == other._nodeIdLocal &&
+src\libsyncengine\db\dbnode.h:92: _nodeIdRemote == other._nodeIdRemote && _created == other._created && _nameLocal == other._nameLocal &&
+src\libsyncengine\db\dbnode.h:93: _nameRemote == other._nameRemote && _checksum == other._checksum &&
+src\libsyncengine\db\dbnode.h:94: _lastModifiedLocal == other._lastModifiedLocal && _lastModifiedRemote == other._lastModifiedRemote &&
+src\libsyncengine\db\dbnode.h:95: _type == other._type && _size == other._size && _status == other._status && _syncing == other._syncing;
+src\libsyncengine\db\syncdb.cpp:332: if (_journalMode != "DELETE" && errId == SQLITE_IOERR && extendedErrorCode() == SQLITE_IOERR_SHMMAP) {
+src\libsyncengine\db\syncdb.cpp:472: if (dbFromVersionNumber == "3.4.0.0") {
+src\libsyncengine\db\syncdb.cpp:547: dbFromVersionNumber == "3.8.2") {
+src\libsyncengine\db\syncdb.cpp:697: if (dbNode.type() == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:754: if (fileStat.nodeType == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:844: constraintError = (errId == SQLITE_CONSTRAINT);
+src\libsyncengine\db\syncdb.cpp:896: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:920: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:945: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:986: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:1009: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:1162: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1167: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1254: if (side == ReplicaSide::Local) {
+src\libsyncengine\db\syncdb.cpp:1507: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_PARENTNODEID_AND_NAMELOCAL_REQUEST_ID
+src\libsyncengine\db\syncdb.cpp:1570: std::string queryId = (side == ReplicaSide::Local ? SELECT_NODE_BY_PARENTNODEID_AND_NAMELOCAL_REQUEST_ID
+src\libsyncengine\db\syncdb.cpp:1600: LOG_IF_FAIL(queryIsNullValue(SELECT_NODE_BY_PARENTNODEID_ROOT_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), isNull));
+src\libsyncengine\db\syncdb.cpp:1606: queryStringValue(SELECT_NODE_BY_PARENTNODEID_ROOT_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), idTmp));
+src\libsyncengine\db\syncdb.cpp:1621: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1626: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1644: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1649: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1665: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1670: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1695: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1700: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1725: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1730: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1744: << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=")
+src\libsyncengine\db\syncdb.cpp:1751: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_NODEID_LITE_ID, (side == ReplicaSide::Local ? 3 : 4), parentNodeid));
+src\libsyncengine\db\syncdb.cpp:1768: (side == ReplicaSide::Local ? SELECT_ANCESTORS_NODES_LOCAL_REQUEST_ID : SELECT_ANCESTORS_NODES_DRIVE_REQUEST_ID);
+src\libsyncengine\db\syncdb.cpp:1784: LOG_IF_FAIL(querySyncNameValue(requestId, side == ReplicaSide::Local ? 0 : 1, name));
+src\libsyncengine\db\syncdb.cpp:1805: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1810: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1817: id, side == ReplicaSide::Local ? SELECT_NODE_BY_REPLICAID_NAMELOCAL : SELECT_NODE_BY_REPLICAID_NAMEDRIVE, name));
+src\libsyncengine\db\syncdb.cpp:1827: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1832: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:1869: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_PARENTNODEID_ROOT_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), id));
+src\libsyncengine\db\syncdb.cpp:1898: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_PARENTNODEID_ROOT_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), id));
+src\libsyncengine\db\syncdb.cpp:1915: if (nodeId1 == nodeId2) {
+src\libsyncengine\db\syncdb.cpp:1921: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1926: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId2);
+src\libsyncengine\db\syncdb.cpp:1955: LOG_IF_FAIL(queryIsNullValue(SELECT_NODE_BY_NODEID_LITE_ID, (side == ReplicaSide::Local ? 3 : 4), nodeIdIsNull));
+src\libsyncengine\db\syncdb.cpp:1959: << (side == ReplicaSide::Local ? "Local" : "Drive")
+src\libsyncengine\db\syncdb.cpp:1965: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_NODEID_LITE_ID, (side == ReplicaSide::Local ? 3 : 4), nodeId));
+src\libsyncengine\db\syncdb.cpp:1966: if (nodeId == nodeId1) {
+src\libsyncengine\db\syncdb.cpp:1988: if (side == ReplicaSide::Unknown) {
+src\libsyncengine\db\syncdb.cpp:1989: LOG_ERROR(_logger, "Call to SyncDb::dbId with snapshot=='ReplicaSide::Unknown'");
+src\libsyncengine\db\syncdb.cpp:1993: std::string id = (side == ReplicaSide::Local ? SELECT_NODE_BY_NODEIDLOCAL_ID : SELECT_NODE_BY_NODEIDDRIVE_ID);
+src\libsyncengine\db\syncdb.cpp:1998: << id << (side == ReplicaSide::Local ? " - nodeIdLocal=" : " - nodeIdDrive=") << nodeId);
+src\libsyncengine\db\syncdb.cpp:2024: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_NODEID_LITE_ID, (side == ReplicaSide::Local ? 3 : 4), nodeId));
+src\libsyncengine\db\syncdb.cpp:2056: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:2154: if (numRowsAffected() == 1) {
+src\libsyncengine\db\syncdb.cpp:2242: queryIsNullValue(SELECT_NODE_BY_PARENTNODEID_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), nodeIdIsNull));
+src\libsyncengine\db\syncdb.cpp:2249: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_PARENTNODEID_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4),
+src\libsyncengine\db\syncdb.cpp:2255: if (static_cast<NodeType>(type) == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:2289: queryIsNullValue(SELECT_NODE_BY_PARENTNODEID_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4), nodeIdIsNull));
+src\libsyncengine\db\syncdb.cpp:2296: LOG_IF_FAIL(queryStringValue(SELECT_NODE_BY_PARENTNODEID_REQUEST_ID, (side == ReplicaSide::Local ? 3 : 4),
+src\libsyncengine\db\syncdb.cpp:2302: if (static_cast<NodeType>(type) == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:2494: if (static_cast<NodeType>(type) == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:2539: if (static_cast<NodeType>(type) == NodeType::Directory) {
+src\libsyncengine\db\syncdb.cpp:2700: const bool sameLocalEncodings = (nfcNormalizedName == nfdNormalizedName);
+src\libsyncengine\db\syncdb.cpp:2799: return (ioError == IoError::NoSuchFileOrDirectory) || (ioError == IoError::AccessDenied);
+src\libsyncengine\db\syncdb.cpp:2858: if (dbNodeId == rootDbNodeId) continue; // Skip root node
+src\libsyncengine\db\syncdbreadonlycache.cpp:34: const auto &nodeIdToDbNodeIdMap = side == ReplicaSide::Local ? _localNodeIdToDbNodeIdMap : _remoteNodeIdToDbNodeIdMap;
+src\libsyncengine\db\syncdbreadonlycache.cpp:36: if (dbNodeIdIt == nodeIdToDbNodeIdMap.end()) {
+src\libsyncengine\db\syncdbreadonlycache.cpp:45: if (dbNodeIt == _dbNodesCache.end()) {
+src\libsyncengine\db\syncdbreadonlycache.cpp:95: if (_cachedRevision == 0) return _syncDb.parentId(side, nodeId, parentNodeId, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:96: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:135: if (_cachedRevision == 0) return _syncDb.correspondingNodeId(side, nodeIdIn, nodeIdOut, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:136: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:163: if (_cachedRevision == 0) return _syncDb.dbId(side, nodeId, dbNodeId, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:164: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:174: if (_cachedRevision == 0) return _syncDb.node(dbNodeId, dbNode, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:187: if (_cachedRevision == 0) return _syncDb.node(side, nodeId, dbNode, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:188: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:210: if (_cachedRevision == 0) return _syncDb.ids(side, ids, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:211: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:214: side == ReplicaSide::Local ? _localNodeIdToDbNodeIdMap : _remoteNodeIdToDbNodeIdMap;
+src\libsyncengine\db\syncdbreadonlycache.cpp:226: if (_cachedRevision == 0) return _syncDb.ids(side, ids, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:227: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:230: side == ReplicaSide::Local ? _localNodeIdToDbNodeIdMap : _remoteNodeIdToDbNodeIdMap;
+src\libsyncengine\db\syncdbreadonlycache.cpp:242: if (_cachedRevision == 0) return _syncDb.ids(ids, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:259: if (_cachedRevision == 0) return _syncDb.path(dbNodeId, localPath, remotePath, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:294: if (_cachedRevision == 0) return _syncDb.path(side, nodeId, resPath, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:295: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:312: resPath = side == ReplicaSide::Local ? localPath : remotePath;
+src\libsyncengine\db\syncdbreadonlycache.cpp:319: if (_cachedRevision == 0) return _syncDb.id(side, path, nodeId, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:320: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\db\syncdbreadonlycache.cpp:334: if (children == dbNodesParentToChildrenMapEnd) {
+src\libsyncengine\db\syncdbreadonlycache.cpp:341: return childNode.name(side) == name;
+src\libsyncengine\db\syncdbreadonlycache.cpp:343: if (childIt == children->second.end()) {
+src\libsyncengine\db\syncdbreadonlycache.cpp:360: if (_cachedRevision == 0) return _syncDb.id(side, dbNodeId, nodeId, found); // Fallback to a call in db.
+src\libsyncengine\db\syncdbreadonlycache.cpp:361: if (side == ReplicaSide::Unknown) return false;
+src\libsyncengine\jobs\local\genericlocaldeletejob.cpp:29: _forceHardDelete(forceHardDelete == ForceHardDelete::Yes) {}
+src\libsyncengine\jobs\local\localcreatedirjob.cpp:60: if (IoHelper::createDirectory(_destFilePath, false, ioError) && ioError == IoError::Success) {
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:42: if (remoteTargetPath.empty()) return remoteRelativePath == localRelativePath;
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:54: if (relativeRemoteTargetPath.begin() == relativeRemoteTargetPath.end() || relativeRemoteTargetPath == SyncPath{"."})
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:55: return remoteRelativePath == localRelativePath;
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:57: return remoteRelativePath == relativeRemoteTargetPath / localRelativePath;
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:68: _forceToTrash(forceToTrash == ForceToTrash::Yes) {}
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:88: if (job.getStatusCode() == HTTPResponse::HTTP_FORBIDDEN || job.getStatusCode() == HTTPResponse::HTTP_NOT_FOUND) {
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:154: if (!existsJob.exists(_remoteNodeId, ioError) && ioError == IoError::NoSuchFileOrDirectory)
+src\libsyncengine\jobs\local\synclocaldeletejob.cpp:246: exitInfo == ExitInfo{ExitCode::DataError, ExitCause::DbEntryNotFound}) {
+src\libsyncengine\jobs\network\infomaniak_API\getaccountinfojob.cpp:38: if (!dataObj || dataObj->size() == 0) return {ExitCode::BackError, ExitCause::MissingReplyData};
+src\libsyncengine\jobs\network\infomaniak_API\getappversionjob.cpp:52: return getApiType() == ApiType::Internal ? kStoreAuthenticatedEndpoint : kStoreUnauthenticatedEndpoint;
+src\libsyncengine\jobs\network\infomaniak_API\getinfouserjob.cpp:37: if (!dataObj || dataObj->size() == 0) return {ExitCode::BackError, ExitCause::MissingReplyData};
+src\libsyncengine\jobs\network\kDrive_API\listing\abstractlistingjob.cpp:60: if (httpResponse().getStatus() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN) {
+src\libsyncengine\jobs\network\kDrive_API\listing\csvfullfilelistwithcursorjob.cpp:41: if (_zip == Zip::On) addRawHeader("Accept-Encoding", "gzip");
+src\libsyncengine\jobs\network\kDrive_API\listing\csvfullfilelistwithcursorjob.cpp:82: if (_zip == Zip::On) {
+src\libsyncengine\jobs\network\kDrive_API\listing\csvfullfilelistwithcursorjob.cpp:91: if (length == 0) {
+src\libsyncengine\jobs\network\kDrive_API\listing\csvfullfilelistwithcursorjob.h:41: * @return if return == true, continue parsing
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:72: if (str == "dir") {
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:122: item.setCanWrite(str == "1");
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:126: item.setIsLink(str == "1");
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:153: if (c == ',' && (!state.readingDoubleQuotedValue || state.prevCharDoubleQuotes)) {
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:163: } else if (c == '"') {
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:206: if (line == endOfFileDelimiter) {
+src\libsyncengine\jobs\network\kDrive_API\listing\remotesnapshotitemhandler.cpp:221: if (state.index == CsvIndexName && item.name().empty()) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:53: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:59: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:65: assert(ioError == IoError::Success);
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:158: if (_uploadSessionType == UploadSessionType::Unknown) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:174: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:283: if (XXH3_64bits_reset(state) == XXH_ERROR) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:331: if (XXH3_64bits_update(state, chunkJob->chunkHash().data(), chunkJob->chunkHash().length()) == XXH_ERROR) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsession.cpp:465: if (job.get() && job->sessionToken() == _sessionInfo.token) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsessionjob.cpp:24: AbstractTokenNetworkJob(uploadType == UploadSessionType::Drive ? ApiType::Drive : ApiType::Desktop, 0, driveDbId, 0) {}
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\abstractuploadsessionjob.cpp:28: AbstractTokenNetworkJob(uploadType == UploadSessionType::Drive ? ApiType::Drive : ApiType::Desktop, 0, driveDbId, 0),
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\uploadsessioncanceljob.cpp:45: if (httpResponse().getStatus() == Poco::Net::HTTPResponse::HTTP_BAD_REQUEST) {
+src\libsyncengine\jobs\network\kDrive_API\upload\upload_session\uploadsessionfinishjob.cpp:55: if (getApiType() == ApiType::Drive) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:64: if (logUploadState == LogUploadState::CancelRequested || logUploadState == LogUploadState::Canceled) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:98: if (ioError == IoError::Success) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:362: if (ioError == IoError::DiskFull) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:384: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:395: if (ioError == IoError::DiskFull) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:495: if (source == nullptr) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:546: if (notifyLogUploadProgress(LogUploadState::Uploading, progress).code() == ExitCode::OperationCanceled) {
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:554: canceledByUser = notifyLogUploadProgress(LogUploadState::Uploading, 100).code() == ExitCode::OperationCanceled;
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:605: const bool canceled = logUploadState == LogUploadState::Canceled || logUploadState == LogUploadState::CancelRequested ||
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:606: state == LogUploadState::Canceled || state == LogUploadState::CancelRequested;
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:619: exitInfo.code() == ExitCode::OperationCanceled ? LogUploadState::Canceled : LogUploadState::Failed;
+src\libsyncengine\jobs\network\kDrive_API\upload\loguploadjob.cpp:622: if (clearTmpDir || exitInfo.code() == ExitCode::OperationCanceled) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadhelpers.h:61: } else if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadhelpers.h:65: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:89: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:185: if (itemType.ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:187: } else if (itemType.ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:212: return _targetType == NodeType::File ? mimeTypeSymlink : mimeTypeSymlinkFolder;
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:268: if (_linkType == LinkType::Symlink) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:290: } else if (_linkType == LinkType::Hardlink) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:294: } else if (_linkType == LinkType::Junction) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:302: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:307: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:312: } else if (_linkType == LinkType::FinderAlias) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:320: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:323: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\upload\uploadjob.cpp:328: assert(ioError == IoError::Success); // For every other error type, an error should have been returned.
+src\libsyncengine\jobs\network\kDrive_API\apitranslator.cpp:148: return nodeInfo.name() == SyncName2QStr(v3SpecialFolderNames.at(specialFolder));
+src\libsyncengine\jobs\network\kDrive_API\apitranslator.cpp:153: if (it->name() == SyncName2QStr(v3SpecialFolderNames.at(SpecialRemoteFolder::Shared))) {
+src\libsyncengine\jobs\network\kDrive_API\apitranslator.cpp:250: if (remotePath == ".") remotePath = SyncPath{};
+src\libsyncengine\jobs\network\kDrive_API\apitranslator.cpp:275: return nodeInfo.nodeId().toStdString() == privateFolderId;
+src\libsyncengine\jobs\network\kDrive_API\apitranslator.cpp:279: if (nodeInfo.parentNodeId().toStdString() == privateFolderId)
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:49: if (ioError == IoError::NoSuchFileOrDirectory) { // The synchronization will be re-started.
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:54: if (ioError == IoError::AccessDenied) { // An action from the user is requested.
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:59: assert(ioError == IoError::Success);
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:120: checksumIoError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:123: } else if (checksumIoError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\checkhashmatchjob.cpp:126: } else if (checksumIoError == IoError::InvalidArgument) {
+src\libsyncengine\jobs\network\kDrive_API\deletejob.cpp:65: if (ioError == IoError::AccessDenied) return {ExitCode::SystemError, ExitCause::FileAccessError};
+src\libsyncengine\jobs\network\kDrive_API\deletejob.cpp:75: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\deletejob.cpp:81: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:171: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:174: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:210: if (mimeType == mimeTypeSymlink || mimeType == mimeTypeSymlinkFolder || mimeType == mimeTypeHardlink ||
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:211: (mimeType == mimeTypeFinderAlias && CommonUtility::isMac()) ||
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:212: (mimeType == mimeTypeJunction && CommonUtility::isWindows())) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:220: if (fileType == FileType::IsLink) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:275: httpResponse().getContentLength() == Poco::Net::HTTPMessage::UNKNOWN_CONTENT_LENGTH
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:295: _fileDownloadInfo.modificationTime, fileType == FileType::IsLink);
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:296: ioError == IoError::Unknown) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:300: } else if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:303: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:318: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:321: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:356: if (mimeType == mimeTypeSymlink || mimeType == mimeTypeSymlinkFolder) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:359: if (targetPath == _fileDownloadInfo.localPath) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:367: bool isFolder = mimeType == mimeTypeSymlinkFolder;
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:371: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:374: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:377: } else if (ioError == IoError::InvalidArgument) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:385: } else if (mimeType == mimeTypeHardlink) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:389: } else if (mimeType == mimeTypeJunction) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:403: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:406: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:414: } else if (mimeType == mimeTypeFinderAlias) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:422: if (ioError == IoError::Unknown) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:434: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:439: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:458: assert(ioError == IoError::Success); // For every other error type, an error should have been returned.
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:470: assert(ioError == IoError::Success); // For every other error type, an error should have been returned.
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:488: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:491: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:496: assert(ioError == IoError::Success); // For every other error type, an error should have been returned.
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:561: static const bool forceCopy = CommonUtility::envVarValue("KDRIVE_PRESERVE_PERMISSIONS_ON_CREATE") == "1";
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:565: crossDeviceLinkError = ioError == IoError::CrossDeviceLink; // Unable to move between 2 distinct file systems
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:570: accessDeniedError = ioError == IoError::AccessDenied;
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:580: accessDeniedError = ioError == IoError::AccessDenied;
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:587: // NB: On Windows, ec.value() == ERROR_SHARING_VIOLATION is translated into IoError::AccessDenied
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:602: } else if (ioError == IoError::MoveThroughSymlink) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:612: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:748: if (readSize == 0 && !istr->get().eof()) {
+src\libsyncengine\jobs\network\kDrive_API\downloadjob.cpp:766: if (expectedSize == Poco::Net::HTTPMessage::UNKNOWN_CONTENT_LENGTH || getProgress() == expectedSize) {
+src\libsyncengine\jobs\network\kDrive_API\getfileinfojob.cpp:106: if (httpResponse().getStatus() == HTTPResponse::HTTP_FORBIDDEN ||
+src\libsyncengine\jobs\network\kDrive_API\getfileinfojob.cpp:107: httpResponse().getStatus() == HTTPResponse::HTTP_NOT_FOUND) {
+src\libsyncengine\jobs\network\kDrive_API\getinfodrivejob.cpp:46: if (httpResponse().getStatus() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN ||
+src\libsyncengine\jobs\network\kDrive_API\getinfodrivejob.cpp:47: httpResponse().getStatus() == Poco::Net::HTTPResponse::HTTP_NOT_FOUND) {
+src\libsyncengine\jobs\network\kDrive_API\getinfodrivejob.cpp:58: if (!dataObj || dataObj->size() == 0) {
+src\libsyncengine\jobs\network\kDrive_API\getsizejob.cpp:54: if (httpResponse().getStatus() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN) {
+src\libsyncengine\jobs\network\kDrive_API\movejob.cpp:58: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:118: if (localProperties.path == SyncPath(Str("."))) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:125: if (_syncVfsMode == VirtualFileMode::Off) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:129: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:132: } else if (ioError == IoError::FileNameTooLong) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:145: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:148: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:151: } else if (ioError == IoError::FileNameTooLong) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:154: } else if (ioError == IoError::InvalidFileName) {
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:230: (void) _searchResults.emplace_back(nodeId, name, type == "dir" ? NodeType::Directory : NodeType::File,
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:236: if (!(itemExitInfo.code() == ExitCode::SystemError &&
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:237: (itemExitInfo.cause() == ExitCause::FileAccessError || itemExitInfo.cause() == ExitCause::FileNameTooLong ||
+src\libsyncengine\jobs\network\kDrive_API\searchjob.cpp:238: itemExitInfo.cause() == ExitCause::InvalidName))) {
+src\libsyncengine\jobs\network\login\abstractloginjob.cpp:78: if (getNetworkErrorCode(errorCode) == NetworkErrorCode::InvalidGrant ||
+src\libsyncengine\jobs\network\login\abstractloginjob.cpp:79: getNetworkErrorReason(errorReason) == NetworkErrorReason::RefreshTokenRevoked) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:120: return exitInfo.cause() == ExitCause::NetworkTimeout;
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:122: return exitInfo.cause() == ExitCause::SyncDirAccessError;
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:139: if (headerKey == "Authorization") {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:143: if (headerKey == "User-Agent") {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:256: if (outputExitInfo.code() == ExitCode::NetworkError && outputExitInfo.cause() == ExitCause::SocketsDefuncted) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:284: if (outputExitInfo.code() == ExitCode::RateLimited) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:296: if (outputExitInfo.code() == ExitCode::NetworkError) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:313: if (outputExitInfo.code() == ExitCode::TokenRefreshed) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:378: if (ParametersCache::instance()->parameters().proxyConfig().type() == ProxyType::HTTP) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:598: if (exitInfo.code() == ExitCode::Ok) return exitInfo;
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:602: exitInfo.cause() == ExitCause::Unknown && isError500(httpResponse().getStatus(), shouldRetryOnError500)) {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:652: if (const std::string encoding = httpResponse.get("content-encoding", ""); encoding == "gzip") {
+src\libsyncengine\jobs\network\abstractnetworkjob.cpp:756: if (err == EBADF) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:48: bool areParametersInvalid = (_apiType == ApiType::Drive || _apiType == ApiType::NotifyDrive) && _driveDbId == 0 &&
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:49: (_userDbId == 0 || _driveId == 0);
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:51: areParametersInvalid || ((_apiType == ApiType::Profile || _apiType == ApiType::DriveByUser) && _userDbId == 0);
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:86: if (exitInfo().cause() == ExitCause::Unknown) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:90: if (getStatusCode() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:227: if (errorHandling == errorCodeHandlingMap.cend()) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:251: const auto exitCause = _backError.contextModel() == "Drive" ? ExitCause::DriveAccessError : ExitCause::NotFound;
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:282: if (getNetworkErrorReason(_backError.contextReason()) == NetworkErrorReason::NotRenew) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:347: if (getNetworkErrorReason(maintenanceReason) == NetworkErrorReason::NotRenew) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:351: if (getNetworkErrorReason(maintenanceReason) == NetworkErrorReason::Technical) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:358: if (std::string val; JsonParserUtility::extractValue(maintenanceInfoObj, codeKey, val) && val == "asleep") {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:364: if (std::string val; JsonParserUtility::extractValue(maintenanceInfoObj, codeKey, val) && val == "waking_up") {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:545: if (it == _userToApiKeyMap.cend() || !it->second.login || !it->second.login->hasToken()) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:549: if (it == _userToApiKeyMap.cend()) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:602: if (_apiType == ApiType::Desktop) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:604: } else if (_apiType == ApiType::Internal) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:644: if (it == _userToApiKeyMap.end()) {
+src\libsyncengine\jobs\network\abstracttokennetworkjob.cpp:688: if (it == _userToApiKeyMap.end()) {
+src\libsyncengine\jobs\network\directdownloadjob.cpp:47: if (_httpMethod == Poco::Net::HTTPRequest::HTTP_HEAD) return ExitCode::Ok;
+src\libsyncengine\jobs\network\directdownloadjob.cpp:78: if (expectedSize != Poco::Net::HTTPMessage::UNKNOWN_CONTENT_LENGTH && expectedSize == 0) {
+src\libsyncengine\jobs\network\directdownloadjob.cpp:120: if (expectedSize == Poco::Net::HTTPMessage::UNKNOWN_CONTENT_LENGTH || getProgress() == expectedSize) {
+src\libsyncengine\jobs\jobmanagerdata.cpp:50: return priority == Poco::Thread::Priority::PRIO_HIGHEST;
+src\libsyncengine\jobs\jobmanagerdata.h:33: if (j1.second == j2.second) {
+src\libsyncengine\jobs\syncjob.cpp:33: if (_expectedFinishProgress == expectedFinishProgressNotSetValue) {
+src\libsyncengine\jobs\syncjob.cpp:41: } else if (_expectedFinishProgress == expectedFinishProgressNotSetValueWarningLogged) {
+src\libsyncengine\jobs\syncjobmanager.cpp:75: if (_instance == nullptr) {
+src\libsyncengine\login\login.cpp:98: if (it == _info.end()) return 0;
+src\libsyncengine\performance_watcher\performancewatcher.cpp:74: if (_movingAverageValues.size() == 10) {
+src\libsyncengine\progress\progressinfo.cpp:62: if (instruction == SyncFileInstruction::None || instruction == SyncFileInstruction::UpdateMetadata ||
+src\libsyncengine\progress\progressinfo.cpp:63: instruction == SyncFileInstruction::Ignore) {
+src\libsyncengine\progress\progressinfo.cpp:116: if (it == _currentItems.end() || it->second.empty()) {
+src\libsyncengine\progress\progressinfo.cpp:126: if (it == _currentItems.end() || it->second.empty()) {
+src\libsyncengine\progress\progressinfo.cpp:149: if (it == _currentItems.end() || it->second.empty()) {
+src\libsyncengine\progress\progressinfo.cpp:177: if (const auto currentItemsSize = _currentItems.size(); currentItemsSize < 100 || currentItemsSize % 1000 == 0) {
+src\libsyncengine\progress\progressinfo.cpp:186: if (it == _currentItems.end() || it->second.empty()) {
+src\libsyncengine\progress\progressinfo.cpp:198: (item.instruction() == SyncFileInstruction::Update || item.instruction() == SyncFileInstruction::Get ||
+src\libsyncengine\progress\progressinfo.cpp:199: item.instruction() == SyncFileInstruction::Put) &&
+src\libsyncengine\progress\progressinfo.cpp:206: if (_sizeProgress.total() == 0) {
+src\libsyncengine\propagation\executor\executorworker.cpp:152: if (syncOp->targetSide() == ReplicaSide::Local) ++scheduledLocalChangesCounter;
+src\libsyncengine\propagation\executor\executorworker.cpp:188: if (executorExitInfo.cause() == ExitCause::OperationCanceled) {
+src\libsyncengine\propagation\executor\executorworker.cpp:297: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\executorworker.cpp:319: if (syncOp->hasConflict() && status == SyncFileStatus::Success &&
+src\libsyncengine\propagation\executor\executorworker.cpp:320: (syncOp->conflict().type() == ConflictType::CreateCreate || syncOp->conflict().type() == ConflictType::EditEdit)) {
+src\libsyncengine\propagation\executor\executorworker.cpp:411: if (job && syncOp->affectedNode()->type() == NodeType::Directory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:417: convertToPlaceholder(relativeLocalFilePath, syncOp->targetSide() == ReplicaSide::Remote);
+src\libsyncengine\propagation\executor\executorworker.cpp:437: if (parentId == ApiTranslator::v2RootFolderRemoteId())
+src\libsyncengine\propagation\executor\executorworker.cpp:462: return QStr2SyncName(nodeInfo.name()) == absolutePath.filename();
+src\libsyncengine\propagation\executor\executorworker.cpp:465: if (it == remoteNodeInfoList.cend()) return ExitCode::Ok;
+src\libsyncengine\propagation\executor\executorworker.cpp:473: if (affectedUpdateTree(syncOp)->rootNode() == syncOp->affectedNode()->parentNode()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:490: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\executorworker.cpp:495: bool placeholderCreation = isLiteSyncActivated() && syncOp->affectedNode()->type() == NodeType::File;
+src\libsyncengine\propagation\executor\executorworker.cpp:517: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:520: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\propagation\executor\executorworker.cpp:537: hydrating = pinState == PinState::AlwaysLocal;
+src\libsyncengine\propagation\executor\executorworker.cpp:540: if (syncOp->affectedNode()->type() == NodeType::Directory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:551: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\propagation\executor\executorworker.cpp:589: if (syncOp->affectedNode()->type() == NodeType::Directory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:590: if (ExitInfo exitInfo = convertToPlaceholder(relativeLocalFilePath, syncOp->targetSide() == ReplicaSide::Remote);
+src\libsyncengine\propagation\executor\executorworker.cpp:678: if (syncOp->targetSide() == ReplicaSide::Remote) {
+src\libsyncengine\propagation\executor\executorworker.cpp:679: if (syncOp->affectedNode()->type() == NodeType::Directory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:734: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\propagation\executor\executorworker.cpp:737: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\propagation\executor\executorworker.cpp:824: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\executorworker.cpp:895: if (syncOp->targetSide() == ReplicaSide::Local && !vfsStatus.isHydrated) {
+src\libsyncengine\propagation\executor\executorworker.cpp:900: if (syncOp->targetSide() == ReplicaSide::Remote) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1034: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1103: if (syncOp->isBreakingCycleOp() || absoluteOriginLocalFilePath.parent_path() == absoluteDestLocalFilePath.parent_path()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1117: std::shared_ptr<Node> remoteParentNode = syncOp->conflict().type() == ConflictType::MoveParentDelete ||
+src\libsyncengine\propagation\executor\executorworker.cpp:1118: syncOp->conflict().type() == ConflictType::MoveMoveSource ||
+src\libsyncengine\propagation\executor\executorworker.cpp:1119: syncOp->conflict().type() == ConflictType::MoveMoveCycle
+src\libsyncengine\propagation\executor\executorworker.cpp:1148: if (job->exitInfo().code() == ExitCode::Ok && syncOp->conflict().type() != ConflictType::None) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1222: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1223: if (_syncPal->vfsMode() != VirtualFileMode::Off && syncOp->localNode()->type() == NodeType::File) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1273: if (affectedUpdateTree(syncOp)->rootNode() == syncOp->affectedNode()->parentNode()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1289: if (_syncPal->syncInfo().isAdvancedSync() && _syncPal->syncInfo().targetPath == Utility::commonDocumentsFolderPath() &&
+src\libsyncengine\propagation\executor\executorworker.cpp:1298: if (_syncPal->syncInfo().isAdvancedSync() && _syncPal->syncInfo().targetPath == Utility::sharedFolderPath() &&
+src\libsyncengine\propagation\executor\executorworker.cpp:1318: if (syncOp->type() == OperationType::Edit) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1361: if (onGoingJobIt == _ongoingJobs.end()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1370: if (jobToSyncOpIt == _jobToSyncOpMap.end()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1383: if (!ignored && exitInfo.cause() == ExitCause::OperationCanceled) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1389: } else if (syncOp->type() == OperationType::Create && syncOp->targetSide() == ReplicaSide::Remote) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1411: if (jobExitInfo.cause() == ExitCause::QuotaExceeded) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1413: } else if (jobExitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1438: if (jobExitInfo.cause() == ExitCause::InvalidLinkTarget) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1473: if (job->exitInfo().code() == ExitCode::BackError && details::isManagedBackError(job->exitInfo().cause())) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1475: return handleManagedBackError(job->exitInfo(), syncOp, job->exitInfo().cause() == ExitCause::InvalidName);
+src\libsyncengine\propagation\executor\executorworker.cpp:1479: if (networkJob && job->exitInfo().code() == ExitCode::RateLimited) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1484: (networkJob->getStatusCode() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN ||
+src\libsyncengine\propagation\executor\executorworker.cpp:1485: networkJob->getStatusCode() == Poco::Net::HTTPResponse::HTTP_CONFLICT) &&
+src\libsyncengine\propagation\executor\executorworker.cpp:1625: if (syncOp->conflict().type() == ConflictType::CreateCreate) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1628: } else if (syncOp->conflict().type() == ConflictType::MoveMoveSource) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1636: if (exitInfo.code() == ExitCode::DataError && exitInfo.cause() == ExitCause::DbEntryNotFound) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1667: if (syncOp->type() == OperationType::Delete) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1738: if (syncOp->type() == OperationType::Create) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1764: if (affectedUpdateTree(syncOp)->rootNode() == syncOp->affectedNode()->parentNode()) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1778: std::string localId = syncOp->targetSide() == ReplicaSide::Local ? newNodeId : (syncOp->affectedNode()->id().value_or(""));
+src\libsyncengine\propagation\executor\executorworker.cpp:1779: std::string remoteId = syncOp->targetSide() == ReplicaSide::Local ? (syncOp->affectedNode()->id().value_or("")) : newNodeId;
+src\libsyncengine\propagation\executor\executorworker.cpp:1780: SyncName localName = syncOp->targetSide() == ReplicaSide::Local ? syncOp->newName() : syncOp->nodeName(ReplicaSide::Local);
+src\libsyncengine\propagation\executor\executorworker.cpp:1781: SyncName remoteName = syncOp->targetSide() == ReplicaSide::Remote ? syncOp->newName() : syncOp->nodeName(ReplicaSide::Remote);
+src\libsyncengine\propagation\executor\executorworker.cpp:1808: !dbNode.lastModifiedRemote().has_value() || dbNode.type() == NodeType::Unknown) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1868: new Node(newDbNodeId, syncOp->targetSide() == ReplicaSide::Local ? ReplicaSide::Local : ReplicaSide::Remote,
+src\libsyncengine\propagation\executor\executorworker.cpp:1871: if (node == nullptr) {
+src\libsyncengine\propagation\executor\executorworker.cpp:1910: std::string localId = syncOp->targetSide() == ReplicaSide::Local ? newNodeId : syncOp->affectedNode()->id().value_or("");
+src\libsyncengine\propagation\executor\executorworker.cpp:1911: std::string remoteId = syncOp->targetSide() == ReplicaSide::Local ? syncOp->affectedNode()->id().value_or("") : newNodeId;
+src\libsyncengine\propagation\executor\executorworker.cpp:1968: syncOp->targetSide() == ReplicaSide::Local ? localId : remoteId)) {
+src\libsyncengine\propagation\executor\executorworker.cpp:2013: std::string localId = syncOp->targetSide() == ReplicaSide::Local ? correspondingNode->id().value_or("")
+src\libsyncengine\propagation\executor\executorworker.cpp:2015: std::string remoteId = syncOp->targetSide() == ReplicaSide::Local ? syncOp->affectedNode()->id().value_or("")
+src\libsyncengine\propagation\executor\executorworker.cpp:2088: if (syncOp->affectedNode()->side() == ReplicaSide::Local && !syncOp->omit())
+src\libsyncengine\propagation\executor\executorworker.cpp:2147: if (exitInfo == ExitInfo(ExitCode::SystemError, ExitCause::SyncDirAccessError) ||
+src\libsyncengine\propagation\executor\executorworker.cpp:2148: exitInfo == ExitInfo(ExitCode::SystemError, ExitCause::SyncDirDiskMissing)) {
+src\libsyncengine\propagation\executor\executorworker.cpp:2170: if (ioError == IoError::NoSuchFileOrDirectory) { // The synchronization will
+src\libsyncengine\propagation\executor\executorworker.cpp:2176: if (ioError == IoError::AccessDenied) { // An action from the user is requested.
+src\libsyncengine\propagation\executor\executorworker.cpp:2181: assert(ioError == IoError::Success);
+src\libsyncengine\propagation\executor\executorworker.cpp:2218: if (opsExitInfo.cause() == ExitCause::NotFound || opsExitInfo.cause() == ExitCause::FileAccessError) {
+src\libsyncengine\propagation\executor\executorworker.cpp:2268: if (syncOp->targetSide() == ReplicaSide::Local && syncOp->type() == OperationType::Create) {
+src\libsyncengine\propagation\executor\executorworker.cpp:2277: const auto localNode = syncOp->targetSide() == ReplicaSide::Remote ? syncOp->affectedNode() : syncOp->correspondingNode();
+src\libsyncengine\propagation\executor\executorworker.cpp:2366: syncOp->affectedNode()->side() == ReplicaSide::Local ? syncOp->affectedNode() : syncOp->correspondingNode();
+src\libsyncengine\propagation\executor\executorworker.cpp:2368: syncOp->affectedNode()->side() == ReplicaSide::Remote ? syncOp->affectedNode() : syncOp->correspondingNode();
+src\libsyncengine\propagation\executor\executorworker.cpp:2385: syncOp2->affectedNode()->side() == ReplicaSide::Local ? syncOp2->affectedNode() : syncOp2->correspondingNode();
+src\libsyncengine\propagation\executor\executorworker.cpp:2387: syncOp2->affectedNode()->side() == ReplicaSide::Remote ? syncOp2->affectedNode() : syncOp2->correspondingNode();
+src\libsyncengine\propagation\executor\executorworker.cpp:2436: if (syncOp->type() == OperationType::Edit) {
+src\libsyncengine\propagation\executor\executorworker.cpp:2453: if (syncOp->targetSide() == ReplicaSide::Local) {
+src\libsyncengine\propagation\executor\filerescuer.cpp:81: } while (!exitInfo && exitInfo.cause() == ExitCause::FileExists);
+src\libsyncengine\propagation\executor\filerescuer.cpp:86: if (counter == 0) return _syncPal->localPath() / _rescueFolderName / relativeOriginPath.filename();
+src\libsyncengine\propagation\operation_sorter\cyclefinder.cpp:71: if (otherPair.first == nextOp) {
+src\libsyncengine\propagation\operation_sorter\cyclefinder.cpp:85: if (nextOp == startOp) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:65: if (op->type() == OperationType::Delete || op->type() == OperationType::Move) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:73: if (op->targetSide() != otherOp->targetSide() || op->type() == otherOp->type()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:82: if (op->type() == OperationType::Create) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:96: if (op->type() == OperationType::Move) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:111: if (op->type() == OperationType::Delete) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:136: if (op->type() == OperationType::Move) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:154: if (op->type() == OperationType::Create) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:179: if (op->type() == OperationType::Move) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:201: if (op->type() == OperationType::Delete || op->type() == OperationType::Create) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:210: (op->type() == OperationType::Delete ? OperationType::Create : OperationType::Delete)) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:230: if (op == otherOp || op->targetSide() != otherOp->targetSide()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.cpp:242: if (op == otherOp || op->targetSide() != otherOp->targetSide()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterfilter.h:30: bool operator==(const OpLocation &) const = default;
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:136: if (deleteNode->normalizedName() == moveNode->normalizedName()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:169: if (moveNode->moveOriginInfos().normalizedPath().filename() == createNode->normalizedName()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:222: if (createNode->normalizedName() == deleteNode->normalizedName()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:249: if (nodeParentId == otherNodeOriginParentId && node->normalizedName() == otherNodeOriginPath.filename()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:326: std::find_if(opList.begin(), opList.end(), [](const SyncOpPtr &op) { return op->type() == OperationType::Move; });
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:327: if (moveOpIt == opList.end()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:336: if (op->type() == OperationType::Edit) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:383: if (correspondingDestinationParentNode == nullptr || correspondingSourceNode == nullptr) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:396: if (tmpNode->type() == NodeType::Directory && tmpNode->hasChangeEvent(OperationType::Move)) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:428: if (op == selectedOp) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:433: if (op->affectedNode()->side() == targetReplica || op->omit()) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:496: if (op == opSecond) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:502: if (op == opFirst) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:529: if (opPair == pair) {
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:558: const auto op1 = op->type() == type1 ? op : otherOp;
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:559: const auto op2 = otherOp->type() == type2 ? otherOp : op;
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.cpp:560: LOG_IF_FAIL(op1->type() == type1 && op2->type() == type2)
+src\libsyncengine\propagation\operation_sorter\operationsorterworker.h:51: if (a.opNodeDepth == b.opNodeDepth) {
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:45: if (node()->side() == ReplicaSide::Local) {
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:47: } else if (otherNode()->side() == ReplicaSide::Local) {
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:55: return localNode() == _node ? _otherNode : _node;
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:123: if (pathDepth1 == pathDepth2) {
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:137: SyncPath path = (side == ReplicaSide::Local    ? conflict.node()->getPath()
+src\libsyncengine\reconciliation\conflict_finder\conflict.cpp:138: : side == ReplicaSide::Remote ? conflict.otherNode()->getPath()
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:88: if (node->type() == NodeType::Directory && node->hasChangeEvent(OperationType::Move)) {
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:89: if (node->side() == ReplicaSide::Local) {
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:123: if (node->type() == NodeType::Directory) {
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:287: if (deleteNode->type() == NodeType::Directory) {
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:301: if (correspondingMoveNode == nullptr || !correspondingMoveNode->hasChangeEvent(OperationType::Move)) {
+src\libsyncengine\reconciliation\conflict_finder\conflictfinderworker.cpp:392: if (*localNode->idb() == *remoteNode->idb()) {
+src\libsyncengine\reconciliation\conflict_resolver\conflictresolverworker.cpp:145: if (_syncPal->vfsMode() == VirtualFileMode::Off) return ExitCode::Ok;
+src\libsyncengine\reconciliation\conflict_resolver\conflictresolverworker.cpp:223: if (editNode->side() == ReplicaSide::Local) {
+src\libsyncengine\reconciliation\conflict_resolver\conflictresolverworker.cpp:280: if (moveNode->type() == NodeType::Directory || moveNode->status() != NodeStatus::ConflictOpGenerated) {
+src\libsyncengine\reconciliation\conflict_resolver\conflictresolverworker.cpp:301: rescueModifiedLocalNodes(conflict, deleteNode->side() == ReplicaSide::Local ? deleteNode : correspondingDeleteNode);
+src\libsyncengine\reconciliation\conflict_resolver\conflictresolverworker.cpp:344: if (node->status() == NodeStatus::ConflictOpGenerated) return; // Already processed
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:77: LOG_IF_FAIL(child->parentNode() == currentNode);
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:93: if (currentNode->status() == NodeStatus::Processed) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:107: if (!(currentNode->side() == ReplicaSide::Local && currentNode->isSharedFolder())) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:125: if (exitCode == ExitCode::Unknown && _queuedToExplore.empty()) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:153: if (_syncPal->manyDeleteOpsUserChoice() == TooManyDeletesUserChoice::None) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:206: if (_syncPal->vfsMode() == VirtualFileMode::Off && op->targetSide() == ReplicaSide::Local &&
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:207: currentNode->type() == NodeType::File) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:252: if (currentNode->hasChangeEvent(OperationType::Move) && currentNode->status() == NodeStatus::Unprocessed) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:268: if (_syncPal->vfsMode() == VirtualFileMode::Off && op->targetSide() == ReplicaSide::Local &&
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:269: currentNode->type() == NodeType::File) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:293: if (currentNode->side() == ReplicaSide::Remote && correspondingNode->name().empty() &&
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:294: currentNode->name() == correspondingNode->name()) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:304: if (currentNode->hasChangeEvent(OperationType::Edit) && currentNode->status() == NodeStatus::Unprocessed) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:346: _syncPal->manyDeleteOpsUserChoice() == TooManyDeletesUserChoice::Revert // Delete operations must be cancelled
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:384: if (op->targetSide() == ReplicaSide::Remote) {
+src\libsyncengine\reconciliation\operation_generator\operationgeneratorworker.cpp:397: if (childNode.second->type() == NodeType::Directory) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:62: if (_instance == nullptr) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:80: if (nameStr.back() == ' ' || nameStr.back() == '.') {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:144: if (SyncName nameStr(name); nameStr[nameStr.size() - 1] == ' ') {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:158: endsWithForbiddenSpace = !fileNamesCanEndWithSpace && name.back() == ' ';
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:191: if (name == Str("..") || name == Str(".")) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:198: if (std::ranges::count(name, '.') == name.size()) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:204: if (name[name.size() - 1] == '.') {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:211: if (CommonUtility::startsWithInsensitive(name, Str2SyncName(reserved)) && name.size() == reserved.size()) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerutility.cpp:268: if (fsType == fsType::FAT || fsType == fsType::EXFAT)
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:62: assert((side == ReplicaSide::Remote || side == ReplicaSide::Local) &&
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:67: if (side == ReplicaSide::Remote) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:72: } else if (side == ReplicaSide::Local) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:77: if (exitCode == ExitCode::Ok) {
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:157: const std::shared_ptr<Node> localNode = node->side() == ReplicaSide::Local ? node : correspondingNodeDirect(node);
+src\libsyncengine\reconciliation\platform_inconsistency_checker\platforminconsistencycheckerworker.cpp:158: const std::shared_ptr<Node> remoteNode = node->side() == ReplicaSide::Remote ? node : correspondingNodeDirect(node);
+src\libsyncengine\reconciliation\syncoperation.cpp:29: const auto node = affectedNode()->side() == side ? affectedNode() : correspondingNode();
+src\libsyncengine\reconciliation\syncoperation.cpp:36: const auto node = affectedNode()->side() == side ? affectedNode() : correspondingNode();
+src\libsyncengine\reconciliation\syncoperation.cpp:44: bool SyncOperation::operator==(const SyncOperation &other) const {
+src\libsyncengine\reconciliation\syncoperation.cpp:45: return _id == other.id();
+src\libsyncengine\reconciliation\syncoperation.cpp:64: return opIt == _allOps.end() ? nullptr : opIt->second;
+src\libsyncengine\reconciliation\syncoperation.cpp:87: if (opPtr && otherSide(opPtr->targetSide()) == side) opList.push_back(opId);
+src\libsyncengine\reconciliation\syncoperation.cpp:102: if (const auto opPtr = it2->second; opPtr && opPtr->targetSide() == side && opPtr->type() == type &&
+src\libsyncengine\reconciliation\syncoperation.cpp:104: opPtr->correspondingNode()->getPath() == relativePath)
+src\libsyncengine\reconciliation\syncoperation.cpp:166: (void) std::erase_if(nodeIdSource2opsIt->second, [opId](UniqueId value) { return value == opId; });
+src\libsyncengine\reconciliation\syncoperation.cpp:178: (void) std::erase_if(nodeIdTarget2opsIt->second, [opId](int value) { return value == opId; });
+src\libsyncengine\reconciliation\syncoperation.cpp:216: if (this == &other) {
+src\libsyncengine\reconciliation\syncoperation.cpp:233: if (it == _allOps.end() || !it->second) {
+src\libsyncengine\reconciliation\syncoperation.cpp:238: return syncOp->affectedNode()->side() == affectedSide && syncOp->type() == operationType;
+src\libsyncengine\reconciliation\syncoperation.cpp:252: const bool sameSize = opPtr->affectedNode()->size() == size;
+src\libsyncengine\reconciliation\syncoperation.cpp:258: if (opPtr->propagationStatus() == SyncOperation::PropagationStatus::InProgress ||
+src\libsyncengine\reconciliation\syncoperation.cpp:259: opPtr->propagationStatus() == SyncOperation::PropagationStatus::Propagated) {
+src\libsyncengine\reconciliation\syncoperation.h:63: assert(_type == OperationType::Create && _targetSide == ReplicaSide::Local);
+src\libsyncengine\reconciliation\syncoperation.h:68: assert(_type == OperationType::Create && _targetSide == ReplicaSide::Local);
+src\libsyncengine\reconciliation\syncoperation.h:81: return _affectedNode->side() == ReplicaSide::Local ? _affectedNode : _correspondingNode;
+src\libsyncengine\reconciliation\syncoperation.h:84: return _affectedNode->side() == ReplicaSide::Remote ? _affectedNode : _correspondingNode;
+src\libsyncengine\reconciliation\syncoperation.h:87: bool operator==(const SyncOperation &other) const;
+src\libsyncengine\requests\driveuserinfocache.cpp:33: if (it == _cache.end()) {
+src\libsyncengine\requests\driveuserinfocache.h:56: bool operator==(const CacheKey &) const = default;
+src\libsyncengine\requests\exclusiontemplatecache.cpp:33: if (_instance == nullptr) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:96: if (templateTest.front() == '*') {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:116: if (templateTest.back() == '*') {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:139: if (!normalizationSuccess || nfcRegexPattern == nfdRegexPattern) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:145: return Str2SyncName(value.second.templ()) == Str2SyncName(exclusionTemplate.templ());
+src\libsyncengine\requests\exclusiontemplatecache.cpp:146: }) == _regexPatterns.end()) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:151: return Str2SyncName(value.second.templ()) == nfcTemplate;
+src\libsyncengine\requests\exclusiontemplatecache.cpp:152: }) == _regexPatterns.end()) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:159: return Str2SyncName(value.second.templ()) == nfdTemplate;
+src\libsyncengine\requests\exclusiontemplatecache.cpp:160: }) == _regexPatterns.end()) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:214: if (fileName == patternStr) {
+src\libsyncengine\requests\exclusiontemplatecache.cpp:226: bool atBeginning = tmpStr[0] == '*';
+src\libsyncengine\requests\exclusiontemplatecache.cpp:227: bool atEnd = tmpStr[tmpStr.length() - 1] == '*';
+src\libsyncengine\requests\parameterscache.cpp:34: if (_instance == nullptr) {
+src\libsyncengine\requests\parameterscache.cpp:40: _forceExtendedLog = CommonUtility::envVarValue("KDRIVE_FORCE_EXTENDED_LOG") == "1";
+src\libsyncengine\requests\syncnodecache.cpp:30: if (_instance == nullptr) {
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:74: if (strategy == ConflictResolutionStrategy::KeepLocal) {
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:83: if (strategy == ConflictResolutionStrategy::KeepRemote) {
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:121: result.destinationPath == _syncPal->localPath()) {
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:127: if (!CommonUtility::isSubDir(_syncPal->localPath(), result.sourcePath) || result.sourcePath == _syncPal->localPath()) {
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:162: if (!canonicalPaths.valid || canonicalPaths.sourcePath == canonicalPaths.destinationPath) return false;
+src\libsyncengine\syncpal\conflictingfilescorrector.cpp:204: absoluteLocalPathToDelete == _syncPal->localPath()) {
+src\libsyncengine\syncpal\isyncworker.cpp:121: if (exitCode == ExitCode::Unknown) { // Workers should never exit with an "Unknown" exit code.
+src\libsyncengine\syncpal\isyncworker.cpp:127: if (exitCode == ExitCode::Ok) {
+src\libsyncengine\syncpal\operationprocessor.cpp:62: if (affectedNode->size() == affectedDbNode.size() && affectedNode->modificationTime() == affectedDbNode.lastModifiedLocal() &&
+src\libsyncengine\syncpal\operationprocessor.cpp:79: node->type() == NodeType::Directory && correspondingNode->type() == NodeType::Directory) {
+src\libsyncengine\syncpal\operationprocessor.cpp:93: node->parentNode()->idb() == correspondingNode->parentNode()->idb() && isEqual) {
+src\libsyncengine\syncpal\operationprocessor.cpp:109: const bool sameSizeAndDate = node->modificationTime() == correspondingNode->modificationTime() &&
+src\libsyncengine\syncpal\operationprocessor.cpp:110: (snapshot->isLink(*node->id()) || node->size() == correspondingNode->size());
+src\libsyncengine\syncpal\operationprocessor.cpp:117: const bool hasSameContent = useContentChecksum ? nodeChecksum == correspondingNodeChecksum : sameSizeAndDate;
+src\libsyncengine\syncpal\operationprocessor.cpp:123: if (node->type() == NodeType::File && correspondingNode->type() == node->type() && hasCreateOrEditChangeEvent &&
+src\libsyncengine\syncpal\operationprocessor.cpp:200: if (correspondingParentNode == nullptr) {
+src\libsyncengine\syncpal\operationprocessor.cpp:208: if (correspondingNode == nullptr) {
+src\libsyncengine\syncpal\operationprocessor.cpp:216: if (node->idb() == std::nullopt) {
+src\libsyncengine\syncpal\operationprocessor.cpp:250: if (tmpNode == b) {
+src\libsyncengine\syncpal\syncpal.cpp:237: } else if (_syncPalWorker->step() == SyncStep::Idle && !restart() && !liveSnapshot(ReplicaSide::Local).updated() &&
+src\libsyncengine\syncpal\syncpal.cpp:247: if (_syncPalWorker->exitCode() == ExitCode::Unknown) {
+src\libsyncengine\syncpal\syncpal.cpp:250: } else if (_syncPalWorker->exitCode() == ExitCode::Ok) {
+src\libsyncengine\syncpal\syncpal.cpp:267: if (path == Utility::sharedFolderName()) {
+src\libsyncengine\syncpal\syncpal.cpp:472: LOG_IF_FAIL(_localSnapshot.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:473: LOG_IF_FAIL(_remoteSnapshot.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:474: LOG_IF_FAIL(_localOperationSet.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:475: LOG_IF_FAIL(_remoteOperationSet.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:476: // LOG_IF_FAIL(_localUpdateTree.use_count() == 0); // Can happen if handleAccessDeniedItem is deleting a node
+src\libsyncengine\syncpal\syncpal.cpp:477: // LOG_IF_FAIL(_remoteUpdateTree.use_count() == 0); // Can happen if handleAccessDeniedItem is deleting a node
+src\libsyncengine\syncpal\syncpal.cpp:478: LOG_IF_FAIL(_conflictQueue.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:479: LOG_IF_FAIL(_syncOps.use_count() == 0);
+src\libsyncengine\syncpal\syncpal.cpp:699: if (directDownloadJobsMapIt == _directDownloadJobsMap.end()) {
+src\libsyncengine\syncpal\syncpal.cpp:715: } else if (downloadJob->getStatusCode() == Poco::Net::HTTPResponse::HTTP_NOT_FOUND) {
+src\libsyncengine\syncpal\syncpal.cpp:728: downloadJob->exitInfo().cause() == ExitCause::OperationCanceled) {
+src\libsyncengine\syncpal\syncpal.cpp:947: return localNodeId() == rootNodeId ? ExitInfo(ExitCode::Ok) : ExitInfo(ExitCode::DataError, ExitCause::SyncDirChanged);
+src\libsyncengine\syncpal\syncpal.cpp:1031: if (side == ReplicaSide::Unknown) {
+src\libsyncengine\syncpal\syncpal.cpp:1037: return (side == ReplicaSide::Local ? _localSnapshot : _remoteSnapshot);
+src\libsyncengine\syncpal\syncpal.cpp:1044: return (side == ReplicaSide::Local ? _localFSObserverWorker->liveSnapshot() : _remoteFSObserverWorker->liveSnapshot());
+src\libsyncengine\syncpal\syncpal.cpp:1048: if (side == ReplicaSide::Unknown) {
+src\libsyncengine\syncpal\syncpal.cpp:1052: return (side == ReplicaSide::Local ? _localOperationSet : _remoteOperationSet);
+src\libsyncengine\syncpal\syncpal.cpp:1056: if (side == ReplicaSide::Unknown) {
+src\libsyncengine\syncpal\syncpal.cpp:1060: return (side == ReplicaSide::Local ? _localUpdateTree : _remoteUpdateTree);
+src\libsyncengine\syncpal\syncpal.cpp:1123: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\syncpal\syncpal.cpp:1441: if (caller == PauseCaller::User) {
+src\libsyncengine\syncpal\syncpal.cpp:1454: if (behavior == DbBehaviorAfterStop::Remove) _remoteFSObserverWorker.reset();
+src\libsyncengine\syncpal\syncpal.cpp:1459: _syncDb->setAutoDelete(behavior == DbBehaviorAfterStop::Remove);
+src\libsyncengine\syncpal\syncpal.cpp:1472: return (_syncPalWorker->step() == SyncStep::Idle && !restart());
+src\libsyncengine\syncpal\syncpal.cpp:1491: if (exitCode == ExitCode::NetworkError) {
+src\libsyncengine\syncpal\syncpal.cpp:1578: // Delete nodes with parentNodeId == NULL
+src\libsyncengine\syncpal\syncpal.cpp:1579: LOG_DEBUG(KDC::Log::instance()->getLogger(), "Delete nodes with parentNodeId == NULL");
+src\libsyncengine\syncpal\syncpal.cpp:1618: if (side == ReplicaSide::Unknown) {
+src\libsyncengine\syncpal\syncpal.cpp:1623: if (side == ReplicaSide::Local) {
+src\libsyncengine\syncpal\syncpal.cpp:1627: } else if (side == ReplicaSide::Remote) {
+src\libsyncengine\syncpal\syncpal.cpp:1675: if (ioError == IoError::AccessDenied) { // A parent of the file does not have sufficient right
+src\libsyncengine\syncpal\syncpal.cpp:1885: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\syncpal\syncpal.cpp:1888: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\syncpal\syncpal.cpp:1932: if (fileStat.nodeType == NodeType::Directory) {
+src\libsyncengine\syncpal\syncpal.cpp:1939: if (dbNode.size() == fileStat.size && sameModifiedTime &&
+src\libsyncengine\syncpal\syncpal.cpp:1940: (!dbNode.created().has_value() || dbNode.created().value() == fileStat.creationTime)) {
+src\libsyncengine\syncpal\syncpal.cpp:1958: assert(_localSnapshot.use_count() == 1);
+src\libsyncengine\syncpal\syncpal.cpp:1961: assert(_remoteSnapshot.use_count() == 1);
+src\libsyncengine\syncpal\syncpal.h:124: bool operator==(const SyncProgress &other) const {
+src\libsyncengine\syncpal\syncpal.h:125: return _currentFile == other._currentFile && _totalFiles == other._totalFiles &&
+src\libsyncengine\syncpal\syncpal.h:126: _completedSize == other._completedSize && _totalSize == other._totalSize &&
+src\libsyncengine\syncpal\syncpal.h:127: _estimatedRemainingTime == other._estimatedRemainingTime;
+src\libsyncengine\syncpal\syncpalworker.cpp:78: return pair.second.worker && pair.second.worker->exitCode() == ExitCode::BackError &&
+src\libsyncengine\syncpal\syncpalworker.cpp:79: pair.second.worker->exitCause() == ExitCause::DriveAccessError;
+src\libsyncengine\syncpal\syncpalworker.cpp:91: return pair.second.worker && pair.second.worker->exitCode() == ExitCode::SystemError &&
+src\libsyncengine\syncpal\syncpalworker.cpp:96: return pair.second.worker && pair.second.worker->exitCode() == ExitCode::TooManyDeleteOperations;
+src\libsyncengine\syncpal\syncpalworker.cpp:122: if (worker->exitCode() == ExitCode::NetworkError) networkIssue = true;
+src\libsyncengine\syncpal\syncpalworker.cpp:123: if (worker->exitCode() == ExitCode::BackError && blockingExitCauses.contains(worker->exitCause())) {
+src\libsyncengine\syncpal\syncpalworker.cpp:127: if (worker->exitCode() == ExitCode::SystemError &&
+src\libsyncengine\syncpal\syncpalworker.cpp:132: if (worker->exitCode() == ExitCode::InvalidOperation) invalidOperation = true;
+src\libsyncengine\syncpal\syncpalworker.cpp:154: if (workers.at(side).worker->exitCode() == ExitCode::RateLimited) {
+src\libsyncengine\syncpal\syncpalworker.cpp:171: return pair.second.worker && pair.second.worker->exitCode() == ExitCode::UpdateRequired;
+src\libsyncengine\syncpal\syncpalworker.cpp:309: if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\syncpal\syncpalworker.cpp:333: LOG_IF_FAIL(rfsoWorker.worker && rfsoWorker.side == ReplicaSide::Remote)
+src\libsyncengine\syncpal\syncpalworker.cpp:361: if (worker == nullptr || worker->isRunning()) return;
+src\libsyncengine\syncpal\syncpalworker.cpp:372: syncDirChanged = worker->exitCode() == ExitCode::DataError && worker->exitCause() == ExitCause::SyncDirChanged;
+src\libsyncengine\syncpal\syncpalworker.cpp:377: } else if (!pauseAsked() && fsoWorker.side == ReplicaSide::Remote) {
+src\libsyncengine\syncpal\syncpalworker.cpp:380: LOG_IF_FAIL(fsoWorker.side == ReplicaSide::Local);
+src\libsyncengine\syncpal\syncpalworker.cpp:470: (_step == SyncStep::Idle ||
+src\libsyncengine\syncpal\syncpalworker.cpp:471: _step == SyncStep::Propagation2)) { // Pause only if we are Idle or in Propagation2 (because it needs network)
+src\libsyncengine\syncpal\syncpalworker.cpp:613: if (step == SyncStep::UpdateDetection1) {
+src\libsyncengine\syncpal\syncpalworker.cpp:841: if (_syncPal->vfsMode() == VirtualFileMode::Off) return;
+src\libsyncengine\syncpal\syncpalworker.cpp:912: if (managedEntryError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\syncpal\syncpalworker.cpp:918: if (managedEntryError == IoError::AccessDenied) {
+src\libsyncengine\syncpal\syncpalworker.cpp:990: if ((vfsStatus.isHydrated && pinState == PinState::OnlineOnly) ||
+src\libsyncengine\syncpal\syncpalworker.cpp:991: (!vfsStatus.isHydrated && pinState == PinState::AlwaysLocal)) {
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:46: auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors;
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:66: auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors;
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:93: auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors;
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:118: auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors;
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:169: if (const auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors; errors.contains(nodeId)) {
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:175: for (auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors; const auto &error: errors) {
+src\libsyncengine\syncpal\tmpblacklistmanager.cpp:203: auto &errors = side == ReplicaSide::Local ? _localErrors : _remoteErrors;
+src\libsyncengine\syncpal\tmpblacklistmanager.h:57: return side == ReplicaSide::Local ? SyncNodeType::TmpLocalBlacklist : SyncNodeType::TmpRemoteBlacklist;
+src\libsyncengine\syncpal\virtualfilescleaner.cpp:159: const bool success = (ioError == IoError::Success) && endOfDir && !directoryIterationException;
+src\libsyncengine\syncpal\virtualfilescleaner.cpp:294: const bool iterationSuccess = (iterationIoError == IoError::Success) && endOfDir && !directoryIterationException;
+src\libsyncengine\update_detection\blacklist_changes_propagator\blacklistpropagator.cpp:148: if (managedDirEntryError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\blacklist_changes_propagator\blacklistpropagator.cpp:155: if (managedDirEntryError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\blacklist_changes_propagator\blacklistpropagator.cpp:211: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\blacklist_changes_propagator\blacklistpropagator.cpp:258: if (job.exitInfo() == ExitInfo{ExitCode::SystemError, ExitCause::FileAccessError}) {
+src\libsyncengine\update_detection\file_system_observer\checksum\computechecksumjob.cpp:56: if (XXH3_64bits_reset(state) == XXH_ERROR) {
+src\libsyncengine\update_detection\file_system_observer\checksum\computechecksumjob.cpp:69: if (XXH3_64bits_update(state, buf, len) == XXH_ERROR) {
+src\libsyncengine\update_detection\file_system_observer\checksum\computechecksumjob.cpp:75: } while (len == BUFSIZ);
+src\libsyncengine\update_detection\file_system_observer\snapshot\livesnapshot.cpp:34: Snapshot(side, side == ReplicaSide::Local ? dbNode.nodeIdLocal().value() : dbNode.nodeIdRemote().value()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\livesnapshot.cpp:72: if (newItem.parentId() == newItem.id()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\livesnapshot.cpp:81: if (child->normalizedName() == newItem.normalizedName() && child->id() != newItem.id()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\livesnapshot.cpp:150: if (itemId == rootFolderId()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\livesnapshot.cpp:210: parentIsRoot = id == rootFolderId();
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:58: if (itemIt == _items.end()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:73: if (rootItemIt == _items.end()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:84: if (pathIt->lexically_normal() == SyncPath(Str("/")).lexically_normal()) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:91: if (child->name() == *pathIt) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:139: parentIsRoot = id == _rootFolderId;
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:244: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:331: if (itemId == _rootFolderId) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:337: if (directParentId == ancestorItemId) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:341: if (directParentId == _rootFolderId) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:350: if (itemId == _rootFolderId) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.cpp:360: if (tmpNextParentId == nextParentId) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshot.h:81: assert(it->second.use_count() == 1);
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.cpp:157: if (other.lastChangeRevision() == 0 && _snapshotRevisionHandler) {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:78: bool operator==(const SnapshotItem &other) const {
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:79: return _id == other._id && _parentId == other._parentId && _name == other._name &&
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:80: _normalizedName == other._normalizedName && _createdAt == other._createdAt &&
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:81: _lastModified == other._lastModified && _type == other._type && _size == other._size &&
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:82: _isLink == other._isLink && _contentChecksum == other._contentChecksum && _canWrite == other._canWrite &&
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotitem.h:83: _canShare == other._canShare;
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotrevisionhandler.h:28: if (this == &other) return *this;
+src\libsyncengine\update_detection\file_system_observer\snapshot\snapshotrevisionhandler.h:51: if (++_revision == std::numeric_limits<SnapshotRevision>::max()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:122: ok = exitCode == ExitCode::Ok;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:128: ok = exitCode == ExitCode::Ok;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:134: ok = exitCode == ExitCode::Ok;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:152: if (_syncPal->operationSet(ReplicaSide::Local)->nbOps() == 0) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:155: if (_syncPal->operationSet(ReplicaSide::Remote)->nbOps() == 0) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:181: const auto &dbPath = side == ReplicaSide::Local ? localDbPath : remoteDbPath;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:205: if (side == ReplicaSide::Remote) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:240: bool checkTemplate = side == ReplicaSide::Remote;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:241: if (side == ReplicaSide::Local) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:257: ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:281: if (dbNode.type() == NodeType::Directory && !addFolderToDelete(dbPath)) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:307: if (side == ReplicaSide::Remote && isPathTooLong(snapshotPath, nodeId, snapshot->type(nodeId))) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:315: if (side == ReplicaSide::Local &&
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:329: const auto sameSize = snapshot->isLink(nodeId) || snapshot->size(nodeId) == dbNode.size();
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:331: if (dbNode.type() == NodeType::File &&
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:332: (!sameModifiedTime || !sameSize || (snapshotCreatedAt != dbCreatedAt && side == ReplicaSide::Local))) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:369: if (dbPath == destinationPath) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:395: if (nodesIdsIt->dbNodeId == _syncPal->syncDb()->rootNode().nodeId()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:454: if (side == ReplicaSide::Local && inferExitCode == ExitCode::SystemError) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:512: bool checkOnlyDir = i == 0;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:520: if (*snapIdIt == snapshot->rootFolderId()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:572: if (side == ReplicaSide::Local && !checkAndFixLocalTimestamp(type, createdAt, _syncPal->localPath() / snapshotPath,
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:600: ss << L"type=" << (fsOp->objectType() == NodeType::Directory ? L"dir" : L"file");
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:601: if (fsOp->operationType() == OperationType::Move) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:651: if (localSnapshotSize != remoteSnapshotSize && localsnapshotModificationTime == dbNode.lastModifiedLocal().value() &&
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:652: localsnapshotModificationTime == remotesnapshotModificationTime) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:693: if (side == ReplicaSide::Remote) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:714: if (const NodeId localId = side == ReplicaSide::Local ? tmpNodeId : otherTmpNodeId;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:718: if (const NodeId remoteId = side == ReplicaSide::Remote ? tmpNodeId : otherTmpNodeId;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:745: if (const NodeId localId = side == ReplicaSide::Local ? tmpNodeId : otherTmpNodeId;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:749: if (const NodeId remoteId = side == ReplicaSide::Remote ? tmpNodeId : otherTmpNodeId;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:801: if (dbNode.created().has_value() && snapshot->createdAt(localNodeId) == dbNode.created()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:806: if (snapshot->name(localNodeId) == dbNode.nameLocal()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:814: if (snapshot->type(localNodeId) == NodeType::Directory) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:825: if (snapshot->lastModified(localNodeId) == dbNode.lastModified(ReplicaSide::Local)) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:830: if (snapshot->size(localNodeId) == dbNode.size()) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:864: if (ioError == IoError::InvalidFileName) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:868: } else if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:905: if (remoteSnapshot->type(childId) == NodeType::Directory) {
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:984: side == ReplicaSide::Local ? _lastLocalSnapshotSyncedRevision : _lastRemoteSnapshotSyncedRevision;
+src\libsyncengine\update_detection\file_system_observer\computefsoperationworker.cpp:985: if (lastItemChangeSnapshotRevision == 0 || lastItemChangeSnapshotRevision > lastSyncedSnapshotRevision) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:47: if (_fileDescriptor == -1) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:65: if (len == -1) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:110: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:148: if (ioError == IoError::NoSuchFileOrDirectory && dir != _folder) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:155: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:157: } else if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:217: if (outcome.returnValue == -1) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:268: if (it == _pathToWatch.end()) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_linux.cpp:281: if (const auto wd = inotify_rm_watch(static_cast<int>(_fileDescriptor), wid); wd > -1 || errno == EINVAL) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:81: if (_directoryHandle == INVALID_HANDLE_VALUE) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:104: if (errorCode == ERROR_NOTIFY_ENUM_DIR) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:118: if (result == 1) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:131: if (errorCode == ERROR_NOTIFY_ENUM_DIR) {
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:178: if (opType == OperationType::MoveOut) opType = OperationType::Move; // "MoveOut" is considered as Move from now on
+src\libsyncengine\update_detection\file_system_observer\folderwatcher_win.cpp:186: if (notifInfo->NextEntryOffset == 0) {
+src\libsyncengine\update_detection\file_system_observer\fsoperation.h:45: bool operator==(const FSOperation &o) const { return !(*this != o); }
+src\libsyncengine\update_detection\file_system_observer\fsoperationset.cpp:121: if (getOp(id, opPtr) && opPtr->operationType() == opType) {
+src\libsyncengine\update_detection\file_system_observer\fsoperationset.h:58: return pathDepth1 == pathDepth2 ? id1 < id2 : pathDepth1 < pathDepth2;
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:102: if (exitInfo.cause() == ExitCause::NotFound) return ExitCode::Ok;
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:151: if (opTypeFromOS == OperationType::Delete) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:227: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:242: if (opTypeFromOS == OperationType::Edit || opTypeFromOS == OperationType::Rights) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:244: if (_liveSnapshot.size(nodeId) == fileStat.size && _liveSnapshot.lastModified(nodeId) == fileStat.modificationTime &&
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:245: _liveSnapshot.createdAt(nodeId) == fileStat.creationTime) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:256: if ((vfsStatus.isHydrated && pinState == PinState::OnlineOnly) ||
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:257: (!vfsStatus.isHydrated && pinState == PinState::AlwaysLocal)) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:283: if (parentPath == _rootFolder) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:293: if (opTypeFromOS == OperationType::Delete) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:301: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:343: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:367: //                if (nodeType == NodeType::File) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:375: if (nodeType == NodeType::Directory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:399: if (_syncPal->vfsMode() == VirtualFileMode::Mac) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:426: if (nodeType == NodeType::File) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:577: if (const auto exitInfo = exploreDir(_rootFolder); exitInfo.code() == ExitCode::Ok && !stopAsked()) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:660: valid = (!lastModifiedRemote || *lastModifiedRemote == lastModifiedLocal);
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:689: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:692: } else if (ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:696: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:730: if (itemType.ioError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:732: } else if (itemType.ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:751: if (ioError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:825: if (entryIoError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:831: if (entryIoError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:863: if (entryIoError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:867: } else if (entryIoError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:883: if (absolutePath.parent_path() == _rootFolder) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:887: if (exitInfo.cause() == ExitCause::NotFound) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:897: if (entryIoError == IoError::NoSuchFileOrDirectory) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:902: } else if (entryIoError == IoError::AccessDenied) {
+src\libsyncengine\update_detection\file_system_observer\localfilesystemobserverworker.cpp:928: << L" isDir:" << (itemType.nodeType == NodeType::Directory) << L" size:"
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:107: if (updateFlag == ForcedUpdate::Asked) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:126: if (longPollJob->exitInfo() == ExitInfo(ExitCode::NetworkError, ExitCause::NetworkTimeout))
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:129: if (longPollJob->exitInfo() == ExitInfo(ExitCode::BackError, ExitCause::HttpErr)) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:254: if (cursorData == CursorData{}) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:569: if (exitInfo == ExitInfo{ExitCode::BackError, ExitCause::HttpErr}) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:614: if (item.id() == _liveSnapshot.rootFolderId()) return ExitCode::Ok;
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:618: if (item.name() == ApiTranslator::v3SpecialFolderNames.at(SpecialRemoteFolder::Shared) &&
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:619: item.parentId() == ApiTranslator::v2RootFolderRemoteId()) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:630: if (exitInfo.cause() == ExitCause::TmpDirAccessError) return exitInfo;
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:661: if (_liveSnapshot.type(item.parentId()) == NodeType::File) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:673: << (item.type() == NodeType::Directory) << L", size:" << item.size() << L", isLink:"
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:677: if (item.type() == NodeType::File) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:748: sentry::pTraces::counterScoped::RFSOExploreItem itemHandlingMonitor(cursorPersistence == CursorPersistence::None, syncDbId());
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:797: if (remoteDirId == sharedFolderRemoteId || remoteDirId == ApiTranslator::v2RootFolderRemoteId())
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:837: sentry::pTraces::scoped::RFSOBackRequest perfMonitorBackRequest(cursorPersistence == CursorPersistence::None, syncDbId());
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:849: if (job->exitInfo().code() == ExitCode::RateLimited) setPauseDuration(job->sleepDuration());
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1027: if (exitInfo.cause() == ExitCause::TmpDirAccessError) return exitInfo;
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1092: actionInfo.snapshotItem.setType(fileTypeString == fileKey ? NodeType::File : NodeType::Directory);
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1118: if (fileTypeString == fileKey && !JsonParserUtility::extractValue(actionFileObj, sizeKey, fileSize, false))
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1142: actionInfo.snapshotItem.setType(fileTypeString == fileKey ? NodeType::File : NodeType::Directory);
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1196: if (exitCause() == ExitCause::NetworkTimeout) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1201: if (exitCause() == ExitCause::FullListParsingError) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1211: if (actionInfo.actionCode == ActionCode::ActionCodeMoveIn) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1275: if (actionInfo.actionCode == ActionCode::ActionCodeCreate) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1281: if (actionInfo.actionCode == ActionCode::ActionCodeMoveIn) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1314: if (job->getStatusCode() == Poco::Net::HTTPResponse::HTTP_FORBIDDEN ||
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1315: job->getStatusCode() == Poco::Net::HTTPResponse::HTTP_NOT_FOUND) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1360: if (exitInfo.cause() == ExitCause::TmpDirAccessError) {
+src\libsyncengine\update_detection\file_system_observer\remotefilesystemobserverworker.cpp:1507: if (exitInfo.code() == ExitCode::RateLimited) setPauseDuration(job->sleepDuration());
+src\libsyncengine\update_detection\update_detector\node.cpp:69: bool Node::operator==(const Node &n) const {
+src\libsyncengine\update_detection\update_detector\node.cpp:70: return n._idb == _idb && n._name == _name;
+src\libsyncengine\update_detection\update_detector\node.cpp:110: if (normalizedChildName == normalizedName && !child->hasChangeEvent(except)) {
+src\libsyncengine\update_detection\update_detector\node.cpp:150: if (node.second->name() == name) {
+src\libsyncengine\update_detection\update_detector\node.cpp:174: if (child == tmpNode) {
+src\libsyncengine\update_detection\update_detector\node.cpp:230: if (_parentNode && _parentNode->isRoot() && _name == Utility::commonDocumentsFolderName()) {
+src\libsyncengine\update_detection\update_detector\node.cpp:237: if (_parentNode && _parentNode->isRoot() && _name == Utility::sharedFolderName()) {
+src\libsyncengine\update_detection\update_detector\node.cpp:272: if (potentialChild->id().has_value() && potentialChild->id() == _id) return false; // potentialChild cannot be its own parent
+src\libsyncengine\update_detection\update_detector\node.cpp:279: if (*potentialChild->id() == *_id) return true; // This node is a parent of `potentialChild`
+src\libsyncengine\update_detection\update_detector\node.h:89: bool operator==(const Node &n) const;
+src\libsyncengine\update_detection\update_detector\node.h:154: bool hasChangeEvent(const OperationType op) const { return (_changeEvents & op) == op; }
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:34: new Node(dbNode.nodeId(), side, (side == ReplicaSide::Local ? dbNode.nameLocal() : dbNode.nameRemote()),
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:35: NodeType::Directory, {}, (side == ReplicaSide::Local ? dbNode.nodeIdLocal() : dbNode.nodeIdRemote()),
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:36: (side == ReplicaSide::Local ? dbNode.created() : dbNode.created()),
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:37: (side == ReplicaSide::Local ? dbNode.lastModifiedLocal() : dbNode.lastModifiedRemote()), 0, nullptr))),
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:100: if (name == childNode->name()) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:106: if (tmpChildNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:132: if (normalizedSyncName == childNode->normalizedName()) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:138: if (tmpChildNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:161: if (it == _validNodes.end()) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:166: if (directParent->id() == ancestorNodeId) {
+src\libsyncengine\update_detection\update_detector\updatetree.cpp:170: if (directParent == _rootNode) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:60: syncDbId(), _side == ReplicaSide::Remote ? SyncNodeType::TmpRemoteBlacklist : SyncNodeType::TmpLocalBlacklist,
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:72: if (node->status() == NodeStatus::ToDelete || (node->id().has_value() && tmpBlacklist.contains(node->id().value()))) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:128: if (exitCode == ExitCode::Ok && !checkTreeIntegrity()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:133: if (exitCode == ExitCode::Ok) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:269: if (existingNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:395: if (opType == OperationType::Edit) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:426: if (_side == ReplicaSide::Local) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:449: const OperationType opType = op->operationType() == OperationType::Create ? OperationType::Edit : OperationType::Delete;
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:466: if (opType == OperationType::Edit) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:504: if (newNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:511: if (opType == OperationType::Edit) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:563: if (currentNode == _updateTree->rootNode()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:629: if (newNode->name() == operation->path().filename().native()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:658: if (newNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:744: if (newNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:802: std::optional<NodeId> rootNodeId = (_side == ReplicaSide::Local ? _syncDbReadOnlyCache.rootNode().nodeIdLocal()
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:812: if (dbNodeIdIt == dbNodeIds.end()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:816: if (dbNodeId == rootNodeId.value()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:829: if (_updateTree->nodes().find(newNodeId) == _updateTree->nodes().end()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:865: _side == ReplicaSide::Local ? dbNode.lastModifiedLocal().value() : dbNode.lastModifiedRemote().value();
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:866: SyncName name = _side == ReplicaSide::Local ? dbNode.nameLocal() : dbNode.nameRemote();
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:869: if (newNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1010: if (newNode == nullptr) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1052: if (childNode->type() == NodeType::Directory && name == childNode->name()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1098: assert(ancestorNode == _updateTree->rootNode());
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1111: if (childNode->type() == NodeType::Directory && name == childNode->name()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1168: if (childNode->type() == NodeType::Directory) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1285: auto typeStr = type == OperationType::Create ? L"Create" : L"Delete";
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1357: assert(node.use_count() == 1);
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1411: node->setModificationTime(_side == ReplicaSide::Local ? dbNode.lastModifiedLocal() : dbNode.lastModifiedRemote());
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1413: if (node->size() == 0) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1427: if (child.second->name() == node->name() && child.second->isTmp()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1454: if (brotherNode == tmpNode || brotherNode->isTmp() || brotherNode->hasChangeEvent(OperationType::Delete)) continue;
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1455: if (brotherNode->name() == tmpNode->name()) {
+src\libsyncengine\update_detection\update_detector\updatetreeworker.cpp:1612: path = _side == ReplicaSide::Local ? localPath : remotePath;
