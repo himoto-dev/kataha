@@ -12449,3 +12449,52 @@ execution, and it does not depend on the checksum** — so the note is about a r
 
 **So the pattern-2 hit narrows to one: `GenericLocalDeleteJob`. It is being traced and it deletes rather than
 overwrites, which is the worse verb.**
+
+## Round 82: pattern 2 on kDrive closes — both hits dead, one residue named
+
+**Refutation condition: "dead if every construction site passes a path the client itself computed."** → **dead
+for the server-name route.**
+
+```text
+genericlocaldeletejob.cpp:25-34   stores SyncPath unchanged; runJob forwards it unchanged
+                        :50-57    hardDelete -> IoHelper::deleteItemAtomically(path, cache)
+                       no       containment, existence or sync-root check anywhere in the class
+```
+
+**The only direct caller** (`syncpal.cpp:1538-1572`) resolves `oldLocalPath` from SyncDb by node id, checks the
+lookup succeeded, and passes it. **Every other route goes through `SyncLocalDeleteJob`**, whose callers are the
+executor's node paths, the blacklist propagator's DB paths, SyncPal's own relative paths, and the conflict
+corrector's canonicalised paths with a containment check.
+
+**And the decisive line:** `SyncDb::path` appends **`nameLocal`** to the local path (`syncdb.cpp:1356-1372`), not
+`nameDrive`. **The name that reaches the delete came from the local filesystem, not from a listing.**
+
+## The residue, named and not inflated
+
+**`SyncDb::path` appends a stored name without a containment predicate.** If a stored local name ever contained
+`..` or a separator, the delete would escape the sync root. **A local filesystem cannot produce a component named
+`..`, so the writer would have to be DB corruption or another local process.**
+
+**That is not an attacker: a process that can corrupt the client's SQLite database can already delete files
+itself.** Recorded as hardening note 23 — *validate a stored path component at the point it is joined, not only
+at the point it is read* — because the class is legitimate even where the attacker is not.
+
+| claim | state |
+|---|---|
+| `GenericLocalDeleteJob` validates the path it deletes | **measured-false** |
+| a server-supplied name reaches a direct constructor | **measured-false — none found** |
+| the path it deletes is built from `nameLocal`, not `nameDrive` | **measured-true — `syncdb.cpp:1356-1372`** |
+| `..` or an absolute path would survive the job boundary | **measured-true** |
+| a corrupted DB name could escape the sync root | **unmeasured, and requires local DB write access** |
+
+## Pattern 2 on kDrive, summed
+
+```text
+10 classes override canRun with real checks
+ 2 classes mutate local data and inherit the unconditional default
+   DirectDownloadJob   dead - fixed temp dir, find_last_of basename, Authenticode gate
+   GenericLocalDeleteJob dead - local-derived names, no server component
+ 0 new findings; 2 notes (22 checksum channel, 23 stored path components)
+```
+**The pattern found exactly the two absences it should have. That both are harmless is a fact about kDrive,
+measured, and worth as much as a hit would have been.**
