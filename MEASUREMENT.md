@@ -11020,3 +11020,48 @@ VDP fixes.
 
 **The 200-round budget was not the constraint. The constraint was that a fourth and fifth surface
 would have cost more rounds than a finding is worth, and the pattern was already established at 28.**
+
+# Phase 5 — round 52: the filing policy changes, and the stock becomes a list
+
+**Operator instruction: submission is impossible until a passport exists, so applications are stocked
+and rounds continue.** Recorded as `POLICY.md`, which now outranks any round-level plan.
+
+## What the policy says
+
+```text
+1  every finding is carried to a paste-ready document and a packet, then stocked
+2  no round is spent trying to submit — submitting is blocked on a document, not on work
+3  when the passport exists, the stock is filed oldest-first, with each reference recorded
+4  a finding is never dropped for being unsubmittable today
+5  kataha/knowledge/stock.md is the single list
+```
+
+**And the sentence that changes how a round is judged:**
+
+> *The measure of a round becomes: did it add to the stock, or close a surface with evidence.
+> Not: did it file something.*
+
+## The stock, measured
+
+| | |
+|---|---|
+| total | **12** |
+| paste-ready, blocked only on identity | **1** — `kchat-view-foreign-origin-token` |
+| packet only, blocked on destination shape | 9 |
+| filed with an attested reference | 2 |
+
+**Nine of the twelve have a packet but no paste-ready document.** Under the new policy that is a
+defect in the stock, not a fact about the world: a packet describes a destination's fields, and
+where the destination shape was never observed the packet is not something a person can paste.
+
+**So the next rounds have an obvious job that does not depend on any network:** turn the nine into
+paste-ready documents of the same shape as the kChat one, and keep hunting with whatever budget is
+left over.
+
+| claim | state |
+|---|---|
+| submission is blocked on identity verification, not on findings | **true by operator attestation** |
+| the policy is recorded where a future round will read it | **measured-true — POLICY.md, pointed to from stock.md** |
+| the stock has a single authoritative list | **measured-true — kataha/knowledge/stock.md** |
+| one finding is paste-ready today | **measured-true** |
+| nine are not | **measured-true — they need documents, which need no network** |
