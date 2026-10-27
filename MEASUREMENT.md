@@ -7293,3 +7293,86 @@ users as the protocol implementation.
 **whose defensive decisions are visible in the code and whose limitations are documented in the
 README.** Finding a defect in it will not come from looking for missing checks in the obvious
 places, because the obvious places have them.
+
+# Phase 3 — round 8: the buffer cursor asserts but does not bound, and every caller bounds it
+
+## The lead
+
+`BorrowedBytesMut::commit_and_split_to(cnt)` guards the *commit* but not the *count*:
+
+```rust
+pub(crate) fn commit_and_split_to(&mut self, cnt: usize) -> BytesMut {
+    assert!(!self.committed, "recommitting a BorrowedBytesBuf");
+    self.committed = true;
+    self.bytes.advance(self.cursor);
+    self.cursor = 0;
+    self.bytes.split_to(cnt)          // panics if cnt > len
+}
+```
+
+`split_to` panics when `cnt` exceeds the remaining length. **A network-controlled `cnt` reaching
+this line would be a remote panic — a DoS.** That is the shape worth checking.
+
+## Precondition, counted
+
+```text
+call sites outside the file's own tests      3
+  wire/server_config.rs:44
+  wire/data_frag.rs:111
+  wire/data.rs:57
+```
+
+## All three, with the guard shown
+
+```rust
+// server_config.rs
+if buf.len() < 2 { return Err(InsufficientData) };
+let data_len = buf.get_u16() as usize;
+if data_len > Self::MAX_SERVER_CONFIG_BYTES { return Err(FieldTooLarge) }   // explicit cap
+if buf.len() < data_len { return Err(InsufficientData) }                    // bound
+let data = buf.commit_and_split_to(data_len);
+
+// data_frag.rs
+if buf.len() < Self::WIRE_OVERHEAD { return Err(InsufficientData) };
+let data_len = buf.get_u16() as usize;
+if buf.len() < data_len { return Err(InsufficientData) }                    // bound
+let data = buf.commit_and_split_to(data_len);
+
+// data.rs
+if buf.len() < Self::WIRE_OVERHEAD { return Err(InsufficientData) };
+let data_len = buf.get_u16() as usize;
+if buf.len() < data_len { return Err(InsufficientData) }                    // bound
+let data = buf.commit_and_split_to(data_len);
+```
+
+**Every caller reads the length, then checks it against the buffer before committing.** The
+assert in the callee is a development aid, and the actual bound lives at the call site.
+
+## Result
+
+| claim | state |
+|---|---|
+| `commit_and_split_to` does not bound `cnt` | **measured — true** |
+| all 3 production callers bound it first | **measured** |
+| a network-controlled `cnt` can reach the split unguarded | **false — 3 of 3 guard it** |
+| `server_config` additionally caps the field | **measured — `MAX_SERVER_CONFIG_BYTES`** |
+| the panic is reachable from the network | **unmeasured — would need a caller I have not found** |
+
+## Five leads, five closed
+
+| round | lead | closed by |
+|---|---|---|
+| 3 | no bound on fragment reassembly | the programme forbids DoS testing |
+| 5 | auth state machine | sound — no bypass |
+| 6 | weak password hashing / JWT claims | documented reference implementation |
+| 7 | `unsafe` in the core library | one block, correct |
+| 8 | unbounded split in the cursor type | **3 of 3 callers bound it** |
+
+## The shape of this target, now measurable
+
+Five hypotheses, each a plausible defect class, each closed by reading the code that would have
+to be wrong. **In every case the defence was present and deliberate.**
+
+That is not a reason to stop — it is a reason to change what I am looking for. **The remaining
+question is not "is there a missing check" but "is there a check that is present and wrong"** —
+a logic error in a place that looks defended. Those do not show up by reading for absence.
