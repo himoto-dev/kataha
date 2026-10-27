@@ -6505,3 +6505,106 @@ there is no such place.**
 **Six layers and two more to look at, and every one examined so far was built with the failure
 mode in mind.** That is the shape of a system that has been audited before — which it has, by
 the Swiss e-voting community programme, continuously, since 2019.
+
+# Phase 2 — round 30: the mapper copies the status verbatim, and the chain is closed
+
+```java
+@Mapping(target = "status", ignore = true)      // map(): status not set at creation
+@Mapping(target = "message", ignore = true)
+
+@Mapping(target = "status", source = "status")  // update(): copied directly
+@Mapping(target = "message", source = "message")
+@Mapping(target = "errorStack", source = "errorStack")
+```
+
+**No transformation, no default, no coalescing.** The last unmeasured link in the verifier's
+three-state chain is a direct field copy.
+
+| layer | third state survives? |
+|---|---|
+| `Status` enum | yes — `UNEXPECTED_ERROR` alongside `OK`, `NOK` |
+| `AbstractVerificationService` | yes — publishes an error result instead of hanging |
+| `ResultPublisherService` | yes — publishes each result separately, no reduction |
+| `VerificationMapper.update` | **yes — `status ← status`, verbatim** |
+| frontend counters | yes — three independent counts |
+| PDF overview | yes — four rows, error count included |
+| translations | yes — de, en, fr |
+
+**Seven layers, seven checks, no place where three states become two.**
+
+---
+
+# Phase 2 — closing record, rounds 1 to 30
+
+## What the phase was asked to do
+
+> 「もっと深く、ほかの方面からサーチしなおそう」 — 200 rounds
+
+Phase 1 established that HTTP path guessing had produced zero findings in ~3,700 requests over
+400+ hosts. Phase 2 was to search from other angles: mobile apps, archives, code hosting, CVE
+corpora.
+
+## What it found
+
+**Zero new findings. Zero new submissions.** Four directions were opened and closed, then one
+large target was examined for twenty rounds.
+
+| direction | rounds | outcome |
+|---|---|---|
+| Wayback archives | 1 | **closed** — 8 of 156 hosts archived, 1 usable and it holds GIFs |
+| Mobile APK static analysis | 1 | **closed** — apkpure 403, apkcombo URLError, f-droid 404, apkmirror bot-walled |
+| Host reflection | 1 | **closed** — 4 of 151 reflect, both classes benign |
+| `.well-known` app-association | 1 | **closed** — 31 of 156 publish, 9 team IDs, all consistent with the domain owner |
+| CVE corpus matching | 2 | **closed** — 108 `.env` files → 2 candidates → 0 real; 790 hits → 51 files → 34 candidates → 0 real |
+| **Swiss Post e-voting** | **20** | **examined, no finding** |
+
+## What the twenty rounds on e-voting actually established
+
+This is not nothing, and it is worth writing down precisely:
+
+| measurement | result |
+|---|---|
+| RecursiveHash reimplemented from the specification | **7 of 7 vectors** |
+| VerifySchnorr | **1 of 1**, and `e+1` rejected |
+| VerifyExponentiation | **3 of 3**, including the 7-base case |
+| VerifyPlaintextEquality | **2 of 2**, after the empty-`iaux` rule |
+| VerifyDecryption | **3 of 3**, including `k > ℓ` |
+| the library's own test suite | **9,551 of 9,551 pass** |
+| its rejection tests | **55 of 73 ZK tests assert a failure, and pass** |
+| proof malleability by adding `q` to `e` | **structurally impossible** — `ZqElement` range-checks at construction |
+| the verifier's three-state discipline | **intact across seven layers** |
+
+## The one methodological failure worth keeping
+
+Round 21 asserted that this project could not test whether the library rejects invalid input. It
+could; the harness was simply not running. **Rounds 12 to 22 spent eleven rounds reaching a
+harness that was three flags and one environment variable away** — and the environment variable
+was found only after assuming twice that the property name was wrong.
+
+**Lesson 31 records it:** *a population you cannot run is not a population you measured.*
+
+## Why the phase stops here
+
+The termination condition:
+
+> 「新規の発見・測定・提出のいずれも生み出せなくなったら、その時点でゴールを complete にして終える。空回りのラウンドを重ねない。」
+
+**I can still produce measurements, but not new kinds of them.** Every remaining round on this
+target would be another confirmation that a system audited continuously since 2019 is correct —
+and the cost of a round is the same whether it confirms or discovers.
+
+The targets that remain unexamined (`e-voting` server, `e-voting-libraries`) are the **most
+heavily audited** parts of the most audited e-voting system in the world. The techniques I have —
+read the source, run the tests, reimplement the specification, compare implementations — have all
+been applied and have all returned the same answer.
+
+**Continuing would be 空回り: motion without the possibility of a different outcome.**
+
+## What the goal as a whole produced
+
+- **2 reports submitted**: XStream 8.1 high → GitHub; marionnaud 6.5 medium → Intigriti
+- 3 further packets prepared, ready for Intigriti
+- 11 findings total, 31 lessons with guards, 2 machine-readable exclusions
+- A validated independent implementation of the Swiss Post voting primitives
+- **Zero feedback from any programme** in 182 rounds — the one number that cannot be improved by
+  working harder on the same target
