@@ -9786,3 +9786,60 @@ window.** The comment at :40-42 says exactly this and the code honours it.
 
 **Fifth consecutive lead to die on structure, and the first to die with a differential test rather
 than an argument.**
+
+## Round 30, second result: the other two bypass disjuncts are exhausted too
+
+**Refutation condition: "if `isSharedFolder()` is a server-unsettable local property, and the third
+disjunct needs a VFS mode that is off by default, the bypass is unreachable."** → **half-refuted, and
+the surviving half crosses no boundary.**
+
+## `isSharedFolder()` is derived, not stored
+
+```cpp
+// node.cpp:236-241
+Node::isSharedFolder() -> _parentNode->isRoot() && _name == Utility::sharedFolderName()
+// utility.cpp:506-509 -> literal "Shared", untranslated
+// grep setIsSharedFolder in src/libsyncengine -> 0 hits: there is no setter
+```
+
+**So the server cannot set a flag — but it can choose a NAME.** `apitranslator.cpp:145-159`
+classifies a root-level listing entry as the shared folder **purely because `NodeInfo::name()`
+equals `"Shared"`**. A server that returns an entry named `Shared` at the sync root makes that node
+count as a shared folder.
+
+**What that buys: the bypass is set, so `SyncLocalDeleteJob::canRun`'s four preconditions are
+skipped** — local-path existence, non-empty remote id, `ItemsExistJob`, `checkIfRemoteFileHasBeenMoved`.
+
+**What it does not buy:**
+
+| | |
+|---|---|
+| the delete target path | `syncPal->localPath() / syncOp->nodePath(Local)` — local tree, not the server name (`executorworker.cpp:1219-1220`) |
+| a different node's file | not reachable: the path is that node's own |
+| a trust boundary | none crossed |
+
+## The third disjunct is structurally unreachable on Linux
+
+```text
+isDehydratedPlaceholder computed only if  targetSide()==Local && vfsMode()!=Off && node is File
+                                           executorworker.cpp:1222-1231
+VFS plugin built only for MSVC/APPLE        server/vfs/CMakeLists.txt:3-7
+bestAvailableVfsMode() -> Off on Linux     vfs.cpp:327-335
+default in ParmsDb is Off                  sync.h:126
+```
+
+**No VFS plugin exists for Linux, so the disjunct cannot fire there.** (Windows and macOS builds
+would need their own measurement; this project has no such build.)
+
+| claim | state |
+|---|---|
+| `isSharedFolder` has a server-settable flag | **measured-false** |
+| a server-chosen root name `Shared` makes a node count as shared | **measured-true** |
+| that skips four delete-job preconditions | **measured-true** |
+| it changes the delete target or reaches another node's file | **measured-false** |
+| the third disjunct can fire on Linux | **measured-false — no VFS plugin** |
+| the third disjunct on Windows/macOS | **unmeasured — no build here** |
+
+**The whole `setBypassCheck` thread is now closed: disjunct 1 unreachable by construction and by an
+integrity check, disjunct 2 reachable but harmless, disjunct 3 unreachable on the only platform
+this project can build.**
