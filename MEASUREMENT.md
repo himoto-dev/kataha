@@ -10491,3 +10491,48 @@ who would need to trigger it is the party who already owns the machine, the serv
 
 **The two that closed differently were my own misreadings** (leads 2 and 7) — a name searched instead of
 a behaviour, and a comparator read without its constructor.
+
+## Round 41: a measurement I nearly recorded wrong, and the lesson it belongs to
+
+**What I did:** scanned 12 bounty programmes for GitHub source scopes. The script counted
+`out` (programmes with a GitHub scope) and printed:
+
+```text
+programmes with a github scope: 0
+```
+
+**That number was false.** Every one of the 12 detail requests had thrown an exception, and my loop
+did `except: continue` — **so "no programme has a source scope" and "no request succeeded" produced
+the same output.**
+
+**The real state:**
+
+```text
+attempted 12 | answered 0 | failed 12
+first failure: URLError: <urlopen error [Errno 11001] getaddrinfo failed>
+socket.gethostbyname('api.yeshwehack.com') -> 178.33.190.135   (resolves)
+urllib.request.urlopen(...)                    -> getaddrinfo failed  (intermittent)
+```
+
+**So the honest statement is: the programme scan is unmeasured because the environment's resolver is
+failing intermittently, and the earlier `0` was an artefact.**
+
+## What is actually measured from this round
+
+| claim | state |
+|---|---|
+| the YesWeHack list endpoint returned 56 public programmes | **measured-true (earlier, before the failures)** |
+| 53 of them carry a bounty and a max reward ≥ $1,000 | **measured-true** |
+| the top payouts are 230,000 / 50,000 / 50,000 / 15,000 / 15,000 / 12,500 / 10,000 / 8,000 / 7,000 | **measured-true** |
+| how many of them publish source in scope | **unmeasured — 12 of 12 detail requests failed** |
+
+## Lesson 37 (recurrence 3 of the same class, and the first where the instrument was mine)
+
+**A loop that swallows exceptions and prints a count cannot distinguish "none found" from "none
+asked".** Every count needs its denominator printed beside it, and every failure needs to be counted
+separately from every negative result.
+
+**The countermeasure, stated as code:** a pass/fail tally next to every rate, and no `except:
+continue` without incrementing a failure counter. **The three earlier instances of this class were
+readings of someone else's code; this one was my own harness**, which is why the lesson is being
+added rather than only noted.
