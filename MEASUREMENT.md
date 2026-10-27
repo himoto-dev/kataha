@@ -14135,3 +14135,61 @@ sources 322 -> 333    the build changed; the exposure did not
 
 **And one method note worth keeping: `Range: bytes=0-2047` plus a HEAD confirmed both maps without downloading 17 MB.**
 **The recorded sizes matched to the byte.** Re-verifying a 13 MB artefact does not require transferring 13 MB.
+
+## Round 104: 18 of 18 stamped. The stock is re-verified.
+
+| finding | verdict | scope |
+|---|---|---|
+| `alist-unauth-ffprobe-stderr-disclosure` | **verified** | end to end, fresh build, loopback |
+| `arm-mali-deferred` | **unmeasurable** | partial — a deferral record, not a vulnerability |
+| `chime-qa-google-key` | **verified** | live, read-only |
+| `filebrowser-signup-scope-server-root` | **verified** | end to end, fresh build, loopback |
+| `infomaniak-cors-credentials` | **verified** | live, read-only |
+| `kchat-calls-widget-redirect-token` | **verified** | source-level |
+| `kchat-desktop-sources-screen-capture` | **verified** | source-level |
+| `kchat-update-teams-server-injection-rce` | **verified** | source-level |
+| `kchat-view-foreign-origin-token` | **verified** | source-level |
+| `kdrive-macos-remote-name-removeall` | **verified** | source + call order |
+| `kinepolis-maps-key` | **verified** | live, single request |
+| `mali-csf-timeline-metadata` | **verified** | source, with the sibling-parser contrast |
+| `marionnaud-bundle-key` | **verified** | live, single request |
+| `mjrtheatres-sourcemap` | **verified** | live, HEAD + Range |
+| `superdrugmobile-env-file` | **verified** | live, one request |
+| `superdrugmobile-sourcemap` | **verified** | live, HEAD + Range |
+| `swapcard-graphql-introspection` | **verified** | live, one request |
+| `xstream-record-converter` | **verified** | source + fresh jar run |
+
+```text
+verified        17
+unmeasurable     1   (arm - a deferral record; not a vulnerability)
+refuted          0
+```
+
+## The five write-ups this exercise corrected
+
+**Not one finding was withdrawn, and five were wrong in their wording.** That is what a re-verification is for.
+
+| finding | what was wrong | now |
+|---|---|---|
+| `filebrowser` | the control was described as "the same requests return 404" — **POST still returns 200**, into the user's own home | the control shows no reach into the operator's tree |
+| `alist` | "2,168 bytes of stderr" — the real figure is **2,136**; 2,182 is the JSON message and 2,233 the body | three numbers that measure three things |
+| `chime` | "both hosts serve a page containing the key" — **member-qa 301s into app-qa** now | app-qa serves it, member-qa redirects to it |
+| `kdrive` | did not mention that `checkForUnsupportedCharacters` is **also called at `:1024`** | a second unguarded site, recorded |
+| `xstream` | "4 of 6 bypass attempts reached" — a fresh run reached **6 of 6** | stronger, not contradicted |
+
+**And one of my own notes was false:** I had written that the lab had no Go toolchain. **It had Go 1.25.3.**
+The filebrowser and alist findings were both re-measured end to end because of it.
+
+## What re-verification cost, and what it was worth
+
+```text
+live requests sent     17, across 8 hosts, read-only, >=1.2s apart
+builds run              2 (filebrowser, alist) from clean HEADs
+jar runs                1 (xstream)
+sources re-read         4 codebases
+findings withdrawn      0
+write-ups corrected     5
+```
+
+**Five corrections out of eighteen is a 28% error rate in the prose of a stock that was about to be filed.**
+None of the five changed a severity, and every one of them would have been found by the triager instead of by me.
