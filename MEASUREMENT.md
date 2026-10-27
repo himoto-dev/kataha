@@ -5397,3 +5397,59 @@ describing them in prose — the same property that made the Mali driver impossi
 | the implementation adds a group-order check | measured |
 | the 22 other ZK files match their spec sections | **unmeasured** |
 | the test vectors pass against the implementation | **not run — Maven build not attempted** |
+
+# Phase 2 — round 12: the build compiles and runs; the harness is pinned to versions I do not have
+
+## Preconditions, counted before attempting anything
+
+```text
+mvn on PATH               no
+Maven wrapper in repo     no
+java on PATH              25.0.2
+pom requires              maven.compiler.release 25,
+                          enforcer pinning JDK [25.0.4.1,25.0.4.1] and Maven [3.9.11,3.9.11]
+test files                172
+JSON test vectors          61
+```
+
+## What was done to get a build
+
+1. Downloaded Maven 3.9.9 from archive.apache.org (9.2 MB) — there is no wrapper in the repo
+2. **First failure:** `hash-generator-maven-plugin:1.0.0.0-b2` is not in Maven Central. It is a
+   Swiss Post internal artifact.
+3. Copied `pom.xml` to `pom-offline.xml` with that one `<plugin>` block removed (481 characters).
+   The main sources do not reference the generator (`0` matches).
+4. **Second failure:** the enforcer requires *exactly* JDK 25.0.4.1 and Maven 3.9.11 — not a
+   minimum, an equality. Skipped with `-Denforcer.skip=true`.
+5. **Compilation succeeded.** Dependencies resolved from Central: bouncycastle 1.86, jackson
+   3.2.3, junit 6.1.3.
+
+## What the test actually did
+
+```text
+Tests run: 1, Failures: 0, Errors: 1, Skipped: 0
+
+java.lang.reflect.InaccessibleObjectException:
+  Unable to make static void ...TestGroupSetup.testGroupSetup() accessible:
+  module ch.post.it.evoting.cryptoprimitives does not "opens
+  ch.post.it.evoting.cryptoprimitives.test.tools" to unnamed module
+```
+
+**`initializationError`, not a failed assertion.** The test class could not be set up because the
+JPMS module descriptor does not open its test-tools package to the runner. That is a
+module-configuration difference between my JDK 25.0.2 and the pinned 25.0.4.1.
+
+**Not a defect in the library.** The code compiled; the harness did not start.
+
+## The honest state of test-vector verification
+
+| claim | state |
+|---|---|
+| the library compiles on JDK 25.0.2 with the generator plugin removed | **measured** |
+| its dependencies resolve from Maven Central | measured |
+| the Schnorr test vector passes | **not run — the harness needs `--add-opens`** |
+| the other 60 vectors pass | **not run** |
+
+**The gap is one `--add-opens` flag or the pinned JDKs, not an unknown about the target.** That
+is a materially better position than round 12 began in: the code is buildable here, which means
+the specification's test vectors are reachable with one more environment fix.

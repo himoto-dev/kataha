@@ -48,3 +48,6 @@ _cp/
 _ev/
 _ev19/
 _spec.txt
+_mvn/
+_target/
+_cp/pom-offline.xml
