@@ -12037,3 +12037,56 @@ upstream read is not proof about the fork** — that distinction is written into
 | that script can be attacker-chosen | **measured-false — no primitive writes an attacker-chosen path** |
 | `getPopupTarget` constrains the URL | **unmeasured — private registry** |
 | an upstream read settles the fork | **no — stated as a caveat, not a proof** |
+
+## Round 74: the last live row of pattern 4 closes as a negative, with the fork caveat intact
+
+**Provenance, stated before the result:** `jitsi/jitsi-meet-electron-sdk` master @ `9ba0639` (package 10.0.8),
+file `popupsconfig/functions.js`. **kChat bundles Infomaniak's fork 6.0.12, which was never obtained.**
+
+```js
+function getPopupTarget(url, frameName) {
+    let config = _findConfig(url, frameName) || {};
+    return config.target;
+}
+// registry, constants.js:1-14 - TWO entries only
+//   google-auth   /^https:\/\/(www\.)?accounts\.google\.com\//   -> 'electron'
+//   dropbox-auth  /^https:\/\/(www\.)?dropbox\.com\/oauth2\/authorize/ -> 'electron'
+```
+
+**It never returns a URL. It returns a target token or `undefined`.** And the upstream caller is:
+
+```js
+if (!target || target === 'browser') openExternalLink(url);   // default = open OUTSIDE
+if (target === 'electron') allow in-app;
+```
+
+**So the function's default for an unlisted host is "open externally", and its own gate is a three-protocol
+whitelist — the same kind kChat applies at `:143`.** There is no origin constraint anywhere in it.
+
+## Why that is a negative and not a finding
+
+**Because "a link in a call opens in the user's browser" is the intended behaviour.** The attacker would be a
+call participant posting a link; the impact would be the user's browser opening a page — which is what a link
+does. **An absent origin check on a link-opener is only a defect if the opener is supposed to stay in a trust
+boundary, and this one is supposed to leave it.**
+
+**And the direction of the default is the safe direction: unlisted hosts are denied in-app and sent out,**
+rather than being admitted.
+
+**The fork caveat stands and is not papered over:** 6.0.12 could be a rewrite. But for it to be dangerous it
+would have to *add* an in-app allowance for unlisted hosts and *remove* the protocol gate — two deliberate
+changes, not a drift. **I am not claiming the fork behaves as upstream; I am recording that the upstream shape
+gives no reason to think a missing check exists there, and that the fork remains unmeasured.**
+
+| claim | state |
+|---|---|
+| `getPopupTarget` returns the URL unchanged | **measured-false — it returns a target token** |
+| it enforces an origin allowlist | **measured-false** |
+| unlisted hosts default to in-app | **measured-false — they default to external** |
+| the external opener is protocol-gated | **measured-true, http/https/mailto** |
+| the Infomaniak fork matches upstream | **unmeasured, and stated as such** |
+| a call participant can open an arbitrary http(s) page in the user's browser | **measured-true, and it is the intended behaviour** |
+
+**Pattern 4 is now fully closed on kChat: 12 pairs enumerated, 1 live candidate, and that candidate is a
+negative.** The pattern still earned its keep — it produced the `isValidURL`-absent finding that became
+finding 2's twelfth claim.
