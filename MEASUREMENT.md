@@ -11326,3 +11326,51 @@ so `:421` throws), while the foreign page the app should fear is *accepted*.
 
 **Finding 3 into the stock: `kchat-desktop-sources-screen-capture`, CVSS 6.5 medium, 7 claims.
 Three findings now, none of them the same defect twice.**
+
+## Round 59: the chain closes at source level, and one line explains why it was never checked
+
+**Refutation condition: the chain is dead if the handler checks its caller, if the URL is allowlisted, or if
+a newly added server cannot become current.** → **none of the three occurs.**
+
+```text
+initialize.ts:320      ipcMain.on(UPDATE_TEAMS, updateTeamsHandler)
+             :339      handler accepts (_, servers)  <- the event is DISCARDED, never inspected
+             :353-357  non-default first URL -> initReceivedServer(servers)
+             :366-369  removePredefinedServersHandler(true) then manageServersReceivedHandler
+serverManager.ts:232-250  addServer each incoming, removeServer each local not present, persistServers()
+MattermostServer.ts:29-33 uses parseURL; common/utils/url.ts:10-19 only wraps `new URL` in a try
+                          ** isValidURL at url.ts:25 does the HTTP(S) check - and is NOT called here **
+serverViewState.ts:75-83 init selects the first ordered server; :109-118 switchServer accepts any known id
+kmeetCallWindow.ts:191-196  nodeIntegration true / contextIsolation false / webSecurity false
+                 :211-214  load-server-url = currentServer.url + static/kmeet.js
+```
+
+**The line that matters most is the one that is absent:** the codebase contains a scheme validator, and the
+server-construction path does not call it. `parseURL` asks "is this a URL", not "is this OUR kind of URL".
+
+**And the handler discards its event.** `(_, servers)` — there is no `senderFrame`, no `sender`, no origin,
+anywhere in the function. The bridge above it had a guard; the guard compared the page to itself; the
+handler below it has no guard at all.
+
+## The two honest caveats
+
+| caveat | statement |
+|---|---|
+| selection is state-dependent | `addServer` does not synchronously set current; the attacker server becomes current through init/selection fallback when it is the sole or first retained server, or by user switch |
+| the final execution was not observed | the `<script>` injection into a `nodeIntegration` window is source-confirmed, but attacker JS executing with `require()` was not run end to end |
+
+**Both are recorded in `not_established` on the finding, not smoothed over.**
+
+## The finding
+
+```text
+id       kchat-update-teams-server-injection-rce
+claims   8, six held and two measured false and declared
+CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high
+         (S:C would read 9.6; the conservative value is used)
+```
+
+**Even if the RCE links do not complete, the handler still replaces the user's configured servers with an
+attacker-chosen one and persists it across restarts** — a durable integrity failure on its own.
+
+**Stock is now 15, with 3 laboratory-measured findings and 1 source-supported chain.**
