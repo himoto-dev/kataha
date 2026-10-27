@@ -6171,3 +6171,71 @@ three.**
 
 That is the honest ceiling of conformance testing, and it is where this thread stops being able
 to make progress by running things.
+
+# Phase 2 — round 25: a second implementation exists, and it targets the same vectors
+
+## The precondition, counted
+
+```text
+swisspost-evoting/crypto-primitives/crypto-primitives-ts   last activity 2026-10-22
+  ".ts source files            55
+  test/ .ts files              48
+  jest configured              yes; node on PATH; no pnpm (package-lock.json present)
+
+  zero-knowledge sources:
+    schnorr_proof_service.ts
+    exponentiation_proof_service.ts
+    plaintext_equality_proof_service.ts
+    zero_knowledge_proof_service.ts
+```
+
+**The same three algorithms I verified in Java, written a second time in TypeScript.** That is
+the shape of target where divergence bugs live: one specification, two independent readings.
+
+## The first differential measurement
+
+Byte comparison said the vector files differ:
+
+```text
+verify-schnorr.json              java 2412 B   ts 2388 B
+verify-exponentiation.json       java 16230 B  ts 16134 B
+verify-plaintext-equality.json   java 11365 B  ts 11288 B
+SHA-256 of all three            same=False
+```
+
+**A byte difference is not a content difference.** Comparing case descriptions and expected
+outputs instead:
+
+```text
+verify-schnorr.json              java 1 case   ts 1 case   differing outputs: 0
+verify-exponentiation.json       java 3 cases  ts 3 cases  differing outputs: 0
+verify-plaintext-equality.json   java 2 cases  ts 2 cases  differing outputs: 0
+                                 cases only on one side: none, either way
+```
+
+**The two implementations target an identical conformance set.** The byte difference is JSON
+indentation, and it would have read as a finding to anyone who stopped at the hash.
+
+## What this establishes
+
+| claim | state |
+|---|---|
+| a TypeScript implementation of the same primitives exists | measured |
+| it implements Schnorr, Exponentiation and Plaintext Equality | measured |
+| its conformance vectors are content-identical to the Java ones | **measured** |
+| it passes them | **unmeasured — not run; needs `npm install`** |
+| the two implementations agree on inputs outside the vectors | **unmeasured — this is the real question** |
+
+## Why the last row is the one worth spending on
+
+Sixteen shared vectors are sixteen points where both implementations were *made* to agree. The
+space between them is everything else.
+
+**My Python `verify_schnorr` is already validated against the same vector.** So the next
+measurement needs no consensus at all: generate random group elements and proofs, run them
+through the Python and through the TypeScript, and look for any input where the verdicts
+differ. **A divergence would mean one of the two is non-conformant, and neither test suite
+could see it** — because each suite only tests its own implementation against the vectors both
+were built to satisfy.
+
+**That is a class of defect the 9,551 passing Java tests cannot reach, and it is reachable here.**

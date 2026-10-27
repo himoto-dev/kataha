@@ -54,3 +54,5 @@ _cp/pom-offline.xml
 _junit.jar
 _cp/cp.txt
 _cp/target/
+_ts/
+_ts.txt
