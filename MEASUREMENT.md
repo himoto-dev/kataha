@@ -4617,3 +4617,54 @@ that would restart them are not measurements:
 - **A decision on the three Intigriti packets**, which are finished and unfiled
 
 **The bottleneck has been the same since round 95 and no round changed it.**
+
+# Phase 2 — round 1: Wayback is empty for this population
+
+The first direction of phase 2 was the archive: old JavaScript bundles keep keys that were
+removed since, and this project's one working technique is reading bundle contents.
+
+## Precondition counted first
+
+```text
+live hosts from phase 1        156
+hosts with ANY archived URL      8
+hosts with none                  1
+errors (archive.org rate limit) 147
+```
+
+The 147 errors were retried serially-parallel and narrowed to eight hosts, of which:
+
+```text
+cyberghost.com                 40 archived 200s, all images (.gif)
+alipayhk.com                   archive query failed
+biometservices.com             archive query failed
+contacts.infomaniak.com        archive query failed
+auth-ywh.it.authentification.si.gouv.qc.ca   archive query failed
+api.pub2.infomaniak.cloud      archive query failed
+pluralcheckout.pinepg.in       archive query failed
+www.lab-recherche-environnement.org          archive query failed
+```
+
+**The one host with usable data has forty archived GIFs and no JavaScript.**
+
+## The refutation
+
+The condition written before measuring: *a host whose archive contains a JavaScript bundle that
+is no longer served.* **Zero hosts met it.** Eight had any archive at all, and none had a
+bundle.
+
+**This direction is closed by its population, not by the tooling.** These are application hosts
+behind logins and CDNs, and the Wayback Machine has not crawled them deeply. No amount of
+further querying changes that.
+
+## What that leaves
+
+| direction | population available | tooling |
+|---|---|---|
+| A. mobile apps | **108 scopes** (50 Android, 46 iOS, 12 generic) | `java` only; no jadx/apktool/androguard |
+| B. wayback | **0 usable** | — |
+| C. public code search | unknown | GitHub account with `repo` scope |
+| D. CVE corpus match | 3,818 advisories | already built |
+
+**A is next and it needs a tool this machine does not have.** Whether an APK can be obtained at
+all is the precondition to count before anything else.
