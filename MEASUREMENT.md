@@ -11571,3 +11571,32 @@ CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H   8.8 high   (S:C reads 9.6)
 15 entries, 15 paste-ready
 kChat   4 findings: 3 harness-measured, 1 now measured end to end (8.8 high)
 ```
+
+## Round 64: the residual edge in finding 4 closes too, and it closes in the attacker's favour
+
+I had recorded one open edge: `manageServersReceivedHandler` skips an incoming server whose **name** matches an
+existing one (`serverManager.ts:159`, `serverNameExist` compares `name` only), so a name collision could
+block the injection.
+
+**Reading the caller order closes it:**
+
+```text
+initialize.ts:358   initReceivedServer(servers)
+                    -> ServerManager.removePredefinedServersHandler(true)   // removes EVERY predefined server
+                    -> ServerManager.manageServersReceivedHandler(servers)  // then adds the received ones
+serverManager.ts:253-258   filter(isPredefined === true) then removeServer each
+serverManager.ts:159       serverNameExist compares name only
+```
+
+**The predefined server - the one a normal install has - is removed *before* the received list is examined.**
+So there is nothing left for the attacker's name to collide with, and the attacker only has to avoid the name
+of a *non-predefined* server the user added themselves.
+
+| claim | state |
+|---|---|
+| a name collision can block the injection | **measured-true, but only for user-added servers** |
+| the predefined server is removed before the addition | **measured-true — `initialize.ts:358` then `serverManager.ts:253`** |
+| the attacker must guess a name | **measured-false — any name that is not a user's own suffices** |
+
+**Recorded because I had flagged it as a caveat and it turned out not to constrain the attacker.** Leaving the
+caveat standing would have understated the finding in the record while overstating my own caution.
