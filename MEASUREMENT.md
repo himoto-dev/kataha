@@ -9711,3 +9711,34 @@ I wrote in round 26 that the propagator deletes "with no checks at all." **That 
 **Third lead in three rounds to die on structure rather than on a missing check.** The pattern in
 this codebase is consistent: the checks are there, and where they are not, the code path that would
 need them is not reachable.
+
+## Round 29: the coverage ledger, counted rather than felt
+
+```text
+src/libsyncengine/    42,835   parsers read; reconciliation/propagation read selectively
+src/gui/              30,849   never opened
+src/server/           30,469   IPC, updater, GUI jobs — IPC and updater read
+src/libcommonserver/  13,406   io/utility read where needed
+src/libcommon/        11,748   types read
+src/libparms/          4,616   never opened
+src/manualupdater/     1,736   read (checksum gate)
+src/libcommongui/      1,605   never opened
+src/common/              522   never opened
+TOTAL                137,828
+```
+
+**What 29 rounds have actually covered**: the CSV listing parser (260 lines), the JSON translators
+(3 entry points), the auth/version constants, the conflict comparator, the platform inconsistency
+checker, the GUI/daemon channel, the updater, the SQLite layer, the blacklist propagator, and the
+executor's delete path. **Roughly 6,000 lines read carefully out of 137,828 — 4.3%.**
+
+**That number is the honest answer to "is the target exhausted?" It is not.** The difference from
+round 1 is that the four surfaces most likely to pay have now been closed with proofs, and the
+remaining 95% is principally **decision logic**, not parsing.
+
+## Why decision logic is the right next target
+
+Every parser in this codebase was written defensively. Every parser that could be fuzzed was fuzzed
+and held. **The failures found so far (2 of 2) were logic, not memory**: an unchecked subtraction
+and a missing field copy. Logic errors do not crash, so no fuzzer will find them, and they are the
+class this codebase is least protected against.
