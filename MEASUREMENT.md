@@ -12250,3 +12250,54 @@ in case would also compare unequal. **Also server- or filesystem-controlled, not
 in robustness — **a server that returns NFD, or a case variant on a case-insensitive volume, causes local
 deletion of a file that still exists.** That is worth telling a maintainer even though this project cannot
 make an attacker out of it.
+
+## Round 78: the kDrive bypass lead dies on a comment that says it cannot be bypassed
+
+**Refutation condition: "dead if the bypass-mode job still verifies the remote counterpart, or if
+`isSubDir` on a canonicalised path makes a wrong delete impossible."** → **the checks are skipped, and the
+wrong delete is impossible anyway.**
+
+**What bypass really skips (`synclocaldeletejob.cpp:123-125` returns `Ok` before `:127-160`):**
+
+```text
+:130-139   checkIfPathExists on the target
+:141-144   non-empty _remoteNodeId guard
+:146-155   ItemsExistJob - remote counterpart existence
+:157-160   checkIfRemoteFileHasBeenMoved - the path comparison of the previous round
+```
+
+**And one thing the source says better than any of the four: the moved-detection is not merely skipped, it is
+structurally inapplicable** — `checkIfRemoteFileHasBeenMoved` reads `_relativeLocalPath`, which the bypass
+constructor never sets (only `:66` does). **A check that cannot run is not a check that was forgotten.**
+
+## Why the missing checks are not an opportunity
+
+```text
+conflictingfilescorrector.cpp:192   keepRemoteVersion: delete the LOCAL item that still exists remotely
+            :203-204   isSubDir(root, canonicalParent(path)) && path != root
+iohelper.cpp:952-969  renameItem refuses any path traversing a symlink, and the comment says it is
+                      "intentionally not bypassable with bypassCheck()"
+            :883-905  checkIfPathTraversesLink
+testlocaljobs.cpp:240-248   a test asserting exactly that
+```
+
+**Three independent reasons the pattern-3 shape does not hold here:**
+
+1. **The missing check guards a state the caller deliberately creates.** KeepRemote on a CreateCreate/EditEdit
+   conflict is *supposed* to delete the local item that still exists remotely. The check would forbid the
+   caller's intent.
+2. **The containment test runs on a canonicalised path with the root excluded**, and the model of the predicate
+   rejected both a case-variant and a sibling-prefix escape (`kDrive2` is not inside `kDrive`).
+3. **The destructive primitive itself refuses symlinked parents, and there is a test saying so.** The bypass flag
+   does not reach that check.
+
+| claim | state |
+|---|---|
+| bypass disables every per-item remote check | **measured-true** |
+| moved-detection is inapplicable on that path, not skipped | **measured-true — `_relativeLocalPath` is unset** |
+| the caller intends the state the missing check forbids | **measured-true** |
+| the path is canonicalised before the delete | **measured-true — parent canonical, filename kept** |
+| a symlinked parent can be traversed | **measured-false — refused in the primitive, with a test** |
+| a case-variant or sibling-prefix path passes containment | **measured-false — both modelled and rejected** |
+
+**Hardening note from this round: none.** The lead is dead and I am not manufacturing a note to keep it alive.
