@@ -12090,3 +12090,68 @@ gives no reason to think a missing check exists there, and that the fork remains
 **Pattern 4 is now fully closed on kChat: 12 pairs enumerated, 1 live candidate, and that candidate is a
 negative.** The pattern still earned its keep — it produced the `isValidURL`-absent finding that became
 finding 2's twelfth claim.
+
+## Round 75: I said six inverted sites. There is one. And it is real.
+
+**My premise was wrong and the correction matters.** I carried forward a claim that `isInternalURL` is called
+with swapped arguments at six sites. **Measured inventory:**
+
+```text
+A  serverManager.ts:126                isInternalURL(parsedURL, server.url, ignoreScheme)   CORRECT
+B  url.ts:53 (isUrlType)               isInternalURL(inputURL, serverURL)                  CORRECT
+C  url.ts:70 (isTeamUrl)               isInternalURL(inputURL, serverURL)                  CORRECT
+D  webContentEvents.ts:221             isInternalURL(serverURL, parsedURL)                 INVERTED
+E  MattermostWebContentsView.ts:460    isInternalURL(parsedURL, this.view.server.url)      CORRECT
+```
+
+**And the wrappers un-invert:** `isTeamUrl`/`isKmeetUrl`/`isPluginUrl`/`isManagedResource`/
+`isLoginUrl`/`isCallsPopOutURL` all take `(serverURL, inputURL)` and internally call
+`isInternalURL(inputURL, serverURL)`. **So every wrapper call site is correctly ordered.** One inverted site, not six.
+
+## Then the question became: does the inversion change any decision?
+
+**Measured, not assumed.** The delegation transcribed `url.ts:9`, `:99-104`, `:30-40` verbatim and ran **576
+path/host/ignoreScheme combinations**: **only 8 disagreed**, and all of one shape — sibling paths where neither
+is a true subpath but one is a string prefix of the other (`/a` vs `/ab`, `/a/b` vs `/a/bc`).
+
+```text
+equal length      same answer in both orders
+nested paths      same answer
+cross host        same answer
+differing port    same answer
+prefix collision  DIFFERENT   <- 8 of 576
+```
+
+**So the predicate is nearly order-invariant, and the "inverted boolean as allow" shape does not materialise in
+general.** The one site where it does:
+
+```text
+webContentEvents.ts:221   popup will-redirect guard
+  correct order  isInternalURL(T,S)=true  -> preventDefault() runs  -> redirect BLOCKED
+  shipped order  isInternalURL(S,T)=false -> branch body skipped    -> redirect ALLOWED
+  reachable when server=/team1 and the redirect target is /team1-evil/
+```
+
+**Direction: DENY -> ALLOW. A fail-open guard.**
+
+## Why it is a hardening note and not stock
+
+**The failure opens the popup's redirect guard only toward a path on the *configured server's own host*, and only
+for a prefix-collision pathname.** The popup carries no preload unless it is a kmeet URL (`webContentEvents.ts:201`),
+so a same-host load there does not cross a trust boundary the app relies on. **Hardening note 20.**
+
+**And two things stay unmeasured, named rather than implied:** no runtime proof in a live window, and the
+reachability of a prefix-collision path from a real redirect chain **would need a responding server, which this
+project does not stand up against the target.**
+
+| claim | state |
+|---|---|
+| six sites call `isInternalURL` with swapped arguments | **measured-false — one site** |
+| the wrappers are mis-ordered | **measured-false — they un-invert** |
+| the predicate is order-sensitive in general | **measured-false — 8 of 576 combinations** |
+| `webContentEvents.ts:221` is inverted | **measured-true** |
+| it flips one decision, deny to allow | **measured-true, on prefix-collision paths only** |
+| that path crosses a trust boundary | **measured-false — same host, no preload in that popup** |
+
+**The value here is the correction.** I had a tidy story about a systematic inversion; it was one site, with a
+narrow trigger. **Recording it as systematic would have been the more impressive sentence and the false one.**
