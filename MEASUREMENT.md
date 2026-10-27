@@ -11091,3 +11091,47 @@ rather than smoothing it out.
 | the documents are generated from the finding records | **measured-true** |
 | the older findings were re-measured this round | **false — they were transcribed** |
 | the stock can be filed without further work once identity exists | **measured-true** |
+
+## Round 54: the SSO modal is dead as framed, and it leaves a hardening note worth more than the lead
+
+**Refutation condition: "if the login modal never navigates to a different origin, or installs a guard that
+denies cross-origin, this lead is dead."** → **dead as framed: the modal never leaves the app.**
+
+```text
+authManager.ts:35-53   handles Electron's 'login' AuthenticationResponseDetails (HTTP Basic/Digest)
+                       parses request.url, checks trust, then opens a credential prompt
+             :19       const preload = getLocalPreload('internalAPI.js')     <- PRIVILEGED
+             :20       loginModalHtml = 'kchat-desktop://renderer/loginModal.html'
+             :62       modalManager.addModal(..., loginModalHtml, preload, ...)
+renderer loginModal.tsx:76-140   shows the server URL and asks for username/password
+modalView.ts:33-50     WebContentsView with that preload, loads the LOCAL html
+```
+
+**There is no identity-provider navigation in this path at all** — the SSO story was mine, not the code's.
+The OAuth comment at `webContentEvents.ts:242-246` belongs to the popup flow, not the modal.
+
+## The hardening note it leaves behind
+
+**Every modal in the app carries `internalAPI` and is governed by the same scheme-only navigation rule.**
+
+```text
+modalManager.ts:101-110   attaches the common WebContentsEventManager to each modal
+webContentEvents.ts:77-87 will-navigate: allows mailto/http/https, never compares the host
+                          no will-redirect handler exists for the modal path
+```
+
+**So the same defect class as the accepted finding exists on a preload that is strictly more privileged,
+and it is currently unreachable only because every modal happens to load local HTML.** That is one
+`loadURL(remote)` away from being the same bug with a bigger blast radius.
+
+| claim | state |
+|---|---|
+| the login modal navigates to an identity provider | **measured-false** |
+| the login modal carries the `internalAPI` preload | **measured-true — authManager.ts:19, :62** |
+| its navigation rule compares origins | **measured-false — scheme only** |
+| it has a `will-redirect` guard | **measured-false** |
+| a forced cross-origin navigation would leak `internalAPI` | **unmeasured — the agent correctly stopped at the gate** |
+| any current modal loads a remote URL | **measured-false** |
+
+**Hardening note 11: apply the origin check to the modal path too, before some modal starts loading a
+remote document.**
