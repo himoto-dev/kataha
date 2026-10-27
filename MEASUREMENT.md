@@ -10873,3 +10873,58 @@ worth naming: this codebase has been through a VDP.**
 | a deep link can choose a foreign host | **measured-false — origin comes from the configured view** |
 | a `//`-prefixed path can move the host | **measured-false — concatenation, not a base-relative parse** |
 | the code has been hardened against deeplink server registration | **measured-true — comment at :356-359** |
+
+## Round 50: the upload destination and the redirect — three real code facts, and no attacker again
+
+**Refutation condition: "if every upload URL is built from the configured base and no response field can
+redirect the body elsewhere, this lead is dead."** → **it is not dead. And it still is not a vulnerability.**
+
+## The three facts, measured
+
+```text
+uploadjob.cpp:144-148                ordinary upload: base URL + fixed /upload        FIXED
+uploadsessionstartjob.cpp:48-52      session start:   base URL + fixed path          FIXED
+abstractuploadsession.cpp:230-239    session response -> _sessionInfo.url from data.uploadUrlKey
+uploadsessionchunkjob.cpp:58-60      getUrl() = _sessionInfo.url + "/" + apiVersion + path
+                                     -> the chunk destination is the SERVER's field, unvalidated
+abstracttokennetworkjob.cpp:78       constructor: addRawHeader("Authorization", "Bearer " + token)
+abstractnetworkjob.cpp:699-720       followRedirect: reads Location, createSession(uri), sendRequest(uri)
+                                     -> no scheme check, no host check, same _request, so the
+                                        Authorization header goes to the redirect host
+```
+
+**So: a server-supplied URL becomes the destination for file bytes AND for the bearer token, and a 302
+moves both to any host with no validation.**
+
+## Why it is still not reportable
+
+| party who must act | what they must do | are they outside the trust boundary |
+|---|---|---|
+| the configured kDrive server | return a hostile `uploadUrlKey` | **no — it already receives the uploaded file** |
+| the configured server | return a 302 to another host | **no — it already holds the token** |
+| an on-path attacker | inject either of the above | **only if the connection were http, which it is not** |
+
+**Every route needs a party who already possesses the thing the attack would steal.** That is the same
+wall as round 7 (operator-controlled credential), round 23 (server-owned certificate) and round 43
+(config-chosen server URL).
+
+## The one variant that would change the answer, and is unmeasured
+
+**If Infomaniak's API legitimately redirects to a storage host** — an S3-style CDN — **then the bearer
+token is being sent to a third party today, as normal operation.** That is a different party from the
+one that issued it, and it would be a real credential-exposure finding.
+
+**Measured: the code would do exactly that.** Unmeasured: whether their API ever issues such a redirect,
+which can only be observed by watching real traffic, and this project does not send any.
+
+| claim | state |
+|---|---|
+| the chunk destination comes from a server response field | **measured-true** |
+| that URL is validated for scheme or host | **measured-false** |
+| the Authorization header is attached once, in the constructor | **measured-true — :78** |
+| a redirect reuses that request and therefore the header | **measured-true** |
+| a hostile server can move file bytes and the token to another host | **measured-true, and irrelevant — it already has both** |
+| a third-party host receives the token in normal operation | **unmeasured — would require observing live traffic** |
+
+**Recorded as hardening note 10.** The honest sentence for maintainers: *validate the scheme and host of
+`uploadUrlKey` and of any `Location` before following it, and drop `Authorization` on a cross-host redirect.*
