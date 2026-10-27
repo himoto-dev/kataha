@@ -10090,3 +10090,62 @@ exact path inside the transfer window.** No server can. It is a hardening note.
 | `localmovejob.cpp` check-then-rename | a local process | no — that actor already owns the machine |
 | `downloadjob.cpp:564` tmp-to-final | a local process | no — same reason |
 | `fragment_map` unbounded growth | the peer | no — DoS, forbidden by policy |
+
+## Round 35: the most dangerous chain — server omits items, client deletes local files — and why it is guarded
+
+**The hypothesis, stated before measuring:** a listing that ends without its terminator would make
+every unseen item an orphan, `deleteOrphans()` would drop them from the snapshot, and the diff would
+delete the local files.
+
+**The refutation condition:** if a missing `#EOF` is treated as an error rather than as completeness,
+the chain does not exist.
+
+## The guard, in the exact place it is needed
+
+```cpp
+// remotefilesystemobserverworker.cpp:749-767
+while (csvFullListingJob->getItem(item, iterationState.error, iterationState.ignore, iterationState.eof)) {
+    ...
+    if (iterationState.eof) break;
+}
+
+if (!iterationState.eof) {
+    constexpr auto msg = "Failed to parse CSV reply: missing EOF delimiter";
+    LOG_SYNCPAL_WARN(_logger, msg);
+    sentry::Handler::captureMessage(sentry::Level::Warning, ..., msg);
+    return {ExitCode::NetworkError, ExitCause::FullListParsingError};
+}
+```
+
+**A truncated listing returns `NetworkError / FullListParsingError`.** `getItemsInRemoteDir` propagates
+it, `initWithCursor` (`:593-596`) returns before reaching `deleteOrphans()`, and the snapshot is never
+pruned on a partial read.
+
+**This is the exact failure this project's lessons warn about** — an absence (no terminator) read as a
+positive fact (the list is complete) — **and the code distinguishes it correctly.**
+
+| claim | state |
+|---|---|
+| a missing `#EOF` aborts the parse | **measured-true — :761-767** |
+| `deleteOrphans` runs only after a listing that reached `#EOF` | **measured-true — :593-596** |
+| a truncated listing prunes the snapshot | **measured-false** |
+| the page-count guard also invalidates on non-progress | **measured-true — :558-565** |
+
+## The half that is NOT a vulnerability, and why
+
+A **malicious** server can of course send a well-formed listing with `#EOF` that simply omits files.
+Then the omissions are genuine deletions as far as the client can tell, and the local copies go.
+
+**That is not a defect — it is the trust model.** A sync client's server defines the remote state; a
+compromised server can always assert that everything was deleted. Holding the client responsible for
+that would be holding it responsible for trusting its own backend.
+
+**The only thing worth saying to the maintainers is a hardening note**: there is no mass-deletion
+brake ("refuse to propagate N deletions in one pass"), which several clients have. That is a product
+decision, not a vulnerability, and it would not be paid.
+
+| claim | state |
+|---|---|
+| a hostile server can cause local deletion by omitting items | **measured-true, and by design** |
+| the client has a mass-deletion brake | **measured-false — none found** |
+| that absence is a vulnerability | **no — the server is the authority for remote state** |
