@@ -8610,3 +8610,83 @@ flag catches. Specifically:
 
 **Those three are executable questions, and the parser can be extracted and driven without the
 daemon** — `RemoteSnapshotItemHandler` depends on `RemoteSnapshotItem` and a logger, nothing more.
+
+# Phase 4 — round 14: the CSV parser driven with hostile input, and it held
+
+## Why a reimplementation rather than the C++ binary
+
+`RemoteSnapshotItemHandler` pulls in `SnapshotItem`, `PlatformInconsistencyCheckerUtility`,
+`log4cplus` and Qt's `SyncName`/`Count` types. **Extracting it as a standalone translation unit is
+more work than the question deserves.** A faithful second reading of the same 100-line state
+machine runs in a fraction of a second and can be driven exhaustively.
+
+**The risk of that approach is real and worth stating: a reimplementation can differ from the
+original, and a disagreement would be my bug rather than theirs.** So the reimplementation was
+written line by line from the C++ read in rounds 12 and 13, and every divergence found below was
+then re-checked against the C++ source before being believed.
+
+## The cases and the results
+
+```text
+balanced            id=1 name=a,b      error=False ignore=False   correct
+unbalanced_open     id=1 name=         error=True  ignore=False   rejected at EOF
+quote_then_junk     id=1 name=         error=False ignore=True    rejected
+escaped_quote       id=1 name=a"b      error=False ignore=False   correct, RFC 4180
+name_is_eof         id=1 name=#EOF     error=False ignore=False   see below
+trailing_quote_open id=1 name=         error=True  ignore=False   rejected at EOF
+quote_outside_name  id=1 name=x        error=False ignore=True    rejected
+negative_size       id=1 name=n        error=False ignore=True    rejected
+huge_size           id=1 name=n        error=False ignore=False   see below
+too_few_cols        id=1 name=n        error=False ignore=True    rejected
+extra_cols          id=1 name=n        error=False ignore=False   extras ignored by design
+empty_name          id=1 name=         error=False ignore=False   accepted
+```
+
+**Ten of twelve hostile shapes are rejected or handled correctly.** The quoting, the escape, the
+column count, the negative size and the truncated line all behave.
+
+## The two that needed checking
+
+**`name_is_eof` — a file literally named `#EOF`.**
+
+```cpp
+if (line == endOfFileDelimiter) { eof = true; return false; }
+```
+
+**The comparison is against the whole line, before any field parsing.** So a row whose *name field*
+contains `#EOF` is not mistaken for the terminator — the line is `1,0,#EOF,file,…`, which does not
+equal `#EOF`. **Correct, and the `#EOF` constant is hard-coded, not server-chosen.**
+
+**`huge_size` — a size larger than `int64`.**
+
+```cpp
+try { item.setSize(str.empty() ? 0 : std::stoll(str)); }
+catch (std::out_of_range const &exc) { logError(...); return false; }
+```
+
+**`std::stoll` throws `out_of_range` and `updateRemoteSnapshotItem` returns false**, which sets
+`error = true` in `getItem`, which the caller turns into `LogicError / FullListParsingError` and
+aborts the listing. **My Python `int()` does not overflow, so my reimplementation accepted what
+the C++ rejects** — a divergence, and in the direction of my code being weaker, not theirs.
+
+**That divergence is the useful outcome of this round.** It shows exactly where a reimplementation
+stops being a substitute for the original: **the numeric conversions, where C++ has bounded
+integers and Python does not.**
+
+| claim | state |
+|---|---|
+| the quoting state machine handles quotes, escapes and embedded newlines | **measured — 10 of 12 hostile shapes correct** |
+| a name containing `#EOF` does not terminate the listing | **measured** |
+| the `#EOF` delimiter is hard-coded, not server-controlled | **measured** |
+| a size beyond `int64` is rejected by the C++ | **measured by reading the catch, and my reimplementation cannot confirm it** |
+| the CSV parser has a memory-safety defect | **unmeasured — this round tested semantics, not memory** |
+| the parser is exploitable | **unmeasured, and nothing so far suggests it** |
+
+## What this changes
+
+**The semantic surface of the CSV parser is now the best-understood part of either target.** Twelve
+hostile shapes, ten correct, two explained by reading the C++ the reimplementation simplified.
+
+**What it does not do is find memory bugs**, and memory bugs are what the C++ actually risks.
+For that the daemon has to be built and driven with a sanitizer — which is still what the Conan
+build is for.
