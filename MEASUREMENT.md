@@ -12364,3 +12364,88 @@ it complete now would be the same error as the six-site claim I corrected two ro
 | lightway has a tautological guard | **measured-false on the traced paths** |
 | lightway's untrusted parsers skip a validator | **measured-false on the traced paths** |
 | the rescan matrix is complete | **measured-false — 9 of 15 cells** |
+
+## Round 80: pattern 2 lands on kDrive — two classes that destroy and check nothing
+
+**Refutation condition: "if every destructive job class overrides `canRun` with checks equivalent to its
+siblings, this pattern produces nothing."** → **false. Two classes inherit the unconditional default.**
+
+```text
+canRun overrides                     10    (4 local, 3 kDrive API, 3 upload)
+AbstractJob::canRun() default         Ok, unconditionally   (abstractjob.h:70)
+setBypassCheck call sites             6, all on mutating operations
+```
+
+**The 10 that check:** LocalCreateDir, LocalCopy, LocalMove, SyncLocalDelete, Download, Delete, Move,
+Upload, AbstractUploadSession, plus LogUploadJob (a lock, not a file mutation - inert).
+
+**The 2 that do not, and both mutate local data:**
+
+| class | what it does | what it inherits |
+|---|---|---|
+| **`DirectDownloadJob`** | `std::ofstream` to the destination - **truncates an existing file** | `canRun` = Ok |
+| **`GenericLocalDeleteJob`** | trash or hard delete, documented *"Delete without any checks"* (`genericlocaldeletejob.h:26`) | `canRun` = Ok |
+
+**Contrast that makes it a pattern hit rather than a style choice:** `DownloadJob`, the sibling of
+`DirectDownloadJob`, validates required remote id and path, and rejects an existing destination when creating.
+**`DirectDownloadJob` does none of it and overwrites.**
+
+**And all six `setBypassCheck` sites sit on mutating operations** — `SyncLocalDeleteJob` ctor, blacklist
+propagation (`:248`), executor conflict/cycle (`:1140`), executor delete (`:1258`), move cleanup (`:1561`),
+corrupted-alias cleanup (`syncpal.cpp:1783`). **The flag is only ever used where damage is possible, which is
+the right instinct, and it means the two classes above are the only unguarded ones.**
+
+**Both are being traced now: where does each destination or deleted path come from, and can a server choose it.**
+Until that trace lands, they are pattern hits and nothing more.
+
+| claim | state |
+|---|---|
+| 10 job classes override `canRun` with real checks | **measured-true** |
+| the base implementation returns Ok unconditionally | **measured-true — `abstractjob.h:70`** |
+| `DirectDownloadJob` truncates a destination without `canRun` | **measured-true — `directdownloadjob.cpp:49`** |
+| `GenericLocalDeleteJob` deletes without `canRun` | **measured-true — documented as such** |
+| all six bypass sites are on mutating operations | **measured-true** |
+| either can be given an attacker-chosen path | **unmeasured — being traced** |
+
+## Round 81: `DirectDownloadJob` — dead, and the reason is `find_last_of('/')`
+
+**Refutation condition: "dead if every destination is a user-chosen or app-computed path."** → **app-composed, with
+a server-chosen basename. Dead as an arbitrary-overwrite bug.**
+
+```text
+construction sites with a destination   2, both in src/server/updater/windowsupdater.cpp (:121, :222)
+write                                   std::ofstream, binary, truncating, no temp file (:49)
+canRun                                  not overridden -> abstractjob.h:70 returns Ok
+destination                             %TEMP% + url.substr(url.find_last_of('/') + 1)   (:187-201)
+the url                                 versionInfo().downloadUrl <- JSON key "download_link"
+                                        (getappversionjob.cpp:32, 90), unsanitised
+```
+
+**So the server does choose the basename — and it cannot climb out of the directory:**
+
+```text
+".../x/../../../../Windows/Temp/k.exe"              -> "k.exe"        (find_last_of eats the traversal)
+".../x/%2e%2e%2f%2e%2e%2fevil.exe"                  -> "%2e%2e%2f..." (percent-decoding is not applied to this string)
+```
+
+**Model run, not assumed.** The percent-decoded form would be the dangerous one, and Poco decodes for the
+*request*, not for this substring.
+
+**And execution is gated downstream:** checksum verification (`:210-241`) then Authenticode (`:243-254`), with an
+invalid signature **deleting the file** (`:250`). **A server-chosen basename in `%TEMP%` is a name collision, not
+code execution.**
+
+**One residue worth recording as note 22:** the checksum sidecar is fetched from a URL supplied alongside it, so
+checksum integrity depends on the same channel as the payload. **`isSignatureValid()` is what actually gates
+execution, and it does not depend on the checksum** — so the note is about a redundant control, not a broken one.
+
+| claim | state |
+|---|---|
+| the server chooses the destination basename | **measured-true** |
+| traversal out of the temp directory is reachable | **measured-false — modelled, both payload shapes** |
+| an arbitrary local file can be overwritten | **measured-false — the directory is fixed** |
+| the download executes without verification | **measured-false — checksum then Authenticode, invalid deletes** |
+| `DirectDownloadJob` still lacks `canRun` | **measured-true — a real absence, with no reachable impact** |
+
+**So the pattern-2 hit narrows to one: `GenericLocalDeleteJob`. It is being traced and it deletes rather than
+overwrites, which is the worse verb.**
