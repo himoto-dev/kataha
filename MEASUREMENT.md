@@ -9843,3 +9843,65 @@ would need their own measurement; this project has no such build.)
 **The whole `setBypassCheck` thread is now closed: disjunct 1 unreachable by construction and by an
 integrity check, disjunct 2 reachable but harmless, disjunct 3 unreachable on the only platform
 this project can build.**
+
+## Round 31: ExpressLane fuzzed — 12.6 million runs, no crash, and a positive control that matters
+
+**Refutation condition: "if 300 s of fuzzing produces no crash and the corpus stabilises, this parser
+is as defensible as the wire parsers and the lead is dead."** → **dead.**
+
+```text
+runs          12,644,588 in 301 s      ~42,000 exec/s
+coverage      331 edges / 906 features
+corpus        109 entries / 9,750 B; stabilised at cov 331 by run #304,448 and
+              never moved for the following 12.3 million runs
+crashes       0        artifacts/session: empty
+llvm-cov      try_from_wire executed 312x, 45 successes (buf.advance + Ok),
+              116 AEAD failures, 51 replay previews, both InsufficientData guards hit
+```
+
+**No shim was needed.** Every symbol was already `pub` (`ExpresslaneSession::new`, `update_peer_key`,
+`ExpresslaneKey`, and the `ExpresslaneAead` trait, so the harness supplies its own backend).
+**lightway-expresslane is unmodified — unlike the earlier auth target, nothing has to be disclosed.**
+
+## The positive control is the part worth keeping
+
+A fuzzer that only ever reaches the error paths proves nothing about the success path. The harness
+therefore had a second mode that builds a genuinely authenticated frame through the crate's own
+`encrypt_into`, mutating `data_len` when useful. **103 of 108 corpus inputs reach that mode.**
+
+```text
+valid frame                    -> Ok, buf 56 -> 0
+same frame again               -> Replayed, buf unchanged
+39 bytes                       -> InsufficientData
+data_len=65200 vs 56-byte buf  -> InsufficientData
+data_len=0                     -> AuthFailed
+foreign session_id             -> AuthFailed
+forged tag                     -> AuthFailed
+counter 0                      -> Replayed before crypto
+MAX, MAX-8191, MAX-8192        -> Ok, Ok, Replayed
+valid frame + 64 bytes junk    -> Ok, 64 bytes left
+all 3 versions x all 65,536 data_len values = 196,608 trials -> 0 panics
+```
+
+| claim | state |
+|---|---|
+| `try_from_wire` survives 12.6M fuzzed inputs under ASan/UBSan | **measured** |
+| the success path is exercised, not only the rejections | **measured — 45 successes, 103/108 corpus inputs in mode B** |
+| the length arithmetic holds for every `data_len` at every version | **measured — 196,608 trials, 0 panics** |
+| a leftover-bytes or advance-on-failure bug exists | **measured-false — buf advanced only on success** |
+| the concurrency window between `would_reject` and `commit` | **unmeasured, and yields a dropped packet at worst** |
+
+## Where that leaves lightway
+
+```text
+wire/            12 parsers, all reached via Frame::try_from_wire   fuzzed, closed
+auth             AuthMethod                                         fuzzed, closed
+expresslane      try_from_wire, 40-byte header                     fuzzed, closed now
+replay window    RFC 6479                                           read + differential tests, closed
+fragment map     peer DataFrag                                      unread
+dplpmtud         ACK-driven, no byte parser                         not a parser
+keyshare         enum only, DH lives in the TLS backend             closed
+```
+
+**Every peer-byte parser in lightway has now been fuzzed or read. One structural surface remains
+unread: `connection/fragment_map.rs` (596 lines), which consumes peer DataFrag bytes.**
