@@ -7133,3 +7133,90 @@ does not retroactively invalidate it. The handle's own `expired()` governs.
 **Reading a correct system carefully produces no finding, and that is the expected result of
 reading a correct system carefully.** The value so far is the map: which surfaces exist, which are
 gated, and which the programme's own rules exclude.
+
+# Phase 3 — round 6: the server's auth back-end is a documented reference implementation
+
+## Precondition, counted
+
+```text
+lightway-server auth trait implementations     1  (auth.rs:111, plus a StubAuth in tests)
+authorize_* methods implemented                2  (user_password, token); 2 more default to Denied
+JWT library                                    jsonwebtoken 11.0.0, feature aws_lc_rs
+password library                               pwhash 1.0.0
+```
+
+## Lead 1 — password hashing. Closed by documentation.
+
+`auth.rs:127` calls `pwhash::unix::verify(password, hash)`. The `pwhash` crate accepts the
+`htpasswd` family, which **includes DES crypt — 8-character truncation, 25 iterations, salt 12
+bits.** That would be a serious weakness if it were the intended deployment.
+
+**The README states it is not:**
+
+> [!CAUTION]
+> "The widely used but basic `htpasswd(1)` username / password database format was chosen here to
+> provide an easy-to-setup **reference implementation** of Lightway. Users are encouraged to
+> **modify this implementation with more advanced username / password authentication mechanisms
+> and their own choice of password hashing algorithms** to suit their security needs."
+
+And the documented setup path uses bcrypt, not DES:
+
+```console
+$ htpasswd -B -c lwpasswd my_user
+my_user:$2y$05$V6da9E.ys3QUnhgAfSGm6eM5dhkHa6Oc90kKNpb8bmcCgPsreU7Sa
+```
+
+**`-B` is bcrypt, cost 05.** The README also warns that Apache MD5 is unsupported and tells the
+reader to pick `-B`, `-2` or `-5`. A deployment that followed the instructions is not using DES.
+
+**Closed: a documented, deliberate, replace-me reference component.**
+
+## Lead 2 — JWT claim validation. Also documented, but the property is worth naming.
+
+```rust
+fn token_from_reader(mut r: impl Read) -> Result<(DecodingKey, Validation)> {
+    let decoding_key = DecodingKey::from_rsa_pem(&decoding_key)?;
+    let validation = Validation::new(Algorithm::RS256);
+    Ok((decoding_key, validation))
+}
+
+match jsonwebtoken::decode::<serde_json::Value>(token, decoding_key, token_validation) {
+    Ok(_) => ServerAuthResult::Granted { .. },      // claims discarded
+    Err(err) => ServerAuthResult::Denied,
+}
+```
+
+| property | state |
+|---|---|
+| algorithm pinned to RS256 | **yes — `Validation::new(Algorithm::RS256)`** |
+| algorithm confusion (HS256 with the RSA public key) rejected | **yes — tested at auth.rs:332-333** |
+| expired token rejected | **yes — `json!({})` with no `exp` is Denied, tested at auth.rs:331** |
+| `aud` / `iss` / `sub` validated | **no — the claims are discarded** |
+
+**The README says so directly:** *"Any JWT with algorithm type RS256 signed with the corresponding
+private key will be authorized to connect."*
+
+**That is a token-confusion surface**: if an operator points this at a key that also signs tokens
+for another service, a token minted for that service opens the VPN. It is not a bug in the code —
+the code does what the documentation promises — and demonstrating impact would require knowing how
+ExpressVPN itself configures the key, which I cannot see.
+
+## Result
+
+| claim | state |
+|---|---|
+| the server implements only user/password and JWT auth | **measured** |
+| the other two methods deny by default | **measured** |
+| the documented password path uses bcrypt | **measured** |
+| DES crypt is reachable only if an operator creates a DES hash | **measured — and the README discourages it** |
+| JWT `aud`/`iss` are not validated | **measured** |
+| that omission is exploitable in ExpressVPN's deployment | **unmeasured — configuration not observable** |
+| `lightway-server` is production infrastructure | **FALSE per its own README — "reference implementation"** |
+
+## Three leads, three closed
+
+| round | lead | closed by |
+|---|---|---|
+| 3 | no bound on fragment reassembly | the programme forbids DoS testing |
+| 5 | auth state machine | sound — no bypass |
+| 6 | weak password hashing / JWT claims | **documented reference implementation; no observable impact** |
