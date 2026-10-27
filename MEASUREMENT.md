@@ -5184,3 +5184,72 @@ finding, and it is the shape a triager will see.
 **This is the third time a promising thread ended with the target behaving correctly** — after
 the six weak cookies and the four Host reflections. The difference here is that the measurement
 was worth making: it converted a guess about impact into a fact about impact.
+
+# Phase 2 — round 9: the `other` scope type holds source code, and lightway's core is careful
+
+## What the `other` type actually contains
+
+Forty scopes, two excluded, thirty-eight kept. They are not assets in the HTTP sense:
+
+```text
+expressvpn/lightway            Rust, 4,744 KB, AGPL-3.0, pushed today
+expressvpn/wolfssl-rs          Rust, 1,561 KB, GPL-2.0,  pushed today
+swiss-post-evoting             "Source Code", "System Specification", "Protocol"
+*.atg.se  *.alasco.de  *.alasco.rocks  *.post.ch   wildcards, never enumerated
+Harman: JBL Bar 300MK2, JBL Bar 1000MK2, ...        hardware
+swiss-post   (*.post.ch:80|*.post.ch:443) AND 194.41.128.0/17
+```
+
+**Three source repositories are in scope as source.** That is a different kind of target from
+everything this project has measured: the code *is* the asset, so a defect in it is a defect in
+the product, with no reachability question and no parser behind an image format.
+
+Swiss Post's e-voting system carries a $230,000 maximum. **It was not examined this round** —
+the round went to the smaller repository.
+
+## lightway, first pass
+
+```text
+Rust files        156
+lines          39,391
+unsafe blocks       1   (gso.rs:76)
+panics in core     64   (almost all inside #[cfg(test)])
+```
+
+### The one unsafe block is correct
+
+```rust
+pub fn from_bytes(buf: &[u8]) -> std::io::Result<&Self> {
+    if buf.len() < VIRTIO_NET_HDR_LEN { return Err(InvalidInput) }
+    if ptr.align_offset(align_of::<VirtioNetHdr>()) != 0 { return Err(InvalidInput) }
+    // SAFETY: We verified length and alignment. VirtioNetHdr is repr(C)
+    unsafe { Ok(&*(ptr as *const VirtioNetHdr)) }
+}
+```
+
+Length checked, alignment checked, lifetime tied to the borrow, SAFETY comment accurate. **Not a
+finding, and a good example of the thing being searched for.**
+
+### The two `unreachable!()` arms are unreachable
+
+`gso.rs:453` and `gso.rs:468` panic on any `(v4_addrs, v6_addrs)` that is not exactly one `Some`.
+Both are computed at line 406 from a single `bool`,
+
+```rust
+let (v4_addrs, v6_addrs) = if v6 { (None, Some(..)) } else { (Some(..), None) };
+```
+
+so the panic cannot fire. **Defensive, and correct.**
+
+## What this round did not do
+
+**It did not audit 39,391 lines of Rust.** It checked three constructs that concentrate risk —
+`unsafe`, panics in the input-facing modules, and the `unreachable!` arms — and all three were
+sound. That is a precondition count, not an audit.
+
+| claim | state |
+|---|---|
+| lightway has one unsafe block and it is guarded | measured |
+| the input-facing `unreachable!` arms cannot fire | measured |
+| lightway contains no network-reachable defect | **unmeasured — three checks are not a review** |
+| the e-voting source contains a defect | **unexamined** |
