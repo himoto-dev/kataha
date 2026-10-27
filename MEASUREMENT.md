@@ -5943,3 +5943,54 @@ this project is the one I wrote myself — `e+1` on the Schnorr vector.
 **The absence of negative vectors is itself worth recording.** A verifier that returns `True`
 unconditionally passes all sixteen. What distinguishes a verifier from a rubber stamp is
 rejection, and the published set does not test it.
+
+# Phase 2 — round 21: proofs are not malleable, and no published vector tests it
+
+## The question
+
+The sixteen published vectors are all **positive** — proofs the system generates, all of which
+must verify. None is a malformed proof that must be rejected. **A verifier that returns `True`
+unconditionally passes all sixteen.**
+
+So the interesting question is not whether valid proofs verify. It is whether an *invalid* one
+can be made to verify, and the cheapest such attack on a Schnorr-style proof is arithmetic:
+
+> If `e'` is computed as `hash(...) mod q`, and a submitted `e` is compared against it after
+> reduction, then `e + q` verifies whenever `e` does — and every proof is malleable.
+
+## What the code does
+
+```java
+// ZqElement.create
+checkArgument(group.isGroupMember(value),
+    "Cannot create a GroupElement with value %s as it is not an element of group %s", value, group);
+
+// ZqGroup.isGroupMember
+return value != null && value.signum() >= 0 && value.compareTo(this.q) < 0;
+```
+
+**A `ZqElement` cannot hold a value outside `[0, q)`.** The range is enforced at construction, not
+at comparison, so a proof carrying `e + q` cannot be represented in the first place — the
+deserialiser throws rather than silently reducing.
+
+**The malleability attack does not work, and the defence is structural rather than a check
+someone remembered to write.**
+
+## What this is worth, precisely
+
+| claim | state |
+|---|---|
+| sixteen published vectors verify | **measured, round 20** |
+| `ZqElement` rejects values outside `[0, q)` | **measured, by reading** |
+| proofs are therefore not malleable by adding `q` to `e` | **measured, by reading** |
+| the deserialiser throws rather than reducing | **inferred from `create`; the deserialiser itself was not read** |
+| the library rejects *other* malformed proofs | **unmeasured — no published negative vector exists** |
+
+**One attack class is closed and the general question is not.** Exhaustive negative testing
+would need the Java harness, which still will not start (`GroupTestData` builds a 4-bit `p`).
+
+## The gap, stated plainly
+
+Two hundred rounds in, this project can verify that the system accepts what it should accept.
+**It still cannot test that the system rejects what it should reject**, and for a voting system
+that is the half that decides whether a proof means anything.
