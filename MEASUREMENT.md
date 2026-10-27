@@ -9018,3 +9018,53 @@ is what rounds 8 and 9 did, and it produced one real defect in dead code.
 **Both paths are expensive. The build path has the higher ceiling**, because it is the only one that
 can reach a memory-safety defect, and memory safety is the only class where a C++ client can be
 expected to fail.
+
+## Round 18, second thread: the Conan path is closed
+
+```text
+conan install . --build=sentry/* --build=poco/* --build=log4cplus/* --build=xxhash/* --build=openssl/*
+ERROR: Missing prebuilt package for 'qt/6.12.0'.
+```
+
+**Conan resolves the whole graph, so any `--build` filter still requires a binary or a build for
+every other node, including Qt.** There is no way to use Conan for the small packages and the
+system for Qt.
+
+Three paths were tried and all three are closed:
+
+| path | closed by |
+|---|---|
+| full Conan build | Qt from source exceeds the budget (round 17) |
+| Conan toolchain + system Qt | Conan still demands qt/6.12.0 |
+| distribution packages only | Poco 1.15.2 and log4cplus 2.1.2 do not exist in noble |
+
+## The path that remains, and why it is the right one
+
+**The objective was never "build kDrive". It was "drive the CSV parser with hostile input under a
+sanitizer."** Those are different problems, and the second one does not need Qt, Poco, sentry or a
+daemon.
+
+`RemoteSnapshotItemHandler` depends on:
+
+```text
+RemoteSnapshotItem   -> id, parentId, name, type, size, createdAt, lastModified, canWrite, isLink
+log4cplus::Logger    -> logging only
+SyncName             -> std::wstring on Windows, std::string on POSIX
+Count                -> an integer typedef
+PlatformInconsistencyCheckerUtility  -> used only for fixNameWithBackslash, Windows-only
+```
+
+**On Linux, `fixNameWithBackslash` is inside `#if defined(KD_WINDOWS)` and does not exist.** So the
+POSIX build of this parser needs a struct with nine fields, a logger stub, and two typedefs.
+
+**A standalone harness compiled with `-fsanitize=address,undefined` reproduces the parser's memory
+behaviour exactly**, because the parser is self-contained C++ with no Qt in it. That is what round 19
+will build.
+
+| claim | state |
+|---|---|
+| Conan cannot mix a built package with a system one | **measured** |
+| the distribution cannot satisfy kDrive's versions | **measured** |
+| the CSV parser's POSIX dependencies are four trivial types | **measured by reading the includes and the `#if` blocks** |
+| a standalone sanitizer harness is possible | **unmeasured — next round** |
+| the daemon can be built at all within this budget | **unmeasured, and deprioritised** |
