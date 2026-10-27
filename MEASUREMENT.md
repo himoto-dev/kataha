@@ -10284,3 +10284,59 @@ iframe from `KMEET_ORIGIN`. The attacker has no route into either.**
 protections disabled, a CSP with no `script-src`, and a source comment asserting an allowlist that
 `grep` cannot find — and it is not a vulnerability, because the project's own criteria put "attacker
 controls the input" first, and nothing here gives an attacker an input.
+
+## Round 38: kChat's path-to-shell surface — unconfined paths, but every exotic scheme hits a user dialog
+
+**Refutation condition: "if every renderer-supplied path is confined to a fixed application directory,
+and no renderer-controlled string reaches a shell, this lead is dead."** → **neither clause holds — and
+the lead still produces no arbitrary read, write or delete.**
+
+## What is unconfined
+
+```text
+downloadsDropdownMenuView.ts:107   IPC accepts a renderer-supplied `item` payload
+                          :158   forwards it to showFileInFolder
+downloadsManager.ts:263            fs.existsSync(item.location)
+                    :264            shell.showItemInFolder(item.location)   <- no resolve, no containment
+                    :289-306        shell.openPath(item.location)          <- same
+```
+
+**A renderer-supplied path reaches filesystem metadata checks and two shell calls with no containment
+guard.**
+
+## What is NOT there
+
+```text
+grep: no IPC argument reaches fs.readFile / writeFile / readdir / unlink / rmdir / mkdir / copyFile
+clearFile (:318-333) deletes only the downloads-list entry, not the file
+GET_DOWNLOAD_LOCATION (:396-406) uses the renderer string as a dialog default path, not a write target
+exec / spawn: only fixed literals (utils.ts:240,248; CriticalErrorHandler.ts:108-112)
+```
+
+**The worst that `openPath`/`showItemInFolder` do is ask the OS to open or reveal a file the caller
+names. That is a UI action, not a read of content.**
+
+## The shell.openExternal question, which is the one that usually pays
+
+```ts
+// webContentEvents.ts:98-112
+if (!isValidURI(details.url)) { ...deny }
+if (isCustomProtocol(parsedURL)) { allowProtocolDialog.handleDialogEvent(...); return deny }
+// webContentEventsCommon.ts:33-36
+isCustomProtocol = protocol !== 'http:' && !== 'https:' && !== `${scheme}:`
+```
+
+**`isValidURI` is only `Boolean(isUri(...))` — a syntax check, no scheme restriction. But the very next
+branch catches every non-http(s) scheme and routes it to a user-facing dialog.** A `file://` or
+`ms-msdt:` URL therefore cannot open silently; the user is asked.
+
+| claim | state |
+|---|---|
+| a renderer path reaches `shell.openPath` / `showItemInFolder` unconfined | **measured-true** |
+| any IPC handler reads, writes or deletes arbitrary file content | **measured-false** |
+| a renderer URL reaches `shell.openExternal` | **measured-true** |
+| a non-http(s) scheme opens without asking the user | **measured-false — `allowProtocolDialog`** |
+| a renderer string reaches `exec` / `spawn` | **measured-false — fixed literals only** |
+
+**Sixth lead in kChat to end the same way: the dangerous call is reachable, and the guard one line
+above it is real.**
