@@ -14349,3 +14349,38 @@ the negative claims stated as arguments *against* the finding rather than left o
 
 **A report that argues its own severity down is more likely to be believed on the parts that remain.** And
 these two exist to test whether the programme accepts the class — **the answer is the product, not the payout.**
+
+## Round 109: the chain is one report now, and the severity is argued rather than inflated
+
+**Operator asked for the two kChat documents to be filed as one.** That is the right call for a reason that is
+not spin: **the chain is measured end to end, and splitting it hides the consequence.**
+
+```text
+filed separately   6.5 + 8.8   reads as two medium findings on one app
+filed as one       9.6 S:C     a page from any origin reaches require() on the host
+                   (8.8 S:U)   and the document states both
+```
+
+**The `S:C` argument, written out rather than assumed:** the vulnerable component is the client's window and
+bridge logic; the impacted component is the user's operating system, because the chain ends in `require()` on the
+host. **That is a change of security authority.** The `S:U` reading is printed beside it.
+
+## What was NOT done to raise the number
+
+| lever | used? | why |
+|---|---|---|
+| claim the entry route was measured | **no** | it was not, and the document has a section saying so |
+| drop the `not_established` list | **no** | four items, including the one that decides exploitability |
+| call the harness the packaged app | **no** | every claim says "harness" where it was a harness |
+| suppress the `S:U` alternative | **no** | it is in the severity section, two lines below the headline |
+| present `C:H` on the token read alone | **no** | `C:H` rests on the full chain, and the token read is one link |
+
+**The one thing that did raise the score is the composition itself**, and that is a true statement about the
+code: these three defects are in the shipped client and they compose.
+
+## And a fact that strengthens the report honestly
+
+`viewManager.ts:355` carries a maintainer comment — *"IK: security fix (VDP - improper access control / RCE):
+never offer to add an unknown server from a deeplink"*. **Infomaniak has already treated this exact consequence
+as RCE-class in this product.** That is cited in the report, **and so is the fact that the fix does not cover
+this path** — nothing here passes through a deep link.
