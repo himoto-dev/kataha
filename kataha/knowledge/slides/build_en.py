@@ -54,9 +54,9 @@ for num,heads,lines,ref,colour,kind in cols:
         mixed(d,x+30,yy,s,19,17,RED if red else FG); yy += step
     mline(d,x+30,TOP+CH-56,ref,16,DIM)
     chip(d,x+w-30,TOP+CH-50,kind,colour); x+=580
-jline(d,110,790,"the consequence is not three findings - it is one path",28,BLUE,True)
-mixed(d,110,838,"a page from an arbitrary origin  ->  the bridge passes its own-origin message",24,20,DIM)
-mixed(d,110,876,"->  update-teams installs an attacker server  ->  the call window runs its script",24,20,DIM)
+jline(d,110,706,"the consequence is not three findings - it is one path",28,BLUE,True)
+mixed(d,110,752,"a page from an arbitrary origin  ->  the bridge passes its own-origin message",24,20,DIM)
+mixed(d,110,790,"->  update-teams installs an attacker server  ->  the call window runs its script",24,20,DIM)
 T(2,"the three defects"); im.save(OUT+"/02-defects.png")
 
 # 03 --------------------------------------------------------------

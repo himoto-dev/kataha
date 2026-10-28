@@ -37,7 +37,7 @@ jline(d,110,164,"合成すると RCE になる",28,DIM)
 cols=[
  ("1",["オリジン検証が無い",""],[("preload = externalAPI.js",0),("will-navigate は解析不能URLと",0),("非 http(s) スキームのみ拒否",0),("will-redirect は一切無い",1)],"webContentEvents.ts:77-87",GREEN,"実測"),
  ("2",["ブリッジがページ自身を","認証している"],[("if (origin !== window.location.origin)",0),("    return;",0),("別フレームは遮断、自windowは通過",0),("オリジンが何であれ",0)],"externalAPI.ts:253-255",GREEN,"実測"),
- ("3",["update-teams がURLを信頼",""],[("イベントを捨ててリストを設置",0),("既存サーバーを削除し永続化",0),("そのまま current にする",0),("isValidURL は url.ts:25 に有るが",1),("呼ばれていない",1)],"initialize.ts:320,339",AMBER,"ソース"),
+ ("3",["update-teams がURLを信頼",""],[("イベントを捨ててリストを設置",0),("既存サーバーを削除し永続化",0),("そのまま current にする",0),("isValidURL は在るが呼ばれていない",1)],"initialize.ts:320,339",AMBER,"ソース"),
 ]
 TOP,CH=230,404; x=110
 for num,heads,lines,ref,colour,kind in cols:
@@ -58,9 +58,9 @@ for num,heads,lines,ref,colour,kind in cols:
     mline(d,x+30,TOP+CH-56,ref,16,DIM)
     chip(d,x+w-30,TOP+CH-50,kind,colour)
     x+=580
-jline(d,110,790,"結果は3つの発見ではなく、1本の経路",28,BLUE,True)
-mixed(d,110,838,"外部オリジンのページ  →  ブリッジが自オリジンのメッセージを通す",24,20,DIM)
-mixed(d,110,876,"→  update-teams が攻撃者サーバーを注入  →  通話ウィンドウがスクリプトを実行",24,20,DIM)
+jline(d,110,706,"結果は3つの発見ではなく、1本の経路",28,BLUE,True)
+mixed(d,110,752,"外部オリジンのページ  →  ブリッジが自オリジンのメッセージを通す",24,20,DIM)
+mixed(d,110,790,"→  update-teams が攻撃者サーバーを注入  →  通話ウィンドウがスクリプトを実行",24,20,DIM)
 T(2,"3つの欠陥"); im.save(OUT+"/02-defects.png")
 
 # 03 --------------------------------------------------------------

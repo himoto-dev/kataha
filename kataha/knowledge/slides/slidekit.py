@@ -66,7 +66,10 @@ def chip(d,xr,y,label,colour,size=19):
     f=F("jm",size)
     w=d.textlength(label,font=f)+24
     box(d,xr-w,y,w,30,fill=(colour[0]//5,colour[1]//5,colour[2]//5),outline=colour,r=15,width=1)
-    d.text((xr-w/2,y+20),label,font=f,fill=colour,anchor="ms")
+    # Yu Gothic sits ~3px higher than Consolas at the same baseline, so a single
+    # offset cannot centre both. Pick the offset from the label's script.
+    dy = 23 if any(ord(c) > 127 for c in label) else 20
+    d.text((xr-w/2,y+dy),label,font=f,fill=colour,anchor="ms")
 
 def footer(d,n,total,label):
     mline(d,W-70,H-40,"%d / %d"%(n,total),19,DIM)

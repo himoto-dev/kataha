@@ -14528,3 +14528,41 @@ do — align the furniture, let the content breathe.**
 **And one thing the reviewer got right that I had not measured:** the chip label was 5px high on *every* chip,
 consistently. A consistent error is the kind that survives a review, because nothing looks broken enough to
 mention — **it just looks slightly wrong forever.**
+
+## Round 114: the void moved instead of shrinking, and that is a real lesson
+
+**The reviewer's phrasing is the useful part:** *"shrinking the cards to 404 exported the void instead of
+removing it."*
+
+**I had made the cards shorter without moving what sat below them.** The 98-130px inside the card became a
+**134px band underneath it** — the same empty space, in a worse place, because now it separated the cards from
+the conclusion they were supposed to lead to.
+
+```text
+before   card interior void 98-130px, band below  ~0
+after v1 card interior void  49-52px, band below 134px   <- moved, not removed
+final    card interior void  62px,    band below  50px   <- measured in the PNG
+```
+
+**Measured, not assumed:** the ink bands in the rebuilt PNG put the last card ink at y=604 and the consequence
+heading at y=684. **50px.** The reviewer's 134px is gone.
+
+## And the Japanese deck was still uneven for a reason I could fix
+
+**Japanese card 3 carried five lines against four in the other two**, so with a fixed reference row its last line
+sat 15px above it while its neighbours left 51px. **The reviewer was right that this reads as uneven.**
+
+**Fixed by shortening the line rather than the layout:** `isValidURL は url.ts:25 に有るが` + `呼ばれていない`
+became `isValidURL は在るが呼ばれていない` — **308px in a 480px card, and now all three cards are four lines.**
+
+## Chip labels: one offset cannot centre two scripts
+
+**Latin chips were centred to -0.5px; Japanese sat 3.0px high** at the same baseline, because Yu Gothic's
+ascent/descent differ from Consolas's. **The fix is to pick the offset from the label's script:**
+
+```python
+dy = 23 if any(ord(c) > 127 for c in label) else 20
+```
+
+**That is the third time this deck has taught the same lesson in a different costume:** a single number tuned to
+Latin metrics does not serve Japanese, whether it is a font choice, a line step, or a baseline offset.
