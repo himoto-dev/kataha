@@ -355,3 +355,7 @@ _pkt2.py
 _sc3.py
 _ann.py
 _kc21.py
+
+# scratch directories left by verification subagents
+_regen*/
+_verify*/
