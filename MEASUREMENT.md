@@ -14316,3 +14316,36 @@ but **a finding with no open channel is a record, not a submission.**
 
 **What was learned that transfers:** *check that a programme is open before writing its form.* **The same
 question applies to every other programme in `FILING.md` and was not asked of any of them.**
+
+## Round 108: step 0 satisfied, and two documents that were not ready
+
+**The operator confirmed the programmes are still accepting reports.** That is recorded in `FILING.md` as an
+**attestation, not a measurement** — the pages returned 200 and JavaScript boilerplate, so the check is theirs to
+make and mine to record.
+
+## Two of the three wave-1/2 documents failed a readiness check
+
+```text
+kchat-view-foreign-origin-token   all sections present, no placeholders    ready
+swapcard-graphql-introspection    no Steps section; "(no rendered poc)"
+                                  "(not separately recorded)"; "(no remediation recorded)"
+superdrugmobile-env-file          no Steps section; "(no remediation recorded)";
+                                  not_established read "nothing recorded"
+```
+
+**Those bracketed strings are renderer output leaking into a document meant to be pasted into a form.** A
+triager reading `(no rendered poc)` learns that something was missing, which is worse than the sentence never
+being there.
+
+**Both were rewritten by hand**: reproduction steps as commands, a real impact section, a real remediation, and
+the negative claims stated as arguments *against* the finding rather than left out.
+
+**And both documents now say the thing that will get them closed:**
+
+| finding | the sentence added |
+|---|---|
+| swapcard | *"Introspection is not data access"* — the two argument-free queries return 401, the rest need an id only those could supply. **The claim that would have made it serious was measured and is false** |
+| superdrug | *"no credential is in it"* — every value is a localhost default and every name is `REACT_APP_*`, which the build inlines into the public bundle anyway |
+
+**A report that argues its own severity down is more likely to be believed on the parts that remain.** And
+these two exist to test whether the programme accepts the class — **the answer is the product, not the payout.**
