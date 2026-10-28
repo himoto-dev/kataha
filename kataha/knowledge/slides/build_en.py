@@ -139,14 +139,19 @@ box(d,980,220,830,600,fill=(38,28,8),outline=AMBER,r=14,width=3)
 jline(d,1020,272,"NOT MEASURED",38,AMBER,True)
 notm=[("the route into the view","no traffic is sent to Infomaniak"),
  ("the packaged application","harnesses replicate the paths, not the app"),
- ("browserOnly packaging","nulls the preload; not measured")]
-y=340
+ ("browserOnly packaging","nulls the preload; not measured")] if True else [
+ ("外部ページをビューに入れる経路","Infomaniak へ通信を送らない方針"),
+ ("パッケージ版アプリの実行","ハーネスは経路を再現し、アプリではない"),
+ ("browserOnly パッケージング","preload を null にする。未測定")]
+# spread the three bullets over the card, and anchor the closing note to its foot,
+# so the column does not end 133px short of the box it lives in
+y=356
 for m,sub in notm:
-    mixed(d,1020,y,"- "+m,24,20,FG); jline(d,1055,y+30,sub,19,DIM); y+=92
-jline(d,1020,y+4,"why this is stated, not hidden:",24,BLUE,True)
-jline(d,1055,y+40,"a triager finds it anyway,",24,FG)
-jline(d,1055,y+72,"and then doubts the rest",24,FG)
-jline(d,110,884,"7 chain links: 5 measured in a harness, 2 read from source, 1 entry route unmeasured - and the report says which is which.",22,DIM)
+    mixed(d,1020,y,"- "+m,24,20,FG); jline(d,1055,y+30,sub,19,DIM); y+=112
+jline(d,1020,700,"why this is stated, not hidden:",24,BLUE,True)
+jline(d,1055,738,"a triager finds it anyway,",24,FG)
+jline(d,1055,772,"and then doubts the rest",24,FG)
+jline(d,110,884,"the harness measured the chain end to end; links 4 and 5 are source-only, and the entry route is unmeasured.",22,DIM)
 T(5,"measured vs not"); im.save(OUT+"/05-honesty.png")
 
 # 06 --------------------------------------------------------------

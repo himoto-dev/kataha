@@ -141,16 +141,21 @@ jline(d,150,742,"そして修正の検証:",20,DIM)
 mixed(d,185,776,"+ 修正がリダイレクトを止める",24,20,GREEN)
 box(d,980,220,830,600,fill=(38,28,8),outline=AMBER,r=14,width=3)
 jline(d,1020,272,"未測定",40,AMBER,True)
-notm=[("外部ページをビューに入れる経路","Infomaniak へ通信を送らない方針"),
+notm=[("the route into the view","no traffic is sent to Infomaniak"),
+ ("the packaged application","harnesses replicate the paths, not the app"),
+ ("browserOnly packaging","nulls the preload; not measured")] if False else [
+ ("外部ページをビューに入れる経路","Infomaniak へ通信を送らない方針"),
  ("パッケージ版アプリの実行","ハーネスは経路を再現し、アプリではない"),
  ("browserOnly パッケージング","preload を null にする。未測定")]
-y=340
+# spread the three bullets over the card, and anchor the closing note to its foot,
+# so the column does not end 133px short of the box it lives in
+y=356
 for m,sub in notm:
-    mixed(d,1020,y,"・"+m,24,20,FG); jline(d,1055,y+30,sub,19,DIM); y+=92
-jline(d,1020,y+4,"なぜ隠さず書くか:",24,BLUE,True)
-jline(d,1055,y+40,"Triager は必ず見つける。",24,FG)
-jline(d,1055,y+72,"そのとき残り全部が疑われる",24,FG)
-jline(d,110,884,"鎖は7リンク — 実測5、ソース読解2、侵入経路1は未測定。どれがどれかは報告書に明記。",24,DIM)
+    mixed(d,1020,y,"・"+m,24,20,FG); jline(d,1055,y+30,sub,19,DIM); y+=112
+jline(d,1020,700,"なぜ隠さず書くか:",24,BLUE,True)
+jline(d,1055,738,"Triager は必ず見つける。",24,FG)
+jline(d,1055,772,"そのとき残り全部が疑われる",24,FG)
+jline(d,110,884,"ハーネスは鎖を端から端まで測った。リンク4と5はソースのみ、侵入経路は未測定。",24,DIM)
 T(5,"実測 / 未測定"); im.save(OUT+"/05-honesty.png")
 
 # 06 --------------------------------------------------------------

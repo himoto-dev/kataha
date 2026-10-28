@@ -72,5 +72,8 @@ def chip(d,xr,y,label,colour,size=19):
     d.text((xr-w/2,y+dy),label,font=f,fill=colour,anchor="ms")
 
 def footer(d,n,total,label):
-    mline(d,W-70,H-40,"%d / %d"%(n,total),19,DIM)
+    """The page number is right-aligned: an "ls" anchor at W-70 put the text's
+    left edge there, so "6 / 6" ran to x=1898 on a 1920 canvas."""
+    f=F("m",19)
+    d.text((W-70,H-40),"%d / %d"%(n,total),font=f,fill=DIM,anchor="rs")
     jline(d,70,H-40,label,19,DIM)

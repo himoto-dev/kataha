@@ -14566,3 +14566,34 @@ dy = 23 if any(ord(c) > 127 for c in label) else 20
 
 **That is the third time this deck has taught the same lesson in a different costume:** a single number tuned to
 Latin metrics does not serve Japanese, whether it is a font choice, a line step, or a baseline offset.
+
+## Round 115: the footer bug was on every slide, and the void had only moved
+
+**Two things the reviewer caught that I had looked at a dozen times and not seen:**
+
+| defect | measured before | measured after |
+|---|---|---|
+| the page number ran to the canvas edge | **x=1898 on a 1920 canvas — 21px of margin** | **x=1849, 71px** |
+| slide 5's amber column ended short | **133px of void inside its box** | **46px** |
+
+**The footer was a one-word bug:** `mline(d, W-70, ...)` places the text's **left** edge at `W-70`, so
+`"6 / 6"` printed from x=1850 to 1898. **Right-aligning it is `anchor="rs"`.** It had been on all six slides, in
+both decks, since the first render — **and every reviewer who looked at the slides was reading the page number
+without noticing it was 21px from the edge.**
+
+## And the caption that still clashed with its own columns
+
+**My previous fix added a sub-caption explaining the list, but left the bottom caption counting.** The green card
+rendered seven bullets beside *"5 measured"*, and the amber card rendered three beside *"1 entry route
+unmeasured"*. **Both true, together misleading** — the same fault as `8 of 8`, one layer down.
+
+```text
+before  7 chain links: 5 measured in a harness, 2 read from source, 1 entry route unmeasured
+after   the harness measured the chain end to end; links 4 and 5 are source-only,
+        and the entry route is unmeasured.
+```
+
+**No numbers to reconcile against the columns, because the columns are not counts of the same thing.**
+
+**Three rounds of review on one slide, and each round found a defect the previous round's fix had created or
+exposed.** That is not a reason to stop reviewing; it is the reason the reviews were worth running.
