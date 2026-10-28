@@ -14499,3 +14499,32 @@ both rules, so the next person does not rediscover them:
 
 > **1. Never choose a font by inspecting a string's content.**
 > **2. Place text by baseline, not by a fixed step.**
+
+## Round 113: the last three polish items, and the arithmetic that set the spacing
+
+**The reviewer cleared the deck:** no tofu (177 Yu Gothic draws and 79 Consolas draws audited, zero non-ASCII
+characters reaching Consolas), baselines shared (median 2px, max 3px overshoot across 17 mixed lines), nothing
+overflowing or colliding. **Three polish items remained.**
+
+| item | what it was | fix |
+|---|---|---|
+| slide 2's dead band | 98-130px between the last code line and the reference row — **28% of a 470px card** | card shrunk to 404, lines distributed with an adaptive step |
+| chip labels 5px high | `anchor="mm"` against Yu Gothic's asymmetric ascent/descent | baseline anchor |
+| code start drift | a fixed `TOP+66+i*36` heading step | code start fixed at `TOP+178` for all columns |
+
+**The first attempt at the dead band was worse than the bug.** Distributing the lines without a cap gave a
+**50px step on a 17px font** and left 16px of bottom padding:
+
+```text
+attempt 1   4 lines: step 50.0  last 558  ref 558   -> airy, and 16px bottom
+final       4 lines: ys 408/444/480/516  gap-to-ref 62  chip 584..614  card 634
+            5 lines: ys 408/444/480/516/552  gap-to-ref 26  same chip row
+```
+
+**So the step is capped at 36 and the reference row is fixed**, which makes the 4-line and 5-line cards share a
+bottom edge and differ only in how much air sits above the reference. **That is what a column of cards should
+do — align the furniture, let the content breathe.**
+
+**And one thing the reviewer got right that I had not measured:** the chip label was 5px high on *every* chip,
+consistently. A consistent error is the kind that survives a review, because nothing looks broken enough to
+mention — **it just looks slightly wrong forever.**

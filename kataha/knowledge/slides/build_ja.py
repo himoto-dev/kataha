@@ -39,7 +39,7 @@ cols=[
  ("2",["ブリッジがページ自身を","認証している"],[("if (origin !== window.location.origin)",0),("    return;",0),("別フレームは遮断、自windowは通過",0),("オリジンが何であれ",0)],"externalAPI.ts:253-255",GREEN,"実測"),
  ("3",["update-teams がURLを信頼",""],[("イベントを捨ててリストを設置",0),("既存サーバーを削除し永続化",0),("そのまま current にする",0),("isValidURL は url.ts:25 に有るが",1),("呼ばれていない",1)],"initialize.ts:320,339",AMBER,"ソース"),
 ]
-TOP,CH=230,470; x=110
+TOP,CH=230,404; x=110
 for num,heads,lines,ref,colour,kind in cols:
     w=540
     box(d,x,TOP,w,CH,fill=PANEL,outline=LINE,r=14)
@@ -47,11 +47,16 @@ for num,heads,lines,ref,colour,kind in cols:
     jline(d,x+30,TOP+70,num,50,colour,True)
     for i,h in enumerate(heads):
         if h: jline(d,x+90,TOP+66+i*36,h,28,FG,True)
-    yy=TOP+180
+    # distribute the lines between the heading block and the reference row, so a
+    # 4-line card and a 5-line card both fill their box instead of leaving a void
+    first = TOP + 178
+    last  = TOP + CH - 76
+    step  = min(36, (last - first) / max(1, len(lines) - 1))
+    yy = first
     for s,red in lines:
-        mixed(d,x+30,yy,s,19,17,RED if red else FG); yy+=32
-    mline(d,x+30,TOP+CH-52,ref,16,DIM)
-    chip(d,x+w-30,TOP+CH-46,kind,colour)
+        mixed(d,x+30,yy,s,19,17,RED if red else FG); yy += step
+    mline(d,x+30,TOP+CH-56,ref,16,DIM)
+    chip(d,x+w-30,TOP+CH-50,kind,colour)
     x+=580
 jline(d,110,790,"結果は3つの発見ではなく、1本の経路",28,BLUE,True)
 mixed(d,110,838,"外部オリジンのページ  →  ブリッジが自オリジンのメッセージを通す",24,20,DIM)

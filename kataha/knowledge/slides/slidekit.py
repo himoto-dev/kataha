@@ -60,10 +60,13 @@ def mline(d,x,baseline,s,size,colour=DIM,bold=False):
     return x + d.textlength(s,font=f)
 
 def chip(d,xr,y,label,colour,size=19):
+    """Right edge at xr. The label is placed by baseline, not by "mm": Yu Gothic's
+    ascent/descent are asymmetric, so a middle anchor sits the ink 5px high inside
+    the pill."""
     f=F("jm",size)
     w=d.textlength(label,font=f)+24
     box(d,xr-w,y,w,30,fill=(colour[0]//5,colour[1]//5,colour[2]//5),outline=colour,r=15,width=1)
-    d.text((xr-w/2,y+15),label,font=f,fill=colour,anchor="mm")
+    d.text((xr-w/2,y+20),label,font=f,fill=colour,anchor="ms")
 
 def footer(d,n,total,label):
     mline(d,W-70,H-40,"%d / %d"%(n,total),19,DIM)

@@ -36,7 +36,7 @@ jline(d,110,164,"they compose",28,DIM)
 cols=[("1",["No origin enforcement",""],[("server view preload = externalAPI.js",0),("will-navigate rejects only unparseable",0),("URLs and non-http(s) schemes",0),("NO will-redirect handler at all",1)],"webContentEvents.ts:77-87",GREEN,"measured"),
  ("2",["The bridge authenticates","a page to itself"],[("if (origin !== window.location.origin)",0),("    return;",0),("cross-frame blocked; same-window passed",0),("whatever its origin",0)],"externalAPI.ts:253-255",GREEN,"measured"),
  ("3",["update-teams trusts the URL",""],[("handler discards its event",0),("installs the list, removes configured",0),("servers, persists, becomes current",0),("isValidURL exists at url.ts:25 - uncalled",0)],"initialize.ts:320,339",AMBER,"source")]
-TOP,CH=230,470; x=110
+TOP,CH=230,404; x=110
 for num,heads,lines,ref,colour,kind in cols:
     w=540
     box(d,x,TOP,w,CH,fill=PANEL,outline=LINE,r=14)
@@ -44,11 +44,16 @@ for num,heads,lines,ref,colour,kind in cols:
     jline(d,x+30,TOP+70,num,50,colour,True)
     for i,h in enumerate(heads):
         if h: jline(d,x+90,TOP+66+i*36,h,28,FG,True)
-    yy=TOP+180
+    # distribute the lines between the heading block and the reference row, so a
+    # 4-line card and a 5-line card both fill their box instead of leaving a void
+    first = TOP + 178
+    last  = TOP + CH - 76
+    step  = min(36, (last - first) / max(1, len(lines) - 1))
+    yy = first
     for s,red in lines:
-        mixed(d,x+30,yy,s,19,17,RED if red else FG); yy+=32
-    mline(d,x+30,TOP+CH-52,ref,16,DIM)
-    chip(d,x+w-30,TOP+CH-46,kind,colour); x+=580
+        mixed(d,x+30,yy,s,19,17,RED if red else FG); yy += step
+    mline(d,x+30,TOP+CH-56,ref,16,DIM)
+    chip(d,x+w-30,TOP+CH-50,kind,colour); x+=580
 jline(d,110,790,"the consequence is not three findings - it is one path",28,BLUE,True)
 mixed(d,110,838,"a page from an arbitrary origin  ->  the bridge passes its own-origin message",24,20,DIM)
 mixed(d,110,876,"->  update-teams installs an attacker server  ->  the call window runs its script",24,20,DIM)
