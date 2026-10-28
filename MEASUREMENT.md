@@ -14267,3 +14267,52 @@ the 8.8 cites. A triager reading the 8.8 alone asks how a foreign page gets in, 
 **What I could not measure, and did not invent:** no programme page returned a reward table — YesWeHack and
 Intigriti both render theirs in JavaScript and the text came back with no amount. **The order rests on channel
 type, the CVSS base from `cvss.py`, and the precondition relation. Not on money.**
+
+## Round 107: the filebrowser filing is impossible, and the operator's own link showed why
+
+**The repository was archived on 2026-08-31.** `https://github.com/filebrowser/filebrowser/security` says so at
+the top, and its SECURITY.md is explicit:
+
+> *"Until 2026-09-01, report privately via the Security page. After that date this repository is read-only and
+> reports can no longer be submitted."*
+
+> *"No version receives security fixes. The last planned release has already shipped and no further changes will
+> be merged."* — and the supported-versions table marks **2.x as ❌**.
+
+**Today is 2026-10-28. The window closed 57 days ago.**
+
+```text
+what I had concluded   pays nothing, but disclose it as a courtesy
+what is actually true  cannot be filed at all - the channel is closed
+```
+
+**This is a bigger correction than the tiering was.** I had checked the *channel type* (advisory, no bounty) and
+never checked whether the channel was **open**. **A filing plan that assumes a door is unlocked because it exists.**
+
+## What the same page also establishes
+
+**Ten advisories were published between 2026-07-27 and 2026-08-31**, all by the same maintainer, in the weeks
+before archiving. Several are in the same neighbourhood as this finding:
+
+| advisory | what it was |
+|---|---|
+| `GHSA-c4fr-5f24-4wrj` | upload failure-cleanup recursively deletes directories, **bypassing `Perm.Delete` and deny rules** |
+| `GHSA-77x8-73f4-5485` | recursive copy, rename and delete **ignore rules denying descendants** |
+| `GHSA-7w29-q235-57m9` | symlink aliases inside a user scope bypass path deny rules |
+| `GHSA-r6pg-pg54-rcr5` | deleting another user's shared file leaves their public share link behind |
+
+**Those are permission-boundary defects in the same subsystem.** The maintainer was closing out exactly this
+class of bug as the project wound down — **which is both a signal that the class is real and a signal that our
+finding is likely a duplicate of work already done.**
+
+**And the archived repository cannot receive a duplicate check either.** The SECURITY.md asks reporters to check
+existing advisories first; with the repository read-only, there is no route left at all.
+
+## The decision this forces
+
+**`filebrowser` is removed from the filing plan.** Not deferred, not deprioritised — **there is no destination.**
+The measurement stands (it re-ran end to end at HEAD, and it is the most thoroughly verified entry in the stock),
+but **a finding with no open channel is a record, not a submission.**
+
+**What was learned that transfers:** *check that a programme is open before writing its form.* **The same
+question applies to every other programme in `FILING.md` and was not asked of any of them.**
