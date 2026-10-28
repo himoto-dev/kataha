@@ -14384,3 +14384,40 @@ code: these three defects are in the shipped client and they compose.
 never offer to add an unknown server from a deeplink"*. **Infomaniak has already treated this exact consequence
 as RCE-class in this product.** That is cited in the report, **and so is the fact that the fix does not cover
 this path** — nothing here passes through a deep link.
+
+## Round 110: the slides, and the one slide that contradicted itself
+
+**Six slides, rendered deterministically with PIL** — no diffusion model, because a chain diagram is made of
+`externalAPI.ts:253-255` and `9.6` versus `8.8`, and a generative model garbles exactly that.
+
+**A vision reviewer was asked to find defects, and found four.** The worst was not cosmetic:
+
+| slide | defect | what it actually was |
+|---|---|---|
+| **05** | **the caption read "8 of 8 links measured; 1 link is named as unmeasured"** | **self-contradictory, and wrong.** The chain has 7 links; 5 are measured in a harness and 2 are source-only. **A presenter would have been challenged on their own honesty slide** |
+| 02 | the middle card's header escaped its card by 39px | the reviewer first called it an overlap with the numeral `3`, then corrected itself: **ink ended at 1269, the numeral started at 1303 — 34px clear.** The real fault was the header leaving its own panel |
+| 06 | the green `VERIFIED` chip crossed its bar's right edge and reached the rail | chips were placed at a fixed x with a fixed width |
+| 05 | a ~150px dead gap in the amber column | three empty spacer rows |
+
+## The fixes, and how they were verified
+
+**The caption is now the measurement, not a slogan:**
+
+```text
+before  8 of 8 links measured; 1 link - the entry route - is named as unmeasured
+after   7 chain links: 5 measured in a harness, 2 read from source.
+        The entry route is not measured, and says so.
+```
+
+**And the rest were verified by arithmetic rather than by eye**, because I cannot see images:
+
+```text
+headers after rewrapping   The bridge authenticates  326.0 px   fits in 420
+                           a page to itself          196.0 px   fits in 420
+                           update-teams trusts...    375.0 px   fits in 420
+chips right-aligned at 1260, bar right edge 1290 -> 30 px clearance
+```
+
+**That is the useful part of the reviewer's correction:** it first reported a collision, then re-checked the
+pixels and found a card escape instead. **Both were real defects; only one was the defect it named.** A review
+that corrects itself is worth more than one that is confident.
