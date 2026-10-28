@@ -1,5 +1,0 @@
-##### go version; cd ~/fbsrc && ls frontend/dist 2>/dev/null | head -3; ls frontend/*.go
-frontend/assets.go
-
-##### cd ~/fbsrc && time go build -o ~/fb . 2>&1 | tail -15; ls -la ~/fb
-bash: line 1: go: command not found

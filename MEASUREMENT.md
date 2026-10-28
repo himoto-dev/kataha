@@ -14421,3 +14421,81 @@ chips right-aligned at 1260, bar right edge 1290 -> 30 px clearance
 **That is the useful part of the reviewer's correction:** it first reported a collision, then re-checked the
 pixels and found a card escape instead. **Both were real defects; only one was the defect it named.** A review
 that corrects itself is worth more than one that is confident.
+
+## Round 111: the Japanese deck shipped tofu, and the check that should have caught it
+
+**Six Japanese slides were rendered and four of them contained hollow boxes instead of characters.**
+
+**Cause, in one line:** I chose the font by testing whether a string *contained* a code-looking substring —
+`"will-"`, `"/static"`, `"externalAPI"` — and drew the whole string with Consolas, **which has no Japanese
+glyphs at all.**
+
+```text
+"will-navigate は解析不能URLと"   contains "will-"  -> Consolas -> は解析不能 = 6 tofu boxes
+"currentServer.url + /static/... を読む"  contains "/static" -> Consolas -> を読む = 3 tofu boxes
+"call.html:5 は img-src ... 無い"        drawn as code     -> 6 tofu boxes
+```
+
+**The measurement that proves it, and the one that fixes it:**
+
+```text
+Consolas on 10 Japanese chars   -> 1 distinct bitmap   (all identical boxes = the tofu)
+Yu Gothic on the same 10        -> 10 distinct bitmaps (real glyphs)
+```
+
+**The fix is a run splitter.** `mixed()` breaks a string into ASCII and non-ASCII runs and draws each with a
+font that owns its glyphs, advancing x by the measured width. **Then the deck was swept: 207 characters across
+eight mixed strings, 0 missing.**
+
+**And the layout was rebuilt on baselines** rather than a fixed `+32` step, because the reviewer measured the
+sag: Consolas 17 has ascent 13, Yu Gothic 19 has ascent 17 — **Japanese lines sat 4px low, and the steps
+wobbled 36 / 32 / 28.**
+
+| what the reviewer found | what it was |
+|---|---|
+| 6 strings of tofu on 4 slides | **a font chosen by substring instead of by glyph coverage** |
+| Japanese lines sagging 4px | baseline not used; a fixed step was used instead |
+| slide 2's three cards out of step by 34px | the wrapped header pushed one body down |
+| amber note inside a blue card on slide 3 | a colour that broke the deck's own legend |
+| slide 5's 120px hole, slide 1's 72px dead band | blank spacer rows and unequal card padding |
+
+**This is the second time a reviewer caught a defect I could not see.** I cannot look at the images, so every
+layout claim I make is arithmetic — **and arithmetic cannot tell you that a glyph is a box.**
+
+## Round 112: the decks are reproducible, and a fix introduced a new contradiction
+
+**The first Japanese deck shipped tofu on four slides**, and the fix was a run splitter. **Then the rebuild
+introduced a subtler fault of my own:**
+
+```text
+the left card listed   7 things the harness showed
+its own sub-caption    "seven chain links - five measured, two from source"
+a reader concludes     the list is the five
+reality                all 7 are measured; the two source-only links are NOT in the list
+```
+**Two true statements that together imply a false one.** That is the same class of error as the `8 of 8`
+caption, and it took a reviewer reading the numbers against each other to see it.
+
+**Fixed by saying what the list is:** *"the harness showed these. links 4 and 5 are source-only and are not in
+this list."* — and the closing caption now counts all three kinds: *5 measured, 2 from source, 1 entry route
+unmeasured.*
+
+## The decks now have sources again
+
+**A cleanup pass deleted my own generators** — the regex that removed 29 scratch scripts also matched
+`_jpdeck_a.py` and `_enfix2.py`. **The PNGs survived; the ability to edit them did not.**
+
+**So both decks were rebuilt as real source files next to the images:**
+
+```text
+kataha/knowledge/slides/slidekit.py    the shared kit, with both lessons written into its docstring
+kataha/knowledge/slides/build_en.py    -> this folder
+kataha/knowledge/slides/build_ja.py    -> ja/
+kataha/knowledge/slides/README.md      what each slide says and why
+```
+
+**A PNG without its generator is a picture of a claim you can no longer check.** The kit's docstring carries
+both rules, so the next person does not rediscover them:
+
+> **1. Never choose a font by inspecting a string's content.**
+> **2. Place text by baseline, not by a fixed step.**
