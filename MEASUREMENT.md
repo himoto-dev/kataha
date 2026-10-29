@@ -15594,3 +15594,43 @@ fix suggestion is not merely plausible, it is the right primitive in the right f
 **`xstream` and `marionnaud` were filed as `attested:YG:...` with no platform id** and could not be looked up
 afterwards. **Both of this project's YesWeHack filings were recorded with their reference the same day.**
 **That is the difference between a stock and an archive.**
+
+## Round 141: the platform's own export, and two corrections it makes to my records
+
+**Both reports were exported from YesWeHack. The export is authoritative in a way my notes are not — it is what
+the platform thinks.**
+
+| | 932003 | 932090 |
+|---|---|---|
+| platform id | **`#YWH-PGM7461-4188`** | **`#YWH-PGM7461-4189`** |
+| type | Code Injection (CWE-94) | Path Traversal (CWE-22) |
+| impact | Remote Code Execution (RCE) | Arbitrary File Write |
+| score / criticity | 9.6 / **C** | 7.4 / **H** |
+| status | **`under_review`** | **`new`** |
+| triage | **`in_progress`** | `not_available` |
+| chainable | *(empty)* | *(empty)* |
+| rewarded | *(empty)* | *(empty)* |
+
+## Two things I could not have known, and one I got wrong
+
+**1. 932003 is already in triage.** `status: under_review`, `triage_status: in_progress`. **That is the answer to
+the question this project has been waiting on since the report went out** — not a verdict, but a human has picked
+it up.
+
+**2. The bug type I filed for kChat was right by accident.** The export records `Code Injection (CWE-94)`, which is
+the entry from the 110-item CWE list — **so `Bug type` did receive the CWE classification, and the 16-item list was
+`Impact` all along.** My round-139 correction was correct, and the earlier `YWH-FIELDS.md` note that called the
+16-item list a bug type was the error. **kChat was filed correctly regardless.**
+
+**3. `chainable` is empty on both** — the checkbox was left unticked, which is what the round said to do. **The
+export confirms the field exists and was not set.**
+
+## What the export gives that no note of mine did
+
+```text
+a platform id per report, so a report can be cited by someone else
+status and triage_status as separate fields - 'new' and 'in_progress' are different states
+a criticity letter (C/H) alongside the numeric score
+```
+**`status` and `triage_status` being distinct is worth keeping:** a report can be `new` and still be worked, and
+`under_review` does not mean a verdict exists.
