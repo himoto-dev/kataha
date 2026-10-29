@@ -14631,3 +14631,40 @@ installer; the finding is corrected.
 
 **The chain is unaffected** — `initialize.ts` is registered on the same IPC channel and does exactly what the
 report says. **But a triager reading my report would have opened the wrong file.**
+
+## Round 117: the form showed a constraint that invalidates the filing plan
+
+**The operator pasted the live YesWeHack form. Two facts in it were not in any document here:**
+
+```text
+Reward             €100 - €7,000   (first measured bounty band for this programme)
+Submission cost    2 credits       (10 held, 8 left after this one)
+```
+
+**`FILING.md` was written as if submissions were free.** It sequenced five waves across three programmes on
+the assumption that filing costs nothing but time. **At 2 credits each, this operator has five submissions in
+total, ever** — and that is the number the whole stock has to be planned against.
+
+| the plan assumed | the form says |
+|---|---|
+| file wave 1, read the answer, then decide | **each answer costs 2 of 10** |
+| three programmes in parallel | **every programme draws on the same 10** |
+| a 5.3 is worth filing to test a programme | **a 5.3 costs the same as a 9.6** |
+
+**So the revised advice is: one report, then read the triage before spending again.** The chain is the only
+candidate in the stock whose severity can reach the top of a €7,000 band, and it is the most heavily measured.
+
+## And one field where honesty is the only workable answer
+
+**`IPs used` asks which addresses the researcher sent traffic from.**
+
+```text
+the truthful answer   no traffic was sent to Infomaniak infrastructure
+                      every measurement was loopback in a harness
+why it is safe        it is checkable - their logs will show nothing, which corroborates it
+why a fake IP is not  a fabricated address invites a log comparison, and then every
+                      other claim in the report is read with suspicion
+```
+
+**This is the third time the same lesson has landed:** the honest entry is also the strategically better one,
+because the reviewer can verify it.
