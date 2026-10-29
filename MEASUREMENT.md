@@ -15219,3 +15219,46 @@ request       GET /2/mail/{OTHER_MAILBOX_UUID}/folder/{id}/message/{id}
 outcome A     403 / 404  ->  the API enforces it; the MCP gap is hardening only; do not file
 outcome B     200 + message body  ->  cross-mailbox read through an MCP tool; that is a report
 ```
+
+## Round 131: the API question cannot be answered from here, and that is the answer
+
+**The decisive claim in the MCP finding is `held: null`:** does `GET /mail/{uuid}/...` return 403 when the
+token's account cannot see that mailbox?
+
+**Three routes were tried, all non-invasive:**
+
+| route | result |
+|---|---|
+| `developer.infomaniak.com/docs/api/...` | **404** on every path shape tried |
+| `web_fetch` on the docs index | **200 with a 0-character body** — the documentation is rendered client-side |
+| the MCP repo's own README | lists `mailbox_uuid` as **"optional, uses primary if omitted"** on 20 tools, and **says nothing about scopes or permissions** |
+
+**So the question stays open, and the finding stays at `held: null`.** That is the correct state: **a claim that
+cannot be measured here is recorded as unmeasured, not as probable.**
+
+## What the README does establish, and it cuts both ways
+
+**README:7 — `mail_list_mailboxes`: "List all mailboxes in your Infomaniak account".** The phrase is *your*
+account. **If a token can enumerate several mailboxes in one account, then the API has a notion of per-mailbox
+authority**, and the question becomes whether it enforces it or merely lists them.
+
+**And the README documents `mailbox_uuid` on twenty tools as an ordinary optional parameter.** Twenty
+occurrences is not an oversight in a helper — **it is the design of the server: the caller names the mailbox.**
+That makes the missing check deliberate rather than forgotten, **which is worse for the code and better for a
+report**, if the API does not cover it.
+
+## The honest position
+
+```text
+measured-true   the server never checks the UUID against the token's mailbox list
+measured-true   getMailboxInfo exists and is not called on this path
+measured-true   20 tools take the caller's mailbox_uuid
+unmeasured      whether the API would have refused anyway
+```
+
+**A report built on the first three with the fourth stated is honest and might be accepted.** A report built on
+the first three with the fourth omitted **is the kind of report that gets one reply and one rejection, for two
+credits.**
+
+**So the round ends with a decision for the operator, not a submission:** the measurement is one request, and
+the request needs a token with two mailboxes.
