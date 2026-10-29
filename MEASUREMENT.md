@@ -16933,3 +16933,56 @@ out-of-bounds read.** A latent defect one edit from reachable is exactly what a 
 **And a second observation, unmeasured:** `polarizer_wheel_state_tag` has no `sub_prios` entry. **Below 32 it is a
 behaviour bug (a superseded state message gets stored); at or above 32 it is an out-of-bounds read.** The value
 lives in a generated header outside this repository, so it is not claimed.
+
+## Round 168: the ring buffer with a wire-supplied length — and the wrap handled correctly
+
+**`lib/uart_messaging` is the highest-risk file read so far.** A DMA ring buffer, a header the peer chooses,
+`0x8E 0xAD len[0] len[1]`, and a `uint16_t payload_size` that reaches 65535:
+
+```c
+uint16_t payload_size = (uint16_t)((buf[(read_index+3) % SIZE] << 8) + buf[(read_index+2) % SIZE]);
+
+if (USED_BYTES > HEADER_SIZE &&
+    header_magic == HEADER_MAGIC_U16 &&
+    USED_BYTES >= (payload_size + UART_MESSAGE_HEADER_SIZE)) {
+    message.start_idx = (read_index + UART_MESSAGE_HEADER_SIZE) % sizeof(buf);
+    message.length = payload_size;              // wire value, handed to another thread
+    k_msgq_put(&uart_recv_queue, &message, K_NO_WAIT);
+```
+
+**And the consumer reads through a protobuf stream built from it:**
+
+```c
+pb_istream_t stream = pb_istream_from_buffer(&buffer_addr[start_idx], length);
+stream.callback = buf_read_circular;
+pb_decode_ex(&stream, orb_mcu_McuMessage_fields, &mcu_message, PB_DECODE_DELIMITED);
+```
+
+## Three things make it safe, and each is the thing that is usually missing
+
+| guard | why it holds |
+|---|---|
+| `USED_BYTES >= payload_size + HEADER` | `USED_BYTES` is `(end - start) & (size-1)`, so **at most `size-1`**. A `payload_size` larger than the buffer can never satisfy the comparison, so **the wire length is bounded by the buffer before it is used** |
+| the reader wraps | `buf_read_circular` computes `end_ptr` with a modulo, and **if `end_ptr < source` it copies the tail first, then the head** |
+| `pb_read` respects `bytes_left` | the declared length is what the decoder is allowed to consume |
+
+```c
+if (end_ptr < source) {                       // the wrap case
+    copy_idx = (buffer_addr + buffer_size) - source;
+    memcpy(buf, source, copy_idx);            // tail
+    source = buffer_addr;
+    count -= copy_idx;
+}
+memcpy(&buf[copy_idx], source, count);        // head
+```
+
+**That is the two-segment copy, written out, in the right order.** A ring buffer read that forgets it is the
+classic one-byte-past-the-end; this one does not.
+
+## Verdict
+
+**Not a vulnerability.** Twentieth negative, and the most load-bearing one: **this is the file in the repository
+most likely to contain a memory-safety bug, and the three guards that matter are all present.**
+
+**It also closes the CAN and UART transport layer.** Round 165 covered the ISO-TP path, this round covers UART.
+**Both transports parse a length the peer chooses, and both bound it before use.**
