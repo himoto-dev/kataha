@@ -17115,3 +17115,66 @@ receiving side gets a short NMEA sentence and the parser above it is Zephyr's.
 
 **Not a vulnerability.** Twenty-first negative, and the one that keeps the method honest: **the harness was written
 expecting a crash, produced none, and the expectation was recorded as the thing that was wrong.**
+
+## Round 172: the firmware-upload path, which is the strongest sink in the repository
+
+**`runner.c:1038` hands four wire values to the DFU writer:**
+
+```c
+dfu_load(msg->payload.dfu_block.block_number,
+         msg->payload.dfu_block.block_count,
+         msg->payload.dfu_block.image_block.bytes,
+         msg->payload.dfu_block.image_block.size,
+         &context, handle_err_code);
+```
+
+**If `size` reached a `memcpy` unbounded, this is arbitrary write into the image slot and then a signed-boot
+decision. It is the highest-value sink in the tree.**
+
+## The guard, in full
+
+```c
+if ((current_block_number != 0 && current_block_number != dfu_state.block_number + 1) ||
+    (current_block_number > block_count) ||
+    size > DFU_BLOCK_SIZE_MAX ||
+    size > sizeof(dfu_state.bytes) ||
+    (dfu_state.block_count == 0 && current_block_number != 0)) {
+    return RET_ERROR_INVALID_PARAM;
+}
+```
+
+| check | what it prevents |
+|---|---|
+| `current_block_number != block_number + 1` | **blocks must arrive in order** — no gaps, no replay of an earlier block |
+| `current_block_number > block_count` | a block index beyond the declared count |
+| `size > DFU_BLOCK_SIZE_MAX` | **the wire size, bounded before it is used** |
+| `size > sizeof(dfu_state.bytes)` | bounded against the actual buffer |
+| `block_count == 0 && current != 0` | a continuation without a start |
+
+**And the copy is guarded on the running total as well:**
+
+```c
+if (dfu_state.wr_idx + size > sizeof(dfu_state.bytes)) { k_sem_give(...); return RET_ERROR_NO_MEM; }
+memcpy(&dfu_state.bytes[dfu_state.wr_idx], data, size);
+dfu_state.wr_idx += size;
+```
+
+**`wr_idx` only grows by an amount that was checked, and the check uses `>` against the buffer, so the sum is
+bounded by construction** — the same property round 165 established for the ISO-TP path, arrived at independently.
+
+## And the content is verified before it is booted from
+
+**Round 164 established the CRC32 in this module is integrity-only. That is correct and it is not the last line:**
+the image written here is the secondary slot, and `bootloader/prj.conf:14` has MCUboot verify an **ECDSA P-256**
+signature before the swap. **So an attacker who fully controls the DFU stream still cannot boot their image** — the
+write is bounded, and the boot is signed.
+
+## Verdict
+
+**Not a vulnerability.** Twenty-second negative, and the one that closes the highest-value path: **the firmware
+upload is the sink a Critical would have to reach, and it is bounded on the wire size, bounded on the running total,
+sequenced, and signed before boot.**
+
+**What remains in this repository is `optics` and `power`** — hardware drivers whose inputs come from I2C devices
+rather than from the network. **A defect there would need physical access to matter, which puts it outside this
+programme's threat model.**
