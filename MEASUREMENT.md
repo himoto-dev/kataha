@@ -15058,3 +15058,28 @@ selection string, not a path acted on) and one updater download whose filename i
 `Poco::Path::getFileName` before use. **Every cache, temp, log and conflict path uses `path / part`.**
 
 **The previous round's `utility.cpp:529/584` was excluded by instruction, and nothing new appeared beside it.**
+
+## Round 127: the kDrive report was behind its own evidence
+
+**The finding JSON had been updated with the passing harness; the submission document had not.** It still said the
+join was concatenation and stopped there — **no control, no absolute-path case, no empty-name observation.**
+
+**That is the packet-staleness failure in a different file.** The finding is the record; the submission is what a
+triager reads. **Updating one and not the other produces a report that understates its own measurement — or, if the
+correction had gone the other way, overstates it.**
+
+**The document now carries:**
+
+| added | why it matters |
+|---|---|
+| the four-case table with before/after counts | a reader can reproduce it in a minute |
+| **the control, named as the control** | *"a harness whose control can fail and does not is evidence; one without a failing control proves arithmetic"* |
+| the absolute-path case | **strongest shape**: `base / absolute` discards `base` |
+| the empty-name observation | separate, because it needs no hostile characters |
+| the one unmeasured point, in its own section | server acceptance — the only thing holding `AC:H` up |
+
+## Why this is the round's work rather than a new hunt
+
+**Four submissions remain and five patterns are now measured empty on kDrive.** The next credit should go to the
+report that is already measured, **and a report is not ready because the measurement exists — it is ready when the
+document contains it.**
