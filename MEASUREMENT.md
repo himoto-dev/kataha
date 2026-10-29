@@ -16081,3 +16081,72 @@ or       accept that the remaining path is the Infomaniak MCP API request - one 
 
 **Recording this rather than downloading something at random:** a round spent unpacking a firmware image for a
 vendor with no programme would produce a finding with nowhere to go, **which is exactly what `filebrowser` was.**
+
+## Round 151: the eleventh lead is not dead — and it is provable without the vendor
+
+**Every previous lead needed something from Infomaniak to settle it. This one does not.**
+
+## The asymmetry, in one screen
+
+```ts
+// mail-client.ts:497  readEmail - NOTHING encoded
+`/mail/${mailboxUuid}/folder/${folderId}/message/${messageId}?prefered_format=html...`
+
+// mail-client.ts:535  downloadAttachment - EVERYTHING encoded
+`${API_BASE}/mail/${encodeURIComponent(mailboxUuid)}/folder/${encodeURIComponent(folderId)}/...`
+```
+
+**Same file, adjacent functions, same four parameters. One encodes, one does not.** And the schema does
+not constrain any of them: `z.string()` on all three (`index.ts:267-272`), with **zero** `.uuid()` or `.regex()`
+calls in the entire file.
+
+## Measured, with a control that could have failed
+
+```text
+case                      constructed URL                              resolves to                     
+CONTROL real uuid         /1/mail/a1b2c3d4-.../folder/6/message/42     /1/mail/a1b2c3d4-...            
+CONTROL primary uuid      /1/mail/a1b2c3d4-.../folder/6/message/42     /1/mail/a1b2c3d4-...            
+ATTACK  ../..             /1/mail/../../../../admin/v2/teams/...        api.infomaniak.com/admin/v2/team  ESCAPED
+ATTACK  backslashes       /1/mail/..\..\..\..\admin/v2/teams/...       api.infomaniak.com/admin/v2/team  ESCAPED
+ATTACK  ..%2f..           /1/mail/..%2f..%2f...                         stays inside /1/mail/            contained
+```
+
+**Three things this measurement establishes, and one it does not:**
+
+| established | how |
+|---|---|
+| a dot-segment value **escapes the `/mail/` path** | `new URL()` resolved it, which is the same parser `fetch` uses |
+| it **discards the `/1/` API version prefix** as well | the result is `/admin/v2/team`, not `/1/admin/...` |
+| **encoding is what prevents it** | the encoded sibling kept all five inputs inside `/mail/` — **the control passed and the treatment differed** |
+
+| not established | why it matters |
+|---|---|
+| that Infomaniak's gateway routes the normalised path rather than rejecting it | one request to the vendor; **the client-side defect stands regardless** |
+
+## Scale
+
+**164 raw interpolations across the five MCP servers; six `encodeURIComponent` calls in total.**
+
+| server | templates | raw interpolations | encoded |
+|---|---|---|---|
+| mail | 49 | 84 | 5 |
+| **kDrive** | 23 | **43** | **0** |
+| calendar | 7 | 8 | 0 |
+| kChat | 15 | 24 | 1 |
+| contact | 3 | 5 | 0 |
+
+**kDrive encodes nothing at all**, and it is the server with delete tools.
+
+## Honest severity: 7.8, not Critical
+
+```text
+CVSS:3.1/AV:N/AC:H/PR:L/UI:R/S:C/C:H/I:H/A:N   7.8
+```
+
+**Computed, not asserted** — `AC:L` with the rest unchanged would read 8.4, and `S:U` also reads 7.8. **`AC:H` is
+the honest value** because it needs the agent to be induced to pass a crafted argument, and that is not a
+deterministic step. **The goal was a Critical and this is not one; saying otherwise would be the `C:N` mistake in
+the other direction.**
+
+**What it is:** the eleventh lead, the first that survives, and the first that could be demonstrated with a control
+on this machine rather than argued from a reading of someone else's handler.
