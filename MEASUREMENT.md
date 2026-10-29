@@ -15854,3 +15854,51 @@ remote host.** So the timeout was not a failure; it was the wrong shape of call.
 
 **Backgrounding it with `nohup` plus a status file is the correct pattern here**, and it is now the pattern for any
 destructive operation over ~1G: *start it detached, poll it, do not hold an SSH channel open for it.*
+
+## Round 147: GitLab's DPoP validator — the pattern is correct, and the reason matters
+
+**Question: is there a JWT path where a token valid for organization A is accepted for a resource in B?**
+
+**`lib/gitlab/auth/jwt.rb` does not exist at HEAD `86cadee`.** The directory `lib/gitlab/auth/jwt/` contains a
+single file, `identity_linker.rb`. **The token validation lives in `lib/gitlab/auth/dpop_token.rb` and
+`dpop_token_user.rb`** — the previous rounds were looking for a file that has been reorganised away.
+
+## What the validator actually does
+
+**Two decodes, and the order is the whole point:**
+
+```ruby
+// dpop_token.rb:24 - FIRST decode, deliberately unverified
+JWT.decode(data, nil, false)   # 'we do not pass a key here as we are not checking the signature'
+
+// dpop_token_user.rb:69 - SECOND decode, verified
+JWT.decode(token.data, openssh_public_key, true, {
+  required_claims: %w[exp ath iat jti],
+  algorithm: algorithm,
+  verify_iat: true
+})
+```
+
+**The unverified decode is not a bug — it is how a `kid`-keyed JWT must work.** You cannot know which key to
+verify with until you have read the header, so you read the header unverified, **fetch the key by fingerprint, and
+then verify with it.** The comment says so explicitly.
+
+## The two things that would have made it exploitable, and are not
+
+| classic defect | present here? |
+|---|---|
+| **`alg` taken from the token** | **no.** `algorithm_for_dpop_validation(key)` (`:104-109`) derives the algorithm **from the stored key's prefix**, not from `header['alg']`. And the first decode rejects anything that is not `RS512` (`dpop_token.rb:42-46`) |
+| **`kid` selecting an attacker-supplied key** | **no.** `signing_key_for_user!` (`:88-100`) looks the fingerprint up in `user.keys.signing` — **the key must already belong to that user** — and rejects non-RSA |
+
+**And the token is bound to a specific personal access token**, not merely to a user: `:36` requires
+`user.personal_access_tokens.active.find_by_token(personal_access_token_plaintext)`, and `:122` digests the PAT
+into the `ath` claim.
+
+## Verdict
+
+**Dead.** The validator pins the algorithm to the key, binds the key to the user, binds the token to a specific
+PAT, and requires `exp`/`ath`/`iat`/`jti`. **There is no org claim in this path at all** — `organization_id` appears
+once in the auth tree, in `o_auth/user.rb:263`, on a different flow.
+
+**`organization_id` is therefore not a JWT claim here, and the org-claim-versus-resource question does not apply
+to DPoP.** The lead that survived three rounds is closed by reading the file that actually exists.
