@@ -14714,3 +14714,35 @@ value; the long true value belongs in the fields that take prose.**
 
 **This is the same mistake as the slide caption, in a different medium:** I wrote what I wanted to say instead of
 what the field was asking for.
+
+## Round 119: filed. Reference 932003.
+
+```text
+programme   Infomaniak Bug Bounty (YesWeHack)
+asset       desktop-kChat
+reference   932003
+url         https://yeswehack.com/reports/932003
+reported    2026-10-29
+severity    CVSS 3.1 9.6 critical (S:C; 8.8 if scored S:U)
+cost        2 of 10 credits, 8 remaining
+```
+
+**This is the first report in this project's stock to carry a real platform reference.**
+
+**Two earlier filings did not**, and the cost was concrete: `xstream-record-converter` and
+`marionnaud-bundle-key` sat with `attested:YG:...` and no id, **which meant they could not be looked up
+afterwards.** Both were fixed retroactively when the operator supplied the references. **This one was recorded
+the same day it was filed.**
+
+## What was filed, and what it admits
+
+| the report claims | the report also says |
+|---|---|
+| a page from any origin reaches `require()` on the host | **the route by which a foreign page enters the view is not measured** |
+| the token is readable from that page | the harness replicates the paths, **not the packaged application** |
+| the server list is replaced and persisted | `browserOnly` packaging was not measured |
+| the fix blocks the redirect | **one of three remedies was verified; two are recommendations** |
+
+**Every one of those admissions was written by choice.** They are the reason the report can be trusted on the
+parts that were measured — and the reason a triager's first question will be about the entry route rather than
+about whether the measurements happened.
