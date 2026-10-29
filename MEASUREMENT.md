@@ -14946,3 +14946,38 @@ architecture, with the same absence of frame-level distinction.
 
 **That last row is the one that decides whether this is worth a round.** A candidate in a codebase with no open
 bounty is a note, exactly like `filebrowser` was.
+
+## Round 124: where the credit actually is
+
+**Before spending a round on a new target, the stock was sorted by what can be filed where.**
+
+```text
+Infomaniak (YesWeHack, open, credits available)
+  932003        9.6   FILED
+  kdrive        7.4   measured, harness passed a control
+  kchat x3      6.5   components of 932003, not separate reports
+  cors          4.7   low, discountable
+
+other programmes
+  swapcard      5.3   measured, never filed, separate credits
+  superdrug x2  5.3   discovered, never filed
+  mjrtheatres   5.3   the programme is recorded as "website" - not a programme name
+
+cannot be filed
+  filebrowser   9.1   repo archived, reporting closed
+  alist         3.7   advisory channel, pays nothing
+  xstream       8.1   FILED as an advisory, pays nothing
+```
+
+**The conclusion is uncomfortable and clear: the only programme with a proven, open, measured path is
+Infomaniak, and the only unspent report there is kDrive at 7.4.**
+
+**So the round is spent making the Infomaniak surface deeper, not wider.** Patterns 1 and 4 are with one
+delegation, patterns 2 and 5 with another, both against the same codebase — **because a second finding in a
+programme where a report is already filed is worth more than a 5.3 in a programme nobody has tested.**
+
+## And the Mattermost candidate is parked, not dropped
+
+**No Mattermost bounty programme was confirmed.** A candidate in a codebase with no open channel is a note —
+**exactly what `filebrowser` turned out to be after the form was already written.** The candidate is recorded;
+the round is not spent on it until the operator says there is a destination.
