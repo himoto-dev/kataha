@@ -16322,3 +16322,28 @@ was re-derived before filing; this one was not, and it took a later round to cat
 
 **Two reports in triage (932003 under_review, 932090 new), one finding corrected downward and withdrawn, six
 credits left.** Nothing further is submitted or investigated there until the operator says otherwise.
+
+## Round 156: the fork signal is not in the snapshot, and that is measured
+
+**The hypothesis for this phase was concrete:** kChat scored 9.6 because it is a vendor's fork of
+Mattermost — **upstream is audited, the vendor's additions are not.** So the pool was searched for that shape.
+
+| search | result |
+|---|---|
+| programmes with `source_code.txt` | **118** |
+| with url + api + source all present | **8** |
+| repos appearing under more than one org (a fork signal) | **3** — all of them the same repo name in unrelated products (`android`, `ios`, `website`) |
+| repos named like a known upstream product but owned by a different org | **0** |
+
+**Zero.** The snapshot lists vendor-owned repositories, not vendor forks of other people's products. **The
+kChat shape is not sitting in this data waiting to be found, and a fourth search of the same field would return
+the same zero.**
+
+## What that changes
+
+**The 9.6 did not come from the snapshot.** It came from reading a repository whose every handler could be
+enumerated — 153 IPC handlers, zero `senderFrame` — and asking what a foreign document could reach. **The
+precondition was a codebase small enough to enumerate, not a programme list.**
+
+**So the method for this phase is not "mine the pool".** It is: *pick one product, enumerate its trust boundary
+completely, and measure the sink.* **That is what worked, and it worked on the first product it was tried on.**
