@@ -17321,3 +17321,37 @@ thing a secrets CLI most often gets wrong, and this one gets it right.
 
 **Patch-diff reached the same place two hours of reading would have, in two diffs.** The method works. **It is also
 finding clean codebases — which is the same result the previous method had, reached faster.**
+
+## Round 177: an inverted Windows junction check, found in a 200-line diff, already fixed
+
+**`03277e6a` (nextcloud/desktop, PR #11075) removed this:**
+
+```cpp
+bool FileSystem::isJunction(const QString &filename) {
+    HANDLE hFind = FindFirstFileEx(..., &findData, ...);
+    if (hFind != INVALID_HANDLE_VALUE) {
+        FindClose(hFind);
+        return false;              // a VALID handle returns false
+    }
+    return ... findData.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT;   // reads findData after an INVALID handle
+}
+```
+
+**A real junction was reported as not-a-junction**, and `isSymLink` returned that answer for every `.lnk` on
+Windows. **So the client wrote through junctions** — the escape the commit message describes.
+
+## And it is already fixed
+
+**`03277e6a` is an ancestor of the default branch's `d1f9f646`**, and the replacement (`reparseTagForPath`,
+`hasCloudReparseTag`) returns `std::optional<DWORD>` and is checked. **Reporting it would be reporting the fix.**
+
+## What the round says about the method
+
+**First genuine hit — an inverted-logic defect with a security consequence — in a 200-line diff.** Reading
+`filesystem.cpp` cold would have required already knowing that `isJunction` was the function to look at.
+
+**And the limit is now concrete:** the method surfaces **fixed** defects. The value is only in the *sibling* left
+unfixed — and here the fix deleted the function, so there is none.
+
+**The next question for this repository is one grep:** does anything still call `QFileInfo::isJunction()` directly,
+bypassing the new helper?
