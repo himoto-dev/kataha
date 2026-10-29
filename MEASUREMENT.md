@@ -17701,3 +17701,33 @@ looked for is deliberately not in the metadata being searched.**
 
 **That is a property of the problem, not of the effort.** It is also the reason the 9.6 came from a person naming a
 target rather than from a query.
+
+## Round 187: a fix that claimed parity, and a check that still tests for one mode
+
+**`63081365` is titled *"handle symlinks the same way in full and partial discovery"*.** So both modes were
+enumerated:
+
+```cpp
+// discovery.cpp:237 - the ONLY isSymLink check in the file
+if (_queryLocal == ParentNotChanged && FileSystem::isSymLink(_discoveryData->_localDir + path._local)) {
+    e.localEntry.isSymLink = true;
+}
+```
+
+**Four `isSymLink` references exist in `discovery.cpp`; three of them are consumers of this flag. So the flag can
+only become true in one local-query mode, and in every other mode a symlinked directory is treated as an ordinary
+one.**
+
+| mode | detected? | flag |
+|---|---|---|
+| `ParentNotChanged` | **yes** | set |
+| any other | **no** | **always false** |
+
+## What is not established, stated plainly
+
+**Whether a non-`ParentNotChanged` discovery reaches a write.** The propagator has its own symlink checks, hardened
+independently by `03277e6a`. **The asymmetry is measured; the escape is not — and filing it would repeat exactly the
+error note 37 exists to prevent.**
+
+**The question that would settle it:** when is `_queryLocal` not `ParentNotChanged`, and can that mode run while a
+symlinked directory sits at a path the server knows? **That is `discovery.cpp:96`, and it is next round.**
