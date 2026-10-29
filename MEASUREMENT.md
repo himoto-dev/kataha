@@ -14818,3 +14818,89 @@ from a webContents the app itself created and no foreign document can ever load 
 measured next** — and it needs the same harness discipline as the chain, not a grep.
 
 **Recorded as a lead with a count, not as a finding.**
+
+## Round 121: kDrive — the join is measured, the deletion is not, and `AC:H` stands
+
+**The delegation measured the join semantics correctly and then said the most useful thing it could have said:**
+**the harness did not actually delete anything outside the cache.**
+
+```text
+joined paths, measured on a C++17 harness at Ubuntu 24.04
+  ../outside/traversal  ->  <cache>/../outside/traversal
+  .                     ->  <cache>/.
+  ..                    ->  <cache>/..
+  /tmp/.../absolute     ->  /tmp/.../absolute        <- discards the base entirely
+  tail/                 ->  <cache>/tail/
+remove_all receives the same strings (matches iohelper.cpp:976-981)
+```
+
+**And then:** *the fixture test removed 0 for the traversal and absolute names because the intended
+descendants were absent; `.` and `..` deletion was deliberately skipped to protect the fixture.*
+
+**So the join is proven and the deletion is not.** A report that says "`remove_all` deletes outside the cache"
+when the harness deleted nothing outside the cache **is the kind of claim a triager tests in ten minutes and
+rejects.**
+
+## Two things this changed in the finding
+
+| before | now |
+|---|---|
+| `AC:H` because a separator-bearing name must survive the server | **unchanged** — and now we know why: the server's behaviour is genuinely unmeasured, and the client only shows it *handles* a `validation_failed` error, not what it rejects |
+| "the observer joins the cache directory and the name, then deletes" | **measured-true for the join, unmeasured for the deletion** |
+
+**The one genuinely new piece of evidence is the absolute-path case:** `Path / absolute` **discards the base** in
+`std::filesystem`, so a name beginning with `/` reaches `remove_all` as that absolute path. **That is a stronger
+shape than the traversal**, and it is the one the next harness run must demonstrate end to end.
+
+## The rule this round is an instance of
+
+**A harness that runs without failing is not evidence.** The previous round's filebrowser harness had a control
+that *did* fail and that is why its number was trustworthy. **This one had no failing control, so it proved the
+arithmetic and nothing about the effect.**
+
+## Round 122: the harness passed its control, and the effect is real
+
+**Refutation condition: if `name = "legit"` also removed victim files, the harness is invalid.** → **control passed.**
+
+```text
+fixture rebuilt before every case: cache/{legit,keepme}  victim/{marker0..2}
+
+name                  joined path                     victim    cache
+../victim             /tmp/kdh/cache/../victim        3 -> gone   2 -> 2
+/tmp/kdh/victim       base discarded                  3 -> gone   2 -> 2
+legit   (CONTROL)     /tmp/kdh/cache/legit            3 -> 3      2 -> 1
+""                    /tmp/kdh/cache/                 3 -> 3      2 -> gone
+```
+
+**The control removed `cache/legit` and left `cache/keepme` and all three victim files alone.** That is what
+makes the other two rows evidence rather than arithmetic:
+
+| claim | state |
+|---|---|
+| `base / name` discards the base when the name is absolute | **measured-true — victim deleted, cache untouched** |
+| `..` components are not canonicalised before `remove_all` | **measured-true — traversal deleted victim** |
+| a legitimate name deletes only its own path | **measured-true — the control** |
+
+## And one behaviour nobody predicted
+
+**An empty name is not harmless.** `cachePath / ""` yields the cache directory with a trailing separator, and
+`remove_all` **wipes the entire cache** — `2 -> gone`, the directory itself removed.
+
+**That does not escape the cache, so it is not the same finding.** But it is a second, independent path to
+destruction from a listing name, **and it needs no server-side validation to survive** — an empty name is legal in
+any protocol.
+
+**It is recorded as a separate observation, not folded into the report**, because it has a different requirement
+(empty name vs hostile characters) and a different impact (cache loss vs arbitrary deletion).
+
+## What the kDrive finding says now
+
+**The effect is measured. The reachability is still not.**
+
+```text
+measured    the join, and that remove_all deletes outside the cache on a hostile name
+unmeasured  whether the kDrive server will deliver such a name in a listing
+```
+**So `AC:H` still stands, and the report can now say something specific instead of hedging:** *the sink is
+demonstrated; only the server's validation stands between an attacker and it.* **That is a far better sentence than
+"reachability unmeasured" on its own.**

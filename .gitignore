@@ -359,3 +359,7 @@ _kc21.py
 # scratch directories left by verification subagents
 _regen*/
 _verify*/
+
+# source checkouts left by hunting subagents
+_p3_sources/
+_p*_sources/
