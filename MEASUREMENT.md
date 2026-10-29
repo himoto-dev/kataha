@@ -18052,3 +18052,36 @@ maintainers already agree the class is a bug, so the only open question is wheth
 measured yes (two harnesses with controls) | in scope yes | duplicate none released
 CVSS 6.8 computed | paste-ready yes | filing is the operator's step
 ```
+
+## Round 197: the last link verified, the packet is final
+
+**`FileSystem::rename` itself has no guard:**
+
+```cpp
+// POSIX
+QFile file(originFileName);
+success = file.rename(destinationFileName);      // -> ::rename(), follows a symlinked parent
+// Windows
+MoveFileExW(originPath, destinationPath, MOVEFILE_COPY_ALLOWED | MOVEFILE_WRITE_THROUGH);
+```
+
+| # | link | state |
+|---|---|---|
+| 1 | server rename reaches `slotMkdir` | verified |
+| 2 | `fullLocalPath` joins without resolving | verified |
+| 3 | `FileSystem::rename` has no guard | **verified this round** |
+| 4 | rename follows a symlinked parent and overwrites | measured, with a failing control |
+| 5 | `slotMkdir` is the only propagator job without the guard | measured, 10 vs 1 |
+
+**Five links, five verifications. The packet is final and paste-ready.**
+
+## And the goal is still not met
+
+```text
+the operator's rule   a Moderate is $0
+this finding          6.8 Medium
+so                    submission-ready, but not '報酬の出る'
+```
+
+**The goal stays active. The packet is the deliverable this phase produced, and filing it is the operator's
+decision, not mine to assume.**
