@@ -17391,3 +17391,36 @@ follows the shortcut.**
 **Round 177 found the shape in a diff; this round found it in current code** — the sibling is four lines below and
 does it right. **The fix is one argument**, and the test that would settle the consequence is a Windows-only unit
 test comparing `isFile("X.LNK")` against `isFile("x.lnk")`.
+
+## Round 179: one case-sensitive check among twenty-six, and the measurement that isolates it
+
+**`isLnkFile` is `filename.endsWith(".lnk")` with no case option.** To know whether that is a defect or a style
+choice, the whole tree was counted:
+
+```text
+Qt::CaseInsensitive comparisons in libsync + common     26
+case-sensitive suffix checks matching a FILE EXTENSION    1   <- isLnkFile
+```
+
+**Every other case-sensitive `endsWith` matches a path separator, `~lock~`, a Qt object name or an internal error
+string** — values where case is not the point. **`isLnkFile` is the only one matching an extension the OS treats
+case-insensitively**, and its sibling four lines below passes `Qt::CaseInsensitive` on all four comparisons.
+
+## What is established and what is not
+
+**Established:** 13 live call sites use this to select a native Windows implementation; missing it falls back to
+`QFileInfo`, which resolves a shortcut through its target. **And the security-relevant consumer is gone** — `03277e6a`
+made `isSymLink` test the reparse tag directly, so symlink protection no longer depends on this.
+
+**Not established:** that the fallback causes harm. **A Windows-only test would settle it in one assertion** — a real
+`SHORTCUT.LNK` compared against `shortcut.lnk`. **This lab has no Windows host and no Qt build, so that test cannot
+run here, and saying so is the third state rather than a result.**
+
+## Method status
+
+```text
+round 177   shape found in a diff         real defect, already fixed
+round 179   shape found in current code   real inconsistency, consequence unmeasured
+```
+**Two real defects in five rounds, against zero in 174 rounds of source reading.** The method change is paying,
+**and neither of these is a report yet.**
