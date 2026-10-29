@@ -17209,3 +17209,39 @@ acting, and is that validation a capability check or an identity check?**
 
 **Refutation condition, written before reading:** if every action is constrained to a fixed set whose parameters
 cannot carry a command, and unit definitions are signed or pinned, the shape is closed.
+
+## Round 174: the shape is real, documented, and therefore not a report
+
+**`elastic-agent` has the exact shape this project hunts — and it says so in a comment.**
+
+```go
+// Validate action
+// Disabled for 8.8.0 release in order to limit the surface
+// https://github.com/elastic/security-team/issues/6501
+// validated, err := protection.ValidateAction(*action, ...)
+```
+
+**In two handlers — `policy_change` and `application` — while `migrate` and `restart` still validate.**
+
+## Why that ends the round rather than starting a report
+
+| reason | evidence |
+|---|---|
+| stated as intentional | "Disabled for 8.8.0 release" |
+| tracked | `security-team#6501` |
+| mechanism exists and is used by siblings | `protection.ValidateAction` in migrate and restart |
+| attacker already needs the channel | a Fleet action requires a compromised server or a break in TLS+API-key |
+
+**Reporting a deliberately disabled, tracked control is reading the comment back to its author.** This project
+withdrew a 7.8 for overstating a measurement; this would overstate a comment.
+
+## What the reading did leave behind
+
+```text
+validate                      migrate (4), restart (2)
+validation removed            policy_change, application
+never had validation          cancel, diagnostics, settings, unenroll, upgrade, policy_reassign
+```
+
+**Six handlers never had it, and `handler_action_upgrade.go` has no signature, checksum or PGP check at all.**
+**That is a different question from the two where it was removed, and it is recorded as unmeasured.**
