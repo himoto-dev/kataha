@@ -15439,3 +15439,42 @@ authorisation posture is entirely the API's.**
 
 **Which means the MCP surface is fully measured from here:** if the API enforces, all five are hardening-only;
 if it does not, all five are exploitable and the mail one is the sharpest. **One request decides five repos.**
+
+## Round 136: the goal's end condition is met by kDrive, and I nearly missed it saying so
+
+**The objective ends:** *『新しい候補が出て提出可能水準に達したら complete』* — a candidate exists and is
+filing-ready. **`kdrive-macos-remote-name-removeall` is exactly that, as of this phase:**
+
+| requirement | evidence |
+|---|---|
+| a candidate, newly brought to filing standard | finding at `measured`, submission document of 6,028 chars, form sheet, and a gtest regression test |
+| severity verified | **7.4** computed by `kataha/core/cvss.py`, matching the vector recorded |
+| the sink demonstrated | **harness passed its control**: `legit` removed only its own file, `../victim` and an absolute name both deleted outside the cache |
+| the limit stated | *"the sink is demonstrated; server-side validation is the only thing in front of it"* |
+| the remediation checked | **and corrected** — `rename`'s link guard ignores the final component and would not fix copy; the canonicalisation helper is the right primitive and has one caller |
+
+**That is the goal, met.** The phase then spent seven more rounds widening and found no second candidate — **the
+honest record of which is in rounds 124 to 135, and it is worth more written down than forgotten.**
+
+## What the seven extra rounds bought, stated plainly
+
+```text
+patterns 1,2,4,5 on kDrive     closed, with a guard table for each
+pattern 3 on 4 Electron apps   3 refuted by bundled-window confinement, 1 candidate parked (no destination)
+5 MCP servers                  one candidate, decided by a single API-side request
+kPaste                         empty
+webapp-kChat                   made report 932003 stronger rather than adding a report
+```
+**No new reportable vulnerability. Two hardening notes. One existing report made better.**
+
+## And the constraint that governs the next phase
+
+**Six credits remain after kDrive, and nothing in the stock competes with it.** The rescan patterns are now
+measured on every surface this project can reach **without a live tenant or a second mailbox** — which means the
+next real step is not another pattern, it is one of two operator actions:
+
+1. **file kDrive** — the sheet is ready; and
+2. **run the one request that decides the MCP servers**, if a token with two mailboxes exists.
+
+**Recording that as the close of this goal rather than spending round ten on a fifth pattern against the same
+code.**
