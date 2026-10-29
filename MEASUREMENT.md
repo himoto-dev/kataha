@@ -14981,3 +14981,35 @@ programme where a report is already filed is worth more than a 5.3 in a programm
 **No Mattermost bounty programme was confirmed.** A candidate in a codebase with no open channel is a note —
 **exactly what `filebrowser` turned out to be after the form was already written.** The candidate is recorded;
 the round is not spent on it until the operator says there is a destination.
+
+## Round 125: patterns 1 and 4 on kDrive — empty, with a guard table
+
+**Refutation condition: if each guard can discriminate on a reachable path, and conditionals run where they are
+needed, both patterns yield nothing.** → **they yield nothing.**
+
+**The useful part is not the verdict but the table.** Six guard families examined, each with a reason:
+
+| guard | site | why it is not a pattern-1/4 defect |
+|---|---|---|
+| executor destination eligibility | `executorworker.cpp:375,1269-1303` | parent mapping, special-folder, advanced-sync and shared-folder tests are **independent conditions**, all reachable |
+| tree ID consistency | `updatetreeworker.cpp:1252-1277` | compares a tmp flag against an ID prefix; **prior branches do not establish a constant** |
+| update tree operation type | `updatetreeworker.cpp:1282-1293` | a bitmask comparison that **can** differ; loop checks Create/Delete |
+| conflict move matching | `conflictfinderworker.cpp:350-392` | compares **separate** local/remote nodes, ids, parents |
+| move-origin assertion | `node.cpp:117-135` | a `LOG_IF_FAIL`, **not a rejecting runtime guard** — and its two sides can differ |
+| platform case-clash | `platforminconsistencycheckerworker.cpp:239-283` | **macOS/Windows only, and correctly so**: case-collision handling is platform-specific, Linux is intentionally case-sensitive. **No shared validation is gated out for Linux** |
+
+**That last row is the one that could have been a finding.** A macOS/Windows-only block guarding shared behaviour is
+exactly pattern 4. **It is not, because the logic inside is itself platform-specific** — which is the distinction
+between "a guard in a dead branch" and "a guard that belongs to its branch".
+
+## And one thing that was found but is not a bug
+
+`UpdateTree` constructor line 36 selects `dbNode.created()` in **both** sides of a ternary. **A redundant expression,
+not a guard, and no security effect.** Recorded because deleting it silently would be the wrong habit — **a
+suspicious construct that turns out to be harmless is worth one line in the record.**
+
+## What this costs and buys
+
+**One round, one delegation, no candidate.** That is the correct price for closing a pattern on a codebase:
+**the alternative is re-running pattern 1 on kDrive in three rounds' time because nobody wrote down that it was
+checked.**
