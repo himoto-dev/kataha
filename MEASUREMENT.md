@@ -16895,3 +16895,41 @@ release hardening   self-audited with reasons
 already the previous holder of that description. **That is a real result and it argues for reading the remaining
 surfaces as a completeness exercise rather than a hopeful one:** the pubsub dispatch, storage and the CAN log
 formatter are what is left.
+
+## Round 167: a guard that disagrees with its own comment, and a measurement that says it is not reachable
+
+**`pubsub.c:262-320`:**
+
+```c
+// comment: tag must be ... smaller or equal to than sub_prios size
+(which_payload >= ARRAY_SIZE(sub_prios) &&
+ size > STRUCT_MEMBER_SIZE_BYTES(...))        // two independent bounds, joined with &&
+```
+
+**An out-of-range tag with a valid size passes the guard**, and then `sub_prios[which_payload]` is read at `:284`
+and `:312`. **That is a real defect in a real guard.**
+
+**Then all 60 publish calls were extracted and their tag argument inspected:**
+
+```text
+total calls                            60
+tag not a bare proto constant           6
+  wrapper definitions                   2
+  test harness parameter                2
+  main.c:168  SecToJetson_fatal_error   1   <- the only real one, and it goes through publish_store
+```
+
+**And both index sites short-circuit for it:** `:284` is gated on `!force_store` and `:312` on `force_store ||`.
+`publish_store` passes `force_store = true`, so `sub_prios` is never evaluated on that path.
+
+**So: a genuine `&&`/`||` defect, measured unreachable, recorded as note 29.**
+
+## What makes it worth writing down rather than discarding
+
+**`main.c:168` already mixes the two tag namespaces** — it hands a `SecToJetson` tag to a function whose array is
+sized for `McuToJetson`. **One caller changed from `publish_store` to `publish_new` turns the dead guard into an
+out-of-bounds read.** A latent defect one edit from reachable is exactly what a hardening note is for.
+
+**And a second observation, unmeasured:** `polarizer_wheel_state_tag` has no `sub_prios` entry. **Below 32 it is a
+behaviour bug (a superseded state message gets stored); at or above 32 it is an out-of-bounds read.** The value
+lives in a generated header outside this repository, so it is not claimed.
