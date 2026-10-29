@@ -16502,3 +16502,59 @@ apps read              2   Rocket.Chat Electron, Bitwarden
 negatives              2   one measured on a real binary, one by configured value
 survivors              0
 ```
+
+## Round 160: the candidate is closed, by the inverse of the measurement that opened the phase
+
+**`chain-desktop-wallet` looked like the first live shape in this pool** — Electron 19.1.9, `nodeIntegration: true`,
+`contextIsolation: false`, `@electron/remote` enabled, and a **dApp browser that loads attacker-chosen web content by
+design.** Every precondition for the kChat chain.
+
+**Then the app's own dApp webview said this:**
+
+```tsx
+// DappBrowser.tsx:430-434
+<webview
+  preload={ProviderPreloadScriptPath}
+  webpreferences="contextIsolation=true, sandbox=true, nodeIntegration=false, javascript=yes, allowpopup=yes"
+```
+
+**Which raises exactly the question round 158 answered in the other direction.** On Electron 43,
+`webpreferences` is ignored — so a declaration that *disables* Node would also be ignored, and the guest would inherit
+the host's `nodeIntegration: true`. **If that held on 19, the dApp browser would be a Critical.**
+
+## Measured on 19.1.9
+
+```text
+ELECTRON 19.1.9
+ATTACHED
+GUEST_REQUIRE undefined      <- typeof require inside the guest
+```
+
+**The attribute is honoured on 19.** So the two measurements together define the boundary:
+
+| Electron | `webpreferences` | consequence |
+|---|---|---|
+| **19.1.9** | **applied** | the dApp browser is isolated — **this candidate is not a vulnerability** |
+| 43.8.1 | ignored | Rocket.Chat's `nodeIntegration` attribute is a vestige — **that was not one either** |
+
+**Same attribute, opposite behaviour, and both results are negatives.** Neither app is exploitable, and the reason
+is different in each case.
+
+## And the host renderer has no sink at all
+
+```text
+dangerouslySetInnerHTML across src/    0
+innerHTML across src/                  0
+```
+
+**The only route to remote content is the dApp webview, and that is isolated.** The host renderer's dangerous
+configuration is dangerous only if something executes script in it — and nothing in the app does that with data an
+attacker supplies.
+
+## Verdict
+
+**Not a vulnerability.** A bad configuration with no reachable sink and an isolated remote-content path. **Filed as
+a candidate at round 159 and closed one round later by the measurement that a previous round made possible.**
+
+**That is the method working in the direction it is supposed to:** the 7.8 was withdrawn *after* filing was
+considered, and this one never reached a draft.
