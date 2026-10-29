@@ -15114,3 +15114,45 @@ looked, in a product category that is two years old.
 **Two delegations, both inside the open programme.** If neither produces a candidate, the round is spent and the
 answer is 'Infomaniak's authorisation surface is clean apart from what is already filed' — **which is itself worth
 writing down before spending a third credit.**
+
+## Round 129: the webapp explains why the guard is tautological — and that is worse, not better
+
+**`webapp-kChat` sends `token-refreshed` to itself:**
+
+```tsx
+// webapp/channels/src/components/root/root.tsx:432-438
+window.postMessage(
+    {type: 'token-refreshed', message: newToken},
+    window.origin,          // <- the page posts to its own origin
+);
+```
+
+**And `newToken` carries `response.access_token`** — plus `refresh_token` and `expiresAt` when the desktop is
+older than 2.1.0.
+
+## What this means for report 932003
+
+**The desktop guard is:** `if (origin !== window.location.origin) return;`
+
+**I had described it as tautological — a check that compares a value to itself. This shows it is worse than a
+typo: it is the design.** The webapp legitimately posts to its own window, so the guard was written to admit
+exactly that. **It has no way to distinguish the webapp posting its own token from a foreign document posting
+anything, because both arrive with `origin === window.location.origin`.**
+
+| the report said | what the webapp adds |
+|---|---|
+| the guard authenticates a page to itself | **it was written that way on purpose**, to receive a legitimate self-post |
+| a foreign page can send `update-teams` | **a foreign page can also receive and replay the real token**, because the legitimate sender is the page itself |
+| the token store accepts what arrives | **the token store is the intended recipient of this exact message** |
+
+**That last row is the one that matters.** The bridge is not an accidental listener that happens to accept
+messages — **it is the component the application uses to move credentials from the web page into the desktop
+process.** Anything that becomes the page inherits the credential flow by construction.
+
+## And it sharpens the one unmeasured link
+
+**The report's honest limit is: how does a foreign page get into the view?** This narrows it usefully —
+**the attacker does not need to break the bridge; they need to become the document that the bridge serves.**
+One navigation replaces the sender, and the bridge does the rest.
+
+**Recorded as context for 932003, not as a second finding.** It is the same defect, understood better.
