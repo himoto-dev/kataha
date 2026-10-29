@@ -14783,3 +14783,38 @@ a good one.
 | **5** | concatenation | a name joined to a path with an operator rather than resolved against a root |
 
 **kChat hit 1, 3 and 4 in one codebase.** The bet is that this is not unusual for Electron apps of that size.
+
+## Round 120: kChat has 153 IPC handlers and zero `senderFrame` checks
+
+**The Mattermost hunt returned a lead at `callsWidgetWindow.ts:509` — an identity-only check that derives a
+requesting URL from the configured server rather than from the sender's frame, then grants screenShare on it.**
+
+**kChat is a fork of that codebase, so the same shape should be here. It is — and the counts say it is not one
+handler.**
+
+```text
+ipcMain.handle / ipcMain.on in src/main        153
+occurrences of sender.id / webContents.id       44
+occurrences of senderFrame                       0     <- in the entire repository
+```
+
+**Forty-four checks of *which webContents* and not one check of *which frame inside it*.**
+
+## Why that number matters
+
+**`event.sender.id` identifies a webContents. `event.senderFrame` identifies the frame within it.** When a
+webContents hosts content the application did not author — which is exactly the case for a chat client's server
+view — the webContents id is the same for every frame inside it, **so a check on it distinguishes windows and not
+documents.**
+
+**That is the kChat finding restated as an architectural fact rather than a single call site.** The filed report
+(932003) says the server view has no origin enforcement; **this says that even where a sender check exists, it
+cannot distinguish one document from another inside that view.**
+
+## What it does not yet say
+
+**A count is not a vulnerability.** The 44 checks may be sufficient if every privileged handler is only reachable
+from a webContents the app itself created and no foreign document can ever load in one. **That is what has to be
+measured next** — and it needs the same harness discipline as the chain, not a grep.
+
+**Recorded as a lead with a count, not as a finding.**
