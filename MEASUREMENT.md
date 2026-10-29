@@ -17245,3 +17245,44 @@ never had validation          cancel, diagnostics, settings, unenroll, upgrade, 
 
 **Six handlers never had it, and `handler_action_upgrade.go` has no signature, checksum or PGP check at all.**
 **That is a different question from the two where it was removed, and it is recorded as unmeasured.**
+
+## Round 175: the patch-diff method found its first sibling in ten minutes, and the sibling fails closed
+
+**Method change, first round. `git log` on `elastic-agent` for security-shaped commits:**
+
+```text
+3457c42  validate component working directory path to prevent path traversal (#16489)
+```
+
+**The commit message names the vulnerability:** a crafted component ID from cloudbeat inputs, embedded in the
+component ID, used as a directory name without validation, so `os.MkdirAll`/`os.Chmod`/`os.RemoveAll` act outside
+the runtime directory.
+
+**The fix added `validateComponentID` to four sites. `WorkDirPath` itself is unvalidated, and `command.go:430` is
+the one caller left:**
+
+```go
+workDir := c.current.WorkDirPath(paths.Run())     // no check
+args = append(args, "-E", "path.data="+workDir)
+process.WithCmdOptions(..., dirPath(workDir))     // cmd.Dir = workDir
+```
+
+**Then it was measured, and it fails closed:**
+
+| fact | where |
+|---|---|
+| `dirPath` sets `cmd.Dir` and creates nothing | `command.go:678-683` |
+| only `PrepareWorkDir` creates the directory, and it validates | `component.go:658-664` |
+| its error **aborts the phase** | `coordinator.go:1147` |
+
+**So the traversal cannot reach `start()`.** Note 33, not a report.
+
+## What the method bought
+
+```text
+old method   1133 files, 174 rounds, 22 negatives, 0 Critical
+this round   one commit, four call sites enumerated, one sibling found, ~10 minutes
+```
+
+**And the sibling was measured before it was believed.** Finding a sibling is not a finding; the difference between
+note 33 and a report is one file and one line in it.
