@@ -17877,3 +17877,41 @@ false reports filed                       0
 
 **Nine rounds of patch-diff produced more than 174 of source reading — and produced a Medium, not a High.**
 **The difference between the two was measured rather than asserted.**
+
+## Round 192: three of four links measured — the chain reaches 8.1 or 9.6, and one grep decides
+
+**`PathTuple::pathAppend` is plain concatenation:**
+
+```cpp
+return base.isEmpty() ? name : base + QLatin1Char('/') + name;
+```
+
+**So the traversal harness was built on the real semantics, and it works with no symlink at all:**
+
+```text
+name = ../.ssh/authorized_keys
+fullLocalPath = /tmp/mk4/user/Nextcloud/../.ssh/authorized_keys
+rename rc=0
+BEFORE authorized_keys [victims-real-key]
+AFTER  authorized_keys [ATTACKER-KEY]
+```
+
+**And a control run with a wrong path returned `rc=-1`** — so the harness can fail, and the success is the escape.
+
+## CVSS computed in code, not asserted
+
+```text
+traversal  N/L/L/N/N/H/H/U  = 8.1  High
+traversal  N/L/L/N/N/H/H/C  = 9.6  Critical
+symlink    N/H/L/N/N/H/H/U  = 6.8  Medium
+```
+
+## The one unmeasured link
+
+**Whether `RemoteInfo::name` can carry `/` or `..`.** The chain `discovery.cpp:2505 -> :124 -> :186 -> addName` was
+traced but the PROPFIND parse that fills `RemoteInfo::name` was not read.
+
+**If it can: 8.1, no local precondition. If it cannot: the 6.8 in note-40 stands.**
+
+**Filing at 8.1 without it would be the overstatement this project withdrew a report for. Filing at 6.8 would file
+the weaker finding while the stronger is one grep away.**
