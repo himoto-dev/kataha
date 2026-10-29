@@ -15013,3 +15013,48 @@ suspicious construct that turns out to be harmless is worth one line in the reco
 **One round, one delegation, no candidate.** That is the correct price for closing a pattern on a codebase:
 **the alternative is re-running pattern 1 on kDrive in three rounds' time because nobody wrote down that it was
 checked.**
+
+## Round 126: pattern 2 — a real asymmetry, and why it is a note and not a report
+
+**Refutation condition: pattern 2 is empty if all siblings carry equivalent validation.** → **they do not.**
+
+**Verified myself at HEAD `57c3060`, not taken on report:**
+
+```cpp
+// iohelper.cpp:950-974  renameItem  -- GUARDED
+for (const SyncPath &path: {sourcePath, destinationPath}) {
+    if (traversesLink) {
+        return IoError::MoveThroughSymlink;   // "This check is intentionally not bypassable"
+    }
+}
+
+// iohelper.cpp:1054-1085  copyFileOrDirectory  -- the same family, no such check
+std::filesystem::copy(sourcePath, destinationPath, ...);   // direct, unguarded
+```
+
+**The comment on the guarded one is the evidence:** *"Refuse to move an item if one of the intermediate components
+of the source or destination path is a link that would be followed by the operating system during the move. This
+check is intentionally not bypassable."* **The author of that comment would want the same on copy.**
+
+## Why it stops here
+
+| question | answer |
+|---|---|
+| is the asymmetry real? | **measured-true**, verified in source |
+| does copy follow an intermediate link? | **unmeasured** — no harness ran |
+| can a sync-root escape be reached from it? | **not established** — the delegation says so itself |
+| are the callers attacker-reachable? | **partly**: `localcopyjob.cpp:73` takes sync paths; `downloadjob.cpp:576` takes a download target; `loguploadjob.cpp:359,391` copies log entries |
+
+**That last row is the interesting one, and it is also the reason not to file.** A log-upload path copy is not
+attacker-controlled; a sync path copy is, **but a sync path that already traverses a link would have been rejected
+earlier by the move guard unless it was created some other way.** **That chain is not measured.**
+
+**Recorded as hardening note 28, not a candidate.** Four credits are left; **an unmeasured chain costs two of them.**
+
+## And pattern 5 is closed
+
+**18 literal `+/"` hits, four production joins worth reading, all four harmless:** three GUI display joins (a
+selection string, not a path acted on) and one updater download whose filename is reduced to its final component by
+`Poco::Path::getFileName` before use. **Every cache, temp, log and conflict path uses `path / part`.**
+
+**The previous round's `utility.cpp:529/584` was excluded by instruction, and nothing new appeared beside it.**
