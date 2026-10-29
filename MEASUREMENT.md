@@ -15478,3 +15478,23 @@ next real step is not another pattern, it is one of two operator actions:
 
 **Recording that as the close of this goal rather than spending round ten on a fifth pattern against the same
 code.**
+
+## Round 137: final read before filing — four fixes, all found by reading it as a triager would
+
+**The document was written by me and reviewed by me three times. Reading it once more as a stranger found four
+things:**
+
+| defect | why it mattered |
+|---|---|
+| **an internal meta line survived into the body** — *"the platform's field shape was not observed by this project"* | **that is a note to myself about the form, not something a triager should read.** It says the reporter is unsure of the process, on a report that is otherwise precise |
+| a heading was glued to the previous paragraph (no blank line) | markdown renders it as part of the sentence; **a report that renders wrong looks careless** |
+| **step 2 of 'steps to reproduce' was an instruction I never performed** | the honest fix is to label it *(precondition, unmeasured)* and point at the harness as the measured equivalent — **otherwise the section implies I made a hostile name exist on a real server** |
+| the title was 189 characters | **shortened to 117** for the field, with the long form kept if it fits |
+
+**The score claim was checked rather than trusted:** `AC:L` on this vector really is **9.1**, so the sentence
+"`AC:L` would read 9.1" is correct — **and it is in the report to explain why `AC:H` was chosen, not to advertise
+what could have been claimed.**
+
+**That distinction is the whole discipline in one sentence:** stating the higher number and then explaining why it
+was not used is honest; stating it without the explanation is inflation, and a triager who recomputes either way
+will reach the same 7.4.
