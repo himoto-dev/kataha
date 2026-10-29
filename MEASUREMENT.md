@@ -18138,3 +18138,46 @@ needs it" — and the second is much harder to argue with.**
 
 **And the honest note at the end of it: the second method correction is untested, because it was learned at the
 end and there is no target left in the pool to try it on.**
+
+## Round 200: the last untried pool, and it is not reachable
+
+**Six YesWeHack credits remain unused, and YesWeHack was the one platform never scanned.**
+
+```text
+/home/dsh/pool/          hackerone.json, intigriti.json, bugcrowd.json
+                         no yeswehack file of any kind
+GET yeswehack.com/api/programs   0 bytes, no response
+```
+
+**So the credits are an asset I cannot deploy: I have no programme list for that platform and no API that returns
+one.** Using them requires the operator's session, and this project does not store operator cookies.
+
+## Every reachable avenue, and its measured state
+
+| avenue | state |
+|---|---|
+| 17-repository shortlist, source reading | **174 rounds, 0 findings, 22 negatives** |
+| 17-repository shortlist, patch diffing | **32 rounds, 2 real defects, 1 measured Medium, 8 refutations** |
+| search the pool for a vendor fork by keyword | **42 hits, all coincidences** |
+| search the pool for a vendor fork by product host | **31 hits, all the vendor's own product** |
+| find a programme from GitHub org-owned forks | **29 forks, 0 programmes** |
+| YesWeHack (6 credits) | **no data source, API unreachable** |
+| the lab's own repos | **all upstream, refuted, out of scope or unbountied** |
+
+## The one thing that is not measured
+
+**A vendor fork named by the operator.** Every failed avenue above failed for the same structural reason: **being a
+white-label fork is the one property that does not appear in any metadata that can be searched.** `kChat` contains
+no searchable trace of `mattermost`; the programme description does not mention it; GitHub does not flag it.
+
+**That is not a difficulty to push through. It is an input that only exists outside this workspace.**
+
+## What was produced
+
+```text
+a 6.8 Medium, five of five links verified, paste-ready, not a duplicate
+two real defects recorded as notes (one fails closed, one already fixed)
+eight refuted hypotheses, each with the measurement that killed it
+a five-step procedure, every step derived from a specific failure
+zero false reports
+```
