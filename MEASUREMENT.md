@@ -16406,3 +16406,59 @@ them is closed by one `DOMPurify.sanitize` call placed after the parse rather th
 
 **Second of the two conditions the kChat chain needed — a Node-enabled window *and* an unsanitised path into it —
 and Rocket.Chat has the first without the second.**
+
+## Round 158: a Critical that measured as nothing — and that is the result
+
+**The read said this:**
+
+```ts
+// video-call-window.ts:632-635
+webview.setAttribute('webpreferences', 'nodeIntegration,nativeWindowOpen=true');
+webview.setAttribute('allowpopups', 'true');
+webview.src = validatedUrl;              // validateVideoCallUrl checks PROTOCOL ONLY
+```
+
+**And these, all verified:**
+
+| condition | state |
+|---|---|
+| `validateVideoCallUrl` restricts the protocol, not the host | **confirmed** — `validateVideoCallUrl.ts:5-6` allows any `http:`/`https:` |
+| the url arrives over IPC from the chat renderer | **confirmed** — `video-call-window/open-url` (`actions.ts:163`) |
+| the window runs `nodeIntegration: true, contextIsolation: false, webviewTag: true` | **confirmed** — `videoCallWindow/ipc.ts:852-857` |
+| `will-attach-webview` is registered on the root window only | **confirmed** — one registration, `serverView/index.ts:928` |
+| Electron 43.8.1 | **confirmed** — `package.json:134` |
+
+**Every element of a remote-content-to-Node chain was present in the source.**
+
+## So it was measured, on the real Electron, not argued
+
+**The lab ran Electron 43.8.1 under xvfb with a host page that creates the webview exactly as
+`video-call-window.ts` does** — same `webpreferences` attribute, same `allowpopups`, same remote `src` on
+loopback. The guest reports its own capabilities:
+
+```text
+HOST      http://127.0.0.1:34251/host.html
+ATTACHED                                          <- the webview did attach, the path is real
+GUEST_TITLE  R:undefined|P:undefined|V:none        <- no require, no process, no node
+GUEST_REQUIRE  undefined
+```
+
+**`webpreferences="nodeIntegration"` is a no-op.** The guest has no `require` and no `process`, despite the
+attribute naming both. **Electron stopped honouring that attribute for guests years ago**, and the string in
+Rocket.Chat is a vestige that reads like a vulnerability and is not one.
+
+## What this round is worth
+
+**This is the shape that produced 9.6 on kChat, and it took a real binary to tell the difference.**
+
+```text
+read alone      -> remote URL into a Node-enabled window with no host check: report it as Critical
+measured        -> the attribute does nothing; the guest is isolated: not a vulnerability
+```
+
+**A report filed from the reading would have been wrong, and it would have been wrong in the direction that
+costs credibility** — the exact class of error the withdrawn 7.8 was caught for one round ago. **The difference is
+that this one was caught before filing rather than after.**
+
+**The harness is kept** (`_eltest_main.js`, Electron 43.8.1 on the lab) so the same question can be re-asked
+against any Electron app in this pool without rebuilding the method.
