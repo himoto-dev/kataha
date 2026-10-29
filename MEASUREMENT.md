@@ -14668,3 +14668,49 @@ why a fake IP is not  a fabricated address invites a log comparison, and then ev
 
 **This is the third time the same lesson has landed:** the honest entry is also the strategically better one,
 because the reviewer can verify it.
+
+## Round 118: `IPs used` rejects prose — 5 of 6 fields were fine, this one was not
+
+**The form returned `[ "This value is not a valid IP address." ]` on `IPs used`.**
+
+**My answer was a sentence:** *"none - no HTTP request was sent to Infomaniak infrastructure."* **The field
+parses IP literals.** The message is accurate and the value was wrong for the field.
+
+```text
+what I wrote   none - no HTTP request was sent to Infomaniak infrastructure...
+what it wants  an IP literal, or a comma-separated list of them
+what is true   127.0.0.1 - every measurement ran on loopback, nothing left the machine
+```
+
+**`127.0.0.1` is both true and parseable.** The loopback address is literally where the harness ran, so the
+honest answer and the accepted answer are the same string.
+
+**And the honesty does not get lost:** the `Technical environment` field already says *"no HTTP traffic was sent
+to Infomaniak infrastructure"*, and `Application fingerprint` is where the harness is described. **A field with a
+format can hold a short true value; the long true value belongs in the fields that take prose.**
+
+**This is the same mistake as the earlier slide caption, in a different medium:** I wrote what I wanted to say
+instead of what the field was asking for.
+
+## Round 118: `IPs used` rejects prose - 5 of 6 fields were fine, this one was not
+
+**The form returned an error on `IPs used`: `This value is not a valid IP address.`**
+
+**My answer was a sentence** - *none, no HTTP request was sent to Infomaniak infrastructure* - **and the field
+parses IP literals.** The message was accurate; the value was wrong for the field.
+
+```text
+what I wrote   a sentence explaining that nothing was sent
+what it wants  an IP literal, or a comma-separated list of them
+what is true   127.0.0.1 - every measurement ran on loopback, nothing left the machine
+```
+
+**`127.0.0.1` is both true and parseable.** The loopback address is literally where the harness ran, so the
+honest answer and the accepted answer are the same string.
+
+**And the honesty is not lost:** `Technical environment` already says *no HTTP traffic was sent to Infomaniak
+infrastructure*, and `Application fingerprint` describes the harness. **A field with a format holds a short true
+value; the long true value belongs in the fields that take prose.**
+
+**This is the same mistake as the slide caption, in a different medium:** I wrote what I wanted to say instead of
+what the field was asking for.
