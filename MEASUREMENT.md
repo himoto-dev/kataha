@@ -15699,3 +15699,42 @@ with more confidence and less value.
 
 **Not revisiting Infomaniak's MCP servers.** One API-side request decides all five repos, and **that request is the
 operator's** — sending it is the thing this project has never done.
+
+## Round 143: RE MCP enabled, with one path fixed and one disabled for a reason
+
+**The live `cordis.patch.yml` already listed eight `@deepseek-ai/dsh-mcp-client` loaders** — `windbg-official`,
+`kevlar`, `cheatengine`, `qiling`, `unity`, `freecad`, `vmware`, `idalib`. **The question was not whether they
+were configured but whether their commands resolve.**
+
+**Checked every one rather than trusting the file:**
+
+| loader | before | now |
+|---|---|---|
+| `windbg-official` | **path pointed inside the package folder** — that location has no proxy exe | **corrected to the WindowsApps root alias.** `Test-Path` true, and starting it prints `DbgX.Mcp.Proxy version: 1.2610.1001.0`, .NET 10.0.12 — **it runs** |
+| `kevlar`, `cheatengine`, `freecad`, `vmware`, `idalib` | paths present | untouched |
+| `qiling` | **`tools/QILING/mcp/server.py` does not exist**, and the qiling python package is **not installed on this host or on the lab** | **commented out with the reason in the file**, so the loader does not fail on every start |
+
+**Backup written first:** `cordis.patch.yml.bak-re-enable-20261029`.
+
+**Why `qiling` was disabled rather than faked:** it is the one that would have bought dynamic analysis, and leaving a
+broken loader in place produces a startup error every session **while looking like the capability exists.** A
+disabled loader with a written reason is honest; a silently failing one is not.
+
+## And the honest state of the hunt
+
+**Both Critical-class hunts came back negative, with counts:**
+
+```text
+nodeIntegration across Ferdium / Joplin / Element / Signal
+  enabled at 4 sites, all loading bundled content or bounded UI bridges
+  no route from remote content to attacker-chosen execution
+auth-bypass across 598 programme snapshots
+  the two codebases read apply the ownership join; the decisive validators were not reachable
+```
+
+**Two strongest leads, neither a finding:** Ferdium's service webview has `nodeIntegration` and no redirect guard
+but its bridge reaches only bounded functions; campfire's `params[:bot_key]` sets `Current.user` on any request
+with no capability scope, and the file that would settle it 404'd.
+
+**Both are the same shape as the kChat chain with the last link missing.** That is what a failure to prove a
+Critical looks like: **everything but the sink.**
