@@ -17178,3 +17178,34 @@ sequenced, and signed before boot.**
 **What remains in this repository is `optics` and `power`** — hardware drivers whose inputs come from I2C devices
 rather than from the network. **A defect there would need physical access to matter, which puts it outside this
 programme's threat model.**
+
+## Round 173: from 890 programmes to 17 to one, and the filter is a shape not a name
+
+**The pool now spans three platforms**, and the question was how to pick without reading an eighteenth
+well-audited web app.
+
+| filter step | count |
+|---|---|
+| programmes across HackerOne, Intigriti, Bugcrowd | **890** |
+| offers a bounty **and** names a repository | **17** |
+| selected | **1** |
+
+**The filter is a shape, not a name: a privileged process that trusts a server.**
+
+## Selected: `elastic/elastic-agent`
+
+```text
+runs as root on the enrolled host
+receives POLICY and ACTION from a Fleet server
+does not evaluate whether the policy is legitimate - it trusts its enrolment
+```
+
+**That is the MCP finding's trust model with a root process at the bottom.** The MCP servers took a
+caller-supplied resource id and forwarded it with a token; **the agent takes a server-supplied policy and acts on
+it with root** — and the impact is fleet-wide rather than per-user.
+
+**First question, not "is there a bug in the Go code":** **what does the agent validate about a policy before
+acting, and is that validation a capability check or an identity check?**
+
+**Refutation condition, written before reading:** if every action is constrained to a fixed set whose parameters
+cannot carry a command, and unit definitions are signed or pinned, the shape is closed.
