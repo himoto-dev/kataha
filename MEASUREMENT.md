@@ -18181,3 +18181,38 @@ eight refuted hypotheses, each with the measurement that killed it
 a five-step procedure, every step derived from a specific failure
 zero false reports
 ```
+
+## 2026-10-30: 932003 closed Informative
+
+**Infomaniak rejected the chain, not the code.** Their words: the reproduction ran on loopback servers under my
+control, the packaged application was never run, **and — quoting my own record — the route by which a foreign page
+reaches the server view was not measured.**
+
+**They accepted the 13 code claims and put all three hardening suggestions into internal review.** No points charged.
+
+## And the error was mine, in one field
+
+```text
+cvss_vector      AV:N/AC:L/PR:N/UI:R/S:C/C:H/I:H/A:H   = 9.6
+not_established  the route by which a foreign page reaches the server view was not measured
+```
+
+**An unmeasured entry point cannot carry AC:L and PR:N.** The two statements were three keys apart in the same JSON
+object, contradicted each other, and I did not see it.
+
+**The three-state discipline captured the gap in writing before submission — and then the severity was assigned as if
+the gap were not there.** Honesty in one field and confidence in another.
+
+## Why the tooling missed it
+
+**`not_established` is coupled to `Claim(held=None)`, but `cvss_vector` is an independent string.** Nothing relates a
+score to whether the claims it depends on were measured. **That is the fix this incident asks for.**
+
+## What survives
+
+```text
+13 code claims      held, measured, accepted by the triager
+the chain           rejected
+3 hardening items   under internal review
+the 9.6             wrong, replaced with unscored
+```
