@@ -16038,3 +16038,46 @@ injection, or memory corruption in `httpd`.
 
 **If three firmware images yield only well-formed handlers, the pivot is wrong too, and that gets recorded the
 same way the six dead leads were.**
+
+## Round 150: the firmware pivot hits its own wall, and the wall is not technical
+
+**Reachability checked before committing a round to downloading anything:**
+
+```text
+download.synology.com   301   reachable
+static.tp-link.com      404   reachable, path wrong
+download.netgear.com    000   no route
+dl.dlink.com            000   no route
+```
+
+**So firmware acquisition is possible for some vendors and not others.** But the deeper problem is the one that
+matters and it is not connectivity:
+
+## Three constraints intersect and leave almost nothing
+
+| requirement | why it holds |
+|---|---|
+| a vendor with **publicly downloadable firmware** | else there is nothing to unpack without owning the device |
+| a vendor with an **open bounty programme the operator can file on** | else the work has no destination — the `filebrowser` lesson |
+| **no traffic to the vendor** | the rule this project has kept for twelve phases |
+
+**The second requirement is the one that fails.** The programme snapshot contains **598 programmes and two of them**
+are hardware vendors: `xiaomi` (Mi Home Webcam, Mi Robot Vacuum, Mi Band, Mi TV) and `marriott`. **Xiaomi's scope
+names the hardware, but its firmware is delivered over the app's OTA channel, not as a public download** — which
+puts it back behind the first requirement.
+
+**And the operator's verified account is YesWeHack with six credits; a Xiaomi programme there is not established.**
+
+## What this round honestly concludes
+
+**The firmware pivot is sound and the tooling is ready — `qiling` works, `unsquashfs` works — but there is no
+target that satisfies all three constraints from inside this session.** That is a scoping fact, not a technical
+one, and it needs the operator to resolve it:
+
+```text
+either   name a vendor whose firmware is a public download AND whose programme is open to you
+or       accept that the remaining path is the Infomaniak MCP API request - one call, five repos
+```
+
+**Recording this rather than downloading something at random:** a round spent unpacking a firmware image for a
+vendor with no programme would produce a finding with nowhere to go, **which is exactly what `filebrowser` was.**
