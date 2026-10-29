@@ -15634,3 +15634,42 @@ a criticity letter (C/H) alongside the numeric score
 ```
 **`status` and `triage_status` being distinct is worth keeping:** a report can be `new` and still be worked, and
 `under_review` does not mean a verdict exists.
+# Phase 11 — target selection for a Critical
+
+## What this environment actually has
+
+**Before choosing a target, the tooling was checked rather than assumed.**
+
+| capability | state | what it buys |
+|---|---|---|
+| **a C++/Electron RE toolchain already wired as MCP** | `qiling`, `kevlar`, `cheatengine`, `windbg`, `vmware`, `rea`, `unity` — **configured under `~/.dsh/cordis.patch.yml.with-mcp.bak`, not active in this session** | **dynamic binary analysis.** The kChat and kDrive findings were all *static*; **that is the gap.** |
+| **the lab VM** | 192.168.182.151, SSH, sudo, g++, Go 1.25.3, ffprobe | builds and runs harnesses |
+| **598 target programme snapshots** | `targets/` | scope data already collected |
+| **four hunting services** | `rescan`, `siblings`, `taintscan`, `sourceaudit` + `webaudit`, `surface`, `verify`, `triage` | the five patterns as code |
+| **A6API key** | `A6API_API_KEY`, OpenAI-compatible endpoint | **image generation for the deck**, not hunting |
+
+## The gap that matters
+
+**Two reported findings, both found by reading source. Neither was found by running the target.** That is not an
+accident — it is the method: **static reading finds logic defects, and it cannot find a defect whose trigger is a
+specific runtime state.**
+
+**A Critical usually needs one of three things:**
+
+```text
+1  memory corruption in a parser that a fuzzer would find faster than a reader
+2  an authorisation boundary crossed by an identity that the code cannot tell apart
+3  a chain whose last link only executes at runtime
+```
+
+**This project has done 2 three times. It has never done 1.** And 1 is where deserialisation, parser and
+integer-wrap Criticals live — **the shapes that pay 9.0 and above.**
+
+## So the request to the operator is narrow
+
+**Enable the RE MCP servers in this session** (`cordis.patch.yml` currently has them commented out — the file
+that has them is `.with-mcp.bak`). **`qiling` alone changes what is reachable:** it emulates binaries, so a
+crafted input can be run against an extracted parser **without sending a byte to the vendor.**
+
+**That is the same rule this project has kept for eleven phases** — no traffic to the target — **applied to a
+technique that can find a different class of bug.**
