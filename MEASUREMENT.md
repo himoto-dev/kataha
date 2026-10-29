@@ -16592,3 +16592,50 @@ review, and structured so its whole trust boundary fit on a page.**
 **Continuing to pick products from a list and read them is the strategy that has produced fifteen negatives.**
 **The objective needs a different input, and the operator is the only one who has it:** a product the operator knows
 is young, or internal, or recently forked — something not on a bounty list because it is too new to have one.
+
+## Round 162: a browser extension with no page-facing surface at all
+
+**Cloudflare's `pp-browser-extension` (Silk, Privacy Pass client) at `e7f036e`.** The class was chosen because an
+extension's trust boundary is small and `postMessage` between a page and a content script is the classic Critical —
+**the tautological-guard shape this project has hit three times.**
+
+**The manifest answers it before any handler needs reading:**
+
+```json
+"manifest_version": 2,
+"background": { "scripts": ["background.js"] },
+"permissions": ["<all_urls>", "storage", "tabs", "webRequest", "webRequestBlocking"],
+"options_ui": { "page": "options/index.html" }
+```
+
+```text
+content_scripts                     absent from all three manifests
+externally_connectable              absent
+web_accessible_resources            absent
+onMessage / onMessageExternal      0 occurrences in src/
+```
+
+**A page has no channel to this extension.** No content script runs in a page's context, nothing is exposed to
+pages, no other extension can address it, and the background page registers no message listener at all.
+
+**The broad permissions are not the finding either:** `<all_urls>` plus `webRequestBlocking` is what a Privacy
+Pass client needs — it has to see and modify requests to attach a token. **Broad permission with no page-facing
+entry point is a design, not a defect.**
+
+## Verdict
+
+**Not a vulnerability.** Negative, and the cheapest kind: **the manifest settled it, and no handler needed reading.**
+
+## The phase, read as a whole
+
+```text
+rounds        7
+surfaces       Rocket.Chat IPC (23), chain-wallet renderer (1), Bitwarden window (1), Silk extension (0 page-facing)
+negatives      17
+refuted        1
+survivors      0
+```
+
+**Four enumerable surfaces, four clean.** That is not a run of luck — **it is what shipping software looks like in
+2026, and the one success in this project came from a codebase that predates the practice by enough to have missed
+it.**
