@@ -16347,3 +16347,62 @@ precondition was a codebase small enough to enumerate, not a programme list.**
 
 **So the method for this phase is not "mine the pool".** It is: *pick one product, enumerate its trust boundary
 completely, and measure the sink.* **That is what worked, and it worked on the first product it was tried on.**
+
+## Round 157: Rocket.Chat's document viewer — the shape was right, the defence is right too
+
+**The selection was deliberate.** Of ten desktop-app programmes in the 118, Rocket.Chat Electron was the one
+whose IPC surface is small enough to enumerate — **the precondition that made the kChat finding possible at all.**
+Its `documentViewerWindow` looked exactly like the target:
+
+```ts
+// documentViewerWindow/ipc.ts:154-160
+webPreferences: {
+  nodeIntegration: true,
+  contextIsolation: false,
+  webviewTag: true,
+}
+await documentViewerWindow.loadFile(... 'app/document-viewer-window.html', {
+  query: { ...toQuery(request) }        // url, format, partition, server
+});
+documentViewerWindow.webContents.on('will-navigate', (_e, url) => {
+  if (!url.startsWith('file://')) event.preventDefault();   // file:// ALLOWED
+});
+```
+
+**A Node-enabled renderer, whose document URL comes from a chat message, parsing query parameters.**
+**Every precondition was there.**
+
+## And then the renderer sanitises, in the right order
+
+```ts
+// MarkdownContent.tsx:183-193
+.then(() => marked.parse(text))
+.then((html) => {
+  const sanitized = DOMPurify.sanitize(html, {
+    USE_PROFILES: { html: true },
+    ADD_TAGS: ['details', 'summary', 'input'],
+    ADD_ATTR: ['id', 'type', 'checked', 'disabled'],
+  });
+  setHtmlContent(sanitized);      // the sanitised output is what renders
+})
+
+// :268
+dangerouslySetInnerHTML={{ __html: htmlContent }}   // htmlContent, not html
+```
+
+**Markdown is parsed first, then sanitised, then rendered.** That order matters: sanitising the markdown source
+before parsing is the mistake — `marked` would happily reassemble a tag from the pieces. **Here the tag is
+complete when DOMPurify sees it.**
+
+**`file://` being allowed in `will-navigate` is not the hole it looks like:** the page is loaded with `loadFile`
+into a fixed `app/document-viewer-window.html`, its query is read and handed to a sanitiser, and **nothing takes the
+`url` parameter and navigates to it.** The document itself renders in a `<webview>`, which Electron keeps at
+`nodeIntegration: false` since version 5 regardless of the embedder's setting.
+
+## Verdict
+
+**Not a vulnerability.** The Node-enabled window is real, the remote-supplied URL is real, and the path between
+them is closed by one `DOMPurify.sanitize` call placed after the parse rather than before it.
+
+**Second of the two conditions the kChat chain needed — a Node-enabled window *and* an unsanitised path into it —
+and Rocket.Chat has the first without the second.**
