@@ -17286,3 +17286,38 @@ this round   one commit, four call sites enumerated, one sibling found, ~10 minu
 
 **And the sibling was measured before it was believed.** Finding a sibling is not a finding; the difference between
 note 33 and a report is one file and one line in it.
+
+## Round 176: Doppler CLI — every secret write is permissioned, and the encryption is documented theatre
+
+**Two patch-diff candidates, both closed:**
+
+| commit | what it looked like | what it is |
+|---|---|---|
+| `87a0d31` restrict tui log perms | a permissions fix | the value it introduced (`0o600`) is on the only log writer |
+| `fa785b6` stop writing secrets to legacy fallback path | secrets at a second path | a cleanup; the removal is complete |
+
+**And the question a secrets CLI deserves — is the fallback actually encrypted?**
+
+```go
+// getPassphrase, pkg/cmd/run.go:593
+return config.Token.Value        // the default passphrase IS the API token
+```
+
+**So the `0400` fallback file is decryptable by anyone who can read the `0600` config that sits beside it.**
+
+**Both are owner-only in the same home directory, so the encryption protects nothing and leaks nothing** — and the
+CLI's own error message says the passphrase is derived from the token. **Theatre, documented, with an override.**
+
+## What was actually verified, and is worth keeping
+
+**Every write of secret material enumerated, all correctly permissioned:** config `0600`, tui log `0o600`, three
+call sites through `RestrictedFilePerms()` (`0400`), one `0600`.
+
+**And `WriteFile` is correct in the way that matters:** temp file with the requested mode, then `os.Rename` —
+**rename preserves the temp file's mode, so a lax pre-existing target cannot weaken the result.** That is the one
+thing a secrets CLI most often gets wrong, and this one gets it right.
+
+## Method status
+
+**Patch-diff reached the same place two hours of reading would have, in two diffs.** The method works. **It is also
+finding clean codebases — which is the same result the previous method had, reached faster.**
