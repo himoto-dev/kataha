@@ -16558,3 +16558,37 @@ a candidate at round 159 and closed one round later by the measurement that a pr
 
 **That is the method working in the direction it is supposed to:** the 7.8 was withdrawn *after* filing was
 considered, and this one never reached a draft.
+
+## Round 161: the fork shape is not in this pool, measured a second way
+
+**Round 156 searched for repos appearing under two orgs and found three coincidences.** This round asked the
+question the way the kChat case actually posed it: **a vendor hosting its own copy of somebody else's product.**
+
+| search | result |
+|---|---|
+| 21 well-known self-hostable products, any repo whose org is not the upstream owner | **0** |
+| programmes whose own org owns a listed repo | **57 of 118** |
+
+**The 57 is the important number.** These are vendors shipping their **own** products — which is a different
+situation from Infomaniak's, and it explains the whole phase:
+
+```text
+kChat           a vendor's fork of Mattermost      upstream audited, vendor additions not   -> 9.6
+this pool       vendors' own products               nobody has audited them either, but
+                                                    they are large and their handlers are
+                                                    not enumerable the way 153 IPC calls were
+```
+
+**So the precondition was never "a fork".** It was **an attack surface small enough to enumerate completely**, and
+the fork merely happened to be one. **Rocket.Chat's 23 IPC handlers and the wallet's single renderer were enumerable
+too — and both were clean.**
+
+## What that changes about the objective
+
+**Fifteen negatives across three target classes are not a run of bad luck.** They are what a well-audited modern
+codebase looks like from the outside, and the one success came from a codebase that was **small, new to security
+review, and structured so its whole trust boundary fit on a page.**
+
+**Continuing to pick products from a list and read them is the strategy that has produced fifteen negatives.**
+**The objective needs a different input, and the operator is the only one who has it:** a product the operator knows
+is young, or internal, or recently forked — something not on a bounty list because it is too new to have one.
