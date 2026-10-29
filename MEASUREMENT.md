@@ -16236,3 +16236,43 @@ strengthening (the three-way split) and no score movement.
 **What that means for the objective:** a Critical from this target class would need the gateway to route the
 traversal, which is a vendor fact, or an `AC:L` path that four checks say is not there. **Continuing to hunt the
 same surface for a higher number is no longer measurement; it is hoping.**
+
+## Round 154: the server-facing parser in the C++ client is memory-safe by construction
+
+**The hypothesis:** `remotesnapshotitemhandler.cpp` parses a CSV listing the server supplies. **If it had a bounds
+defect, that would be remote memory corruption — `AV:N/AC:L/UI:N` and a Critical.** The client is in scope and the
+input is entirely the server's.
+
+**Read the whole path, and it is clean:**
+
+| site | what it does |
+|---|---|
+| `for (const char c : line)` | iterates a `std::string`, no index arithmetic |
+| `state.tmp.push_back(c)` | **grows a `std::string`** — there is no fixed buffer to overflow |
+| `incrementCsvIndex(state.index)` | additional columns are ignored (`:130`), not written past an array |
+| `item.setSize(std::stoll(str))` | wrapped in **both** `invalid_argument` and `out_of_range` (`:83-93`), then a negative check |
+| `state.index < CsvIndexEnd - 1` (`:244`) | an incomplete final line is rejected rather than used |
+| the quote state machine (`:139-188`) | RFC 4180 double-quote handling, with a rejected line on a stray quote |
+
+**There is no length field, no offset, no `memcpy`, and no arithmetic on an attacker-supplied size anywhere in the
+file.** The parser is a character-by-character state machine over `std::string`. **Memory safety here comes from the
+choice of data structure, not from a guard that could be missing.**
+
+**Negative, and a useful one to have recorded:** the C++ client's only server-controlled parser is not a
+corruption surface, so the macOS path-join finding remains the sole defect on that attack surface rather than the
+first of several.
+
+## Where this leaves the objective
+
+```text
+target class 1   mature OSS applications        6 leads, 6 dead
+target class 2   firmware                        no reachable target, three constraints
+target class 3   the Infomaniak family           one finding at 7.8, ceiling AC:H
+```
+
+**Twelve leads, one survivor, and it is 7.8 rather than 9.0.** The gap is not effort — it is that every argument
+that would move `AC:H` to `AC:L` has been checked and failed: env config, stripped response values, numeric
+schemas, locally built paths.
+
+**A ninth round of the same search would produce a tenth negative.** The objective needs either the gateway fact
+from the operator, or a different target class that this session can actually reach.
