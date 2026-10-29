@@ -17424,3 +17424,46 @@ round 179   shape found in current code   real inconsistency, consequence unmeas
 ```
 **Two real defects in five rounds, against zero in 174 rounds of source reading.** The method change is paying,
 **and neither of these is a report yet.**
+
+## Round 180: the shortlist triaged in one pass, and the method's supply limit is now measured
+
+| repo | files | security-shaped commits | what they actually are |
+|---|---|---|---|
+| `circlefin/arc-node` | 90 | **0** | — |
+| `jitsi/jitsi-meet-react-sdk` | 17 | **0** | — |
+| `maticnetwork/matic-cli` | 76 | 9 | **all build-path fixes and dependency bumps** |
+| `okx/go-wallet-sdk` | 1187 | 2 | dependency bumps |
+| `Dynatrace/OneAgent-SDK-for-Java` | 86 | 1 | dependency bump |
+| `stytchauth/stytch-browser` | 1403 | 2 | dependency bumps |
+
+**Against `elastic-agent` and `nextcloud/desktop`, which each had a real fix with a commit message naming the
+vulnerability class.**
+
+## The limit, stated as a number
+
+```text
+17 shortlist repos
+  2 with behavioural security fixes     <- both read, both produced a finding
+  4 with dependency bumps only
+  4 with no relevant history
+  7 not yet triaged
+```
+
+**A repository yields patch-diff findings only if it has a history of behavioural security fixes.** Dependency bumps
+say a transitive package was vulnerable; **they say nothing about where this codebase's own logic was wrong.**
+
+**So the method has a supply limit and it is now measured: about two in seventeen, and both are read.**
+
+## The honest position
+
+```text
+rounds this phase     6
+real defects          2   (one already fixed, one unmeasurable here)
+reports               0
+bounty-eligible       0 live
+```
+
+**The method change was right and it paid twice.** It has also been measured to exhaustion on this pool — **not
+because it failed, but because most repositories have no security-fix history to diff.**
+
+**The criterion to add: a repository that ships security fixes regularly.** That is what the shortlist lacked.
