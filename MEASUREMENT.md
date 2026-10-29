@@ -15530,3 +15530,28 @@ out by measuring rather than by hoping.**
 | **`C:N`, not `C:H`** | only deletion was measured; a confidentiality claim would be a read nobody performed |
 
 **Both are in the description, so a triager who recomputes the score finds the reason rather than a discrepancy.**
+
+## Round 139: the dropdown disproved my own classification
+
+**I had written `System Access → Arbitrary File Write` in the sheet.** The real list has 110 entries in six
+groups, and **`Arbitrary File Write` is not among them.** I invented a plausible-sounding category and put it in a
+document meant to be followed.
+
+**The list has the right one:**
+
+```text
+Access Control issues -> Path Traversal - Path Traversal (CWE-22)
+```
+
+**And the finding already said so.** Its `cwe` field reads `CWE-22, CWE-73, CWE-668` — **I had the correct
+classification in my own record and wrote a different one into the instructions.**
+
+| what I wrote | what the list offers | which is right |
+|---|---|---|
+| `Arbitrary File Write` | not present | **mine was invented** |
+| — | `Path Traversal (CWE-22)` | **matches the finding's own CWE** |
+
+**This is the third time a form has corrected me rather than the reverse:** `IPs used` wanted a literal, the
+format limit wanted 250 characters, and now the bug-type list wanted a category that already existed in the
+finding. **In each case the field was right and my instruction was wrong** — which is the argument for reading the
+form before writing the sheet, not after.
