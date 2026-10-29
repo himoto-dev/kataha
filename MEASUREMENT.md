@@ -18085,3 +18085,31 @@ so                    submission-ready, but not '報酬の出る'
 
 **The goal stays active. The packet is the deliverable this phase produced, and filing it is the operator's
 decision, not mine to assume.**
+
+## Round 198: the nearest guard is present, one frame up and one moment late
+
+**`PropagateDirectory::slotSubJobsFinished:1512` already checks both paths:**
+
+```cpp
+const auto folderPathContainsSymlink = propagator()->localPathContainsSymlink(_item->_file)
+    || (_item->_renameTarget != _item->_file && propagator()->localPathContainsSymlink(_item->_renameTarget));
+if (folderPathContainsSymlink) { qCWarning(...) << "Do not update folder metadata through a symlink"; }
+```
+
+**Right check, right two paths, right class — and it gates only the `mtime` update below it.**
+
+| fact | consequence |
+|---|---|
+| it lives in `slotSubJobsFinished` | **runs after the sub-jobs finished** |
+| it gates only the mtime update | **`slotMkdir` already renamed** |
+
+**The guard is present one frame up and one moment late.**
+
+## Why that strengthens the report rather than weakening it
+
+**The maintainers already consider these two exact paths worth checking — they check them here, for a lesser
+operation.** The fix is the same expression, two lines earlier, using a function that already exists in the same
+class.
+
+**That is the difference between "you have no guard" and "your guard is one call frame above the operation that
+needs it" — and the second is much harder to argue with.**
