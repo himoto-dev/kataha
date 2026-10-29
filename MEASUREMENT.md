@@ -17584,3 +17584,35 @@ commits are not public.** That is where a diff-based method has something to dif
 against the upstream they were built on.**
 
 **This phase searched for a fix history *within* a repository. The search that pays is a divergence *between* two.**
+
+## Round 184: the lab inventoried against the criteria — nothing in scope is left
+
+| repo | vendor | modified | bounty | enumerable | verdict |
+|---|---|---|---|---|---|
+| `rc` Rocket.Chat.Electron | no — upstream | — | refuted 160 | yes | closed |
+| `bw` bitwarden/clients | no | — | yes | no (9813) | too large |
+| `cw` chain-desktop-wallet | yes | n/a | yes | yes | refuted 160 |
+| `rg` rubygems | no | — | yes | yes | read, nothing |
+| `gl` gitlab | no | — | yes | **no (114769)** | too large |
+| **`lw` expressvpn/lightway** | **yes** | own code | **NO PROGRAMME** | **yes (276)** | **excluded** |
+| `fbsrc` filebrowser | no | — | **no bounty** | yes | excluded |
+| `ppext` cloudflare pp-extension | yes | yes | yes | yes | refuted 162 |
+
+## The one that hurts
+
+**`expressvpn/lightway` is the best attack surface in the lab:** 276 files, a VPN protocol daemon parsing
+pre-auth packets, ExpressVPN's own C and Rust. **And there is no ExpressVPN programme in any of the three
+platforms.** The bounty rule excludes it, and the rule is the operator's.
+
+## What that means
+
+**The lab has no remaining in-scope target meeting the criteria.** Every repo is upstream, already refuted, too
+large to enumerate, out of scope, or unwinnable.
+
+**The next target has to be brought in, not found among what is here** — and by criterion 2 it has to be a **fork**:
+a vendor's modified version of a public product. **That is a name, and names come from outside this repository.**
+
+```text
+rounds 184   filed 2 (9.6, 7.4)   notes 39   false reports 0   live leads 0
+blocked on: a target name that is a vendor fork and pays a bounty
+```
