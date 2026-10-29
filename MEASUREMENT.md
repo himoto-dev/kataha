@@ -15306,3 +15306,35 @@ canonicalisation (`getPathWithCanonicalParent`), not link-traversal rejection.
 **A wrong remediation in a report is worse than no remediation:** it invites a reply that says so, and the
 finding is then read as under-researched. **This is the second time a recommendation had to be withdrawn before
 shipping** — the first was the metadata-DoS suggestion that would have cost rounds for $0.
+
+## Round 133: the kDrive submission sheet is ready, and it argues its own weak point
+
+**Five rounds of hunting produced two hardening notes and zero new reportable candidates. The stock's best
+unspent report was already in it.** So this round converts `kdrive 7.4` into something that can be pasted — the
+thing 932003 needed and did not have until the form was open.
+
+**The sheet is `kataha/knowledge/YWH-FORM-KDRIVE.md`.** Vector verified: `AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:H/A:H`
+= **7.4**, matching the finding.
+
+## The three choices that decide whether it survives
+
+| choice | reasoning |
+|---|---|
+| **`AC:H`, not `AC:L`** | the sink is demonstrated; **server validation is unmeasured and is the only thing in front of it.** A reporter who scored `AC:L` would have measured that point. **I did not.** |
+| **`C:N`, not `C:H`** | **only deletion was measured.** Claiming confidentiality would be claiming a read that nobody performed |
+| **no attachments** | there is no slide for this finding, and **a 4-case table in the description is stronger than a picture of one** |
+
+**And the sheet tells the submitter to write the weakness into the report in the reporter's own words:**
+
+> *The sink is demonstrated. Server-side validation is the only thing in front of it.*
+
+## One field that will reject prose, learned from 932003
+
+**`IPs used` parses IP literals.** `127.0.0.1` is both true and parseable — the harness ran on loopback. **The
+sentence explaining that nothing was sent belongs in `Technical environment`, where it already is.**
+
+## Why this round is worth its cost
+
+**A prepared sheet is not a submitted report, and six credits remain after the one that is pending.** The
+sequence this project keeps landing on: **932003 was filed the day its sheet was finished; kDrive is measured and
+now has the sheet. The difference between the two is a decision, not work.**
