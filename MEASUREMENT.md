@@ -18016,3 +18016,39 @@ bad path — which is what makes the success line evidence rather than an assert
 `PropagateRemoteMkdir` and `symlink rename` decides whether this packet is worth anything.
 
 **That is the next round, and it is one search.**
+
+## Round 196: the duplicate check, and it comes back clean in the most useful way
+
+```text
+CVE / GHSA anywhere in the repository history            0
+commits mentioning symlink / reparse / junction          6
+```
+
+**The six are the fix series itself, and the newest is three days old:**
+
+| commit | date |
+|---|---|
+| `03277e6a` | 2026-10-08 |
+| `5667af06` | 2026-10-11 |
+| `4898779b` | 2026-10-27 |
+| `63081365` | 2026-10-27 |
+
+**So: the class is known to the maintainers, they are patching it this month, and `propagateremotemkdir.cpp` is not
+in any of the six.**
+
+| question | answer |
+|---|---|
+| released advisory for this? | **no CVE or GHSA in history** |
+| class known? | **yes, actively patched** |
+| this call site covered? | **no** |
+| live in releases? | **yes - the whole series is unreleased** |
+
+**Reporting a missed call site inside an ongoing fix series is the most useful form this report can take:** the
+maintainers already agree the class is a bug, so the only open question is whether they knew about this site.
+
+## Packet status
+
+```text
+measured yes (two harnesses with controls) | in scope yes | duplicate none released
+CVSS 6.8 computed | paste-ready yes | filing is the operator's step
+```
