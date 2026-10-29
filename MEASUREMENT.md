@@ -15673,3 +15673,29 @@ crafted input can be run against an extracted parser **without sending a byte to
 
 **That is the same rule this project has kept for eleven phases** — no traffic to the target — **applied to a
 technique that can find a different class of bug.**
+
+## Round 142: the RE MCP servers are not active in this session, so the hunt proceeds without them
+
+**Checked rather than assumed:** the processes list shows no `qiling`, `kevlar`, `cheatengine`, `DbgX` or
+`vmware-mcp`, and no listener on the port `unityMCP` uses. **The MCP tools are not among this session's
+SDK bindings either** — only the harness's own tools are callable here.
+
+**So dynamic analysis is unavailable this round, and the plan adapts rather than waits.**
+
+## Two hunts dispatched, both aimed at the Critical band
+
+| hunt | shape | why it can reach 9.0 |
+|---|---|---|
+| **nodeIntegration RCE across public Electron apps** | a window with `nodeIntegration:true` reachable from content the vendor did not author | **this is exactly the kChat shape that scored 9.6.** Three findings in this project came from it, and it is commoner than the applications think |
+| **auth bypass / tenant boundary, chosen from the 598 programme snapshots** | an id or token that establishes *who* without establishing *what* | account takeover and cross-tenant access are the two classes that pay in the 9s regardless of vendor |
+
+**Both carry the refutation condition that would kill them:** every privileged window denies navigation *and*
+redirect and loads only bundled content; or every id-taking operation resolves against the principal.
+
+## What is deliberately not being done this round
+
+**Not re-reading kChat.** Five patterns are measured out on it, and a sixth pass would produce the same answer
+with more confidence and less value.
+
+**Not revisiting Infomaniak's MCP servers.** One API-side request decides all five repos, and **that request is the
+operator's** — sending it is the thing this project has never done.
