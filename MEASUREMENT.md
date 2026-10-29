@@ -14597,3 +14597,37 @@ after   the harness measured the chain end to end; links 4 and 5 are source-only
 
 **Three rounds of review on one slide, and each round found a defect the previous round's fix had created or
 exposed.** That is not a reason to stop reviewing; it is the reason the reviews were worth running.
+
+## Round 116: the vulnerability is still there, measured at upstream HEAD
+
+**Operator completed YesWeHack identity verification and asked whether the chain still stands.**
+
+```text
+git fetch origin master   ->  HEAD is still 316b816 (2026-10-26 14:42 +0100)
+git rev-list --count 316b816..origin/master  ->  0
+```
+**No fix has landed. The repository has not moved in three days.**
+
+## Five links, re-read at that HEAD
+
+| # | link | evidence |
+|---|---|---|
+| 1 | the bridge guard is tautological | `externalAPI.ts:252` — `if (origin !== window.location.origin) { return; }`, unchanged |
+| 2 | `UPDATE_TEAMS` carries an attacker URL | `externalAPI.ts:317-334` maps `item.url` unchanged, sends at `:333` |
+| 3 | the handler installs it | `initialize.ts:320` registers `updateTeamsHandler`; `:356` calls `initReceivedServer` |
+| 4 | **nothing validates the URL** | `serverManager.ts:224-250` adds, removes non-matching servers, calls `persistServers()`. **`grep isValidURL\|cleanServer` in both files returns nothing** |
+| 5 | the call window runs it | `kmeetCallWindow.ts:213` loads `${currentServer.url}static/kmeet.js` into a window with `nodeIntegration: true` at `:191` |
+
+**And the two origin defects are unchanged:** zero origin comparisons inside `generateWillNavigate`, and
+`will-redirect` registered only at `callsWindowWindow.ts:323`, `pluginsPopUps.ts:52` and `webContentEvents.ts:214`
+— **none of them on the server view.**
+
+## One correction to my own report
+
+**Tracing the handler properly this time found a wording error.** `serversSidebar.ts:170-188` has an `updateTeams`
+that **only updates display state** — it does not install or persist anything. **The chain runs through
+`initialize.ts`'s `updateTeamsHandler`, not the sidebar.** Earlier wording implied the sidebar handler was the
+installer; the finding is corrected.
+
+**The chain is unaffected** — `initialize.ts` is registered on the same IPC channel and does exactly what the
+report says. **But a triager reading my report would have opened the wrong file.**
