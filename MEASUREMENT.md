@@ -17545,3 +17545,42 @@ libraries whose histories are shorter than their dependency lists.
 
 **What the evidence supports:** the bountied open-source repositories on this shortlist are maintained by teams
 that fix correctly, and a diff-based search finds only what they already fixed.
+
+## Round 183: the phase closed with a criterion, not a finding
+
+**Two things paid in 182 rounds, and both are the same shape:**
+
+```text
+932003  9.6  kChat  = a vendor's Mattermost fork
+932090  7.4  kDrive = a vendor's own product
+```
+
+**And what did not:**
+
+```text
+mature OSS as source        174 rounds   0 findings
+mature OSS as patch diffs     9 rounds   2 defects   0 live
+11 bountied repositories                  0 live findings
+```
+
+**Not because the method is weak — two genuine defects in nine rounds — but because these teams fix their fixes.**
+
+## The four criteria
+
+| criterion | one-step check |
+|---|---|
+| **1. vendor code, not upstream** | is there an OSS project it resembles? |
+| **2. the vendor modified it** | diff the fork against its origin |
+| **3. the bounty pays** | scope + `offers_bounty` |
+| **4. the surface is enumerable** | `find -name '*.c' | wc -l` |
+
+**Criterion 2 is the one this project kept skipping.** `orb-firmware` met 1, 3 and 4 — **and met 2 in the wrong
+direction: a vendor's original code from a team that enabled MCUboot ECDSA is as hard as upstream.**
+
+## What the next target is
+
+**Not a repository. A fork** — a vendor shipping a renamed or extended version of a public product, **whose own
+commits are not public.** That is where a diff-based method has something to diff: **the vendor's additions
+against the upstream they were built on.**
+
+**This phase searched for a fix history *within* a repository. The search that pays is a divergence *between* two.**
