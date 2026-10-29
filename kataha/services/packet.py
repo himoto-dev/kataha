@@ -76,7 +76,10 @@ def render(packet: Packet) -> str:
     add("|---|---|")
     add("| Programme | " + B + (f.programme or "-") + B + " (" + (f.platform or "-") + ") |")
     add("| Target | " + B + f.target + B + " |")
-    add("| Severity | **" + f.severity + "** |")
+    if f.severity:
+        add("| Severity | **" + f.severity + "** |")
+    else:
+        add("| Severity | *withdrawn - no score* |")
     if f.cvss_vector:
         add("| Vector | " + B + f.cvss_vector + B + " |")
     if f.cwe:
