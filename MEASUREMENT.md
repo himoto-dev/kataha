@@ -16200,3 +16200,39 @@ layer, not the URL layer.
 
 **The honest position: 7.8 High, measured with a control, on a programme that pays, needing one vendor request to
 close the last claim. That is a better asset than a hypothetical Critical.**
+
+## Round 153: the surviving finding is now a document, and the goal is not met
+
+**`kataha/knowledge/submissions/mcp-tool-id-url-traversal.md`, 6,265 characters, paste-ready.**
+
+It opens with the disclaimer the form forces — *this is not a web vulnerability* — then gives the two adjacent
+functions, the unvalidated schemas, the measured table with its control, the three-way split across the family,
+the reachable `DELETE`, and the two things that are not established.
+
+## What it deliberately does not do
+
+**It does not claim the gateway accepts the normalised path.** That is the one claim that stays `held: null`, and
+the document says so in a section titled *What is NOT established*, with the consequence spelled out: **if the
+gateway rejects dot segments, the impact falls to "the client builds a URL it did not intend" and the report
+should be treated accordingly.**
+
+**A report that names the condition under which it is wrong is the only kind that can be trusted on the parts
+where it says it is right.**
+
+## The goal, read honestly
+
+```text
+objective        a candidate at 9.0 or above, submission-ready
+achieved         a candidate at 7.8, submission-ready
+gap              AC:H. Reaching AC:L needs a value that arrives without the agent being induced,
+                 and none was found: API responses are stripped (att.resource.split('/').pop()),
+                 folder ids are built locally, contact paths are literals
+```
+
+**The goal is not met, and this round does not pretend otherwise.** Four rounds of escalation attempts —
+hostname injection, response-fed values, kDrive's unencoded deletes, calendar's delete — produced one
+strengthening (the three-way split) and no score movement.
+
+**What that means for the objective:** a Critical from this target class would need the gateway to route the
+traversal, which is a vendor fact, or an `AC:L` path that four checks say is not there. **Continuing to hunt the
+same surface for a higher number is no longer measurement; it is hoping.**
