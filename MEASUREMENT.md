@@ -15083,3 +15083,34 @@ correction had gone the other way, overstates it.**
 **Four submissions remain and five patterns are now measured empty on kDrive.** The next credit should go to the
 report that is already measured, **and a report is not ready because the measurement exists — it is ready when the
 document contains it.**
+
+## Round 128: widening inside the one programme that is known to be open
+
+**kDrive is measured, documented and ready to file. So the next round's question is not 'what else is broken'
+but 'what else can actually be filed'.**
+
+**Infomaniak's public organisation was enumerated — 100 repos.** Four surfaces are new to this project and each
+has an open channel by construction, because they belong to the programme that already accepted a report:
+
+| repo | language | why it is a candidate surface |
+|---|---|---|
+| `mcp-server-kchat`, `-kdrive`, `-mail`, `-calendar`, `-contact` | JavaScript | **an MCP server sits between an AI agent and a real account. The agent is not the user.** |
+| `kpaste` | TypeScript | a paste service: owners, share tokens, expiry, possibly secrets |
+| `webapp-kChat` | TypeScript | **the web half of the product this project already reported on** |
+| `android-authenticator`, `multiplatform-authenticator` | Kotlin | a second-factor app is a high-value target, and Kotlin is a different kind of audit |
+
+## Why the MCP servers are the interesting one
+
+**An MCP tool takes arguments from a language model, and acts with a stored credential.** If a tool takes a
+resource id from its arguments and passes it to an API with a token that can reach the whole account, then
+**the capability boundary is crossed by an identity check that was never made** — pattern 3 in a place nobody has
+looked, in a product category that is two years old.
+
+**And the failure mode is concrete:** a tool named `get_file` or `read_email` that forwards a caller-chosen id.
+**The client chooses the id; the token cannot refuse it.**
+
+## The bet, stated so it can be wrong
+
+**Two delegations, both inside the open programme.** If neither produces a candidate, the round is spent and the
+answer is 'Infomaniak's authorisation surface is clean apart from what is already filed' — **which is itself worth
+writing down before spending a third credit.**
