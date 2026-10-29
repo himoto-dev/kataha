@@ -17023,3 +17023,40 @@ uint16_t crc = crc16_ccitt(0xffff, record, size);      // over size, not size_in
 
 **Write and read agree, so it is not a bug — but the comment says the opposite of the code.** Same class as
 note 29: **an intention documented that the code does not implement.**
+
+## Round 170: the wire-supplied size reaches a buffer writer, and the clamp is on the wrong side
+
+**`runner.c:642` takes a `uint32_t size` straight out of the decoded message and passes it to an LED writer:**
+
+```c
+size = msg->payload.center_leds_sequence.data_format.rgb_uncompressed.size;
+ret  = front_leds_set_center_leds_sequence_rgb24(bytes, size);
+```
+
+**`rgb_leds.c:40` clamps it — against the DESTINATION:**
+
+```c
+input_size_bytes = MIN(input_size_bytes, leds_count * led_format);
+```
+
+**Nothing compares `size` with the source array's size.** So a peer that declares a size larger than its own data
+array causes a read past the protobuf field.
+
+**And it does not become a dangerous read:** the clamp caps it at a few hundred bytes, the source is inside a
+`static` struct so over-reading lands on adjacent fields of the same object, and the values become LED colours —
+not a pointer, an index, or a length.
+
+## The phase has a shape now, and it is one habit
+
+| note | the bound is written, and placed wrongly |
+|---|---|
+| **29** | `tag >= ARRAY_SIZE(sub_prios) && size > ...` — joined with `&&`, so the tag bound is dead |
+| **30** | `record_size` is `uint16_t`, the size is `size_t` — stored in a narrower type |
+| **31** | `MIN(size, leds_count * led_format)` — bounds the destination, not the source |
+
+**Three expressions of one habit: the check exists and checks the wrong quantity.** None is exploitable, and each
+is one edit from mattering — 29 with a changed caller, 30 at a record size the product may never write, 31 the
+moment a sequence format is added whose product exceeds the proto array.
+
+**That is a more useful result than a fourth negative would have been.** It says what to review in this repository
+and what question to ask: **what is this comparison actually bounding?**
