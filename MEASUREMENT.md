@@ -15902,3 +15902,91 @@ once in the auth tree, in `o_auth/user.rb:263`, on a different flow.
 
 **`organization_id` is therefore not a JWT claim here, and the org-claim-versus-resource question does not apply
 to DPoP.** The lead that survived three rounds is closed by reading the file that actually exists.
+
+## Round 148: campfire — three leads, three defences, and one that shows what good looks like
+
+**Question: is every campfire controller scoping to `Current.user`?** Survey of 48 controllers, then the eight
+with no explicit scope read in full.
+
+## Lead 1 — cross-tenant bot-key reset. Dead, because there is no second tenant
+
+**The shape looked right:**
+
+```ruby
+// concerns/authorization.rb:3-5
+def ensure_can_administer
+  head :forbidden unless Current.user.can_administer?   # no argument
+end
+
+// accounts/bots/keys_controller.rb
+User.active_bots.find(params[:bot_id]).reset_bot_key    // GLOBAL scope
+```
+
+**`can_administer?` with no argument reduces to `administrator?` (`user/role.rb:8-10`), and `User.active_bots`
+has no `default_scope` — so an administrator of one account could reset any bot's key.** That reads as cross-tenant
+account takeover.
+
+**Then the schema kills it:**
+
+```text
+users table    no account_id column at all
+accounts table singleton_guard integer + UNIQUE index   -> exactly one account
+Current#account  Account.first
+```
+
+**Campfire is single-tenant.** The global scope is correct because there is one account, and "an administrator
+can reset any bot's key" is what an administrator is for. **Dead.**
+
+## Lead 2 — SSRF in `UnfurlLinksController`. Dead, and the defence is worth copying
+
+**This one was promising.** The controller's own comment says it:
+
+> *"The pasted link decides which hosts an unfurl looks up and fetches from, and how quickly they answer."*
+
+**`params.require(:url)` goes straight to `Opengraph::Metadata.from_url`.** If that were all, it would be an
+unauthenticated-or-not SSRF to `169.254.169.254` and the whole cloud metadata → credentials → RCE chain.
+
+**It is not all:**
+
+```ruby
+// opengraph/fetch.rb
+require "restricted_http/private_network_guard"
+def fetch_document(url, ip: RestrictedHTTP::PrivateNetworkGuard.resolve(url.host))
+  Net::HTTP.start(url.host, url.port, nil, ipaddr: ip, ...)   // connect to the RESOLVED ip
+
+def resolve_redirect(location)
+  [url, RestrictedHTTP::PrivateNetworkGuard.resolve(url.host)]   // re-checked on every hop
+end
+```
+
+**Three things make this correct, and each is a mistake other codebases make:**
+
+| defence | why it matters |
+|---|---|
+| the guard resolves the **IP**, and `Net::HTTP` connects to `ipaddr:` | a check on the hostname would be defeated by DNS rebinding; **this pins the address that was checked** |
+| redirects are **re-resolved through the guard** | else a 302 to `127.0.0.1` walks past the first check |
+| `nil` proxy address, with a comment saying why | *"a proxy would look the host up again, and the connection would no longer go to the checked IP"* |
+
+**The deadline is bounded one level up** — `UnfurlLinksController` wraps the whole unfurl in `Timeout.timeout(10.seconds)`
+**because the per-operation timeouts cannot stop a host that dribbles a byte at a time.** The comment in
+`fetch.rb` says exactly that.
+
+## Lead 3 — bot_key. Already dead last phase, re-confirmed
+
+`bot_authentication` accepts `params[:bot_key]`, but `Messages::ByBotsController#set_room` scopes through
+`Current.user.rooms.find_by(id: params[:room_id])`. **A bot key from room A cannot act in room B.**
+
+## What this round actually establishes
+
+```text
+48 controllers surveyed
+8 with no explicit scope read in full
+3 leads pursued, 3 dead
+0 candidates
+```
+
+**And a useful negative result: campfire is the best-defended codebase this project has read.** Every one of its
+three defences is the *correct* version of a control that the Infomaniak findings showed done wrongly — a
+capability-scoped lookup, an IP-pinned fetch that re-checks redirects, a proxy disabled for the reason that
+matters. **Modern, small, well-maintained Rails is not where a Critical is, and that is now measured rather than
+assumed.**
