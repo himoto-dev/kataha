@@ -16830,3 +16830,68 @@ found in code nobody has audited, written the way it should be.**
 is a small, recently written, carefully reviewed codebase. **Its MCUboot configuration is correct, its signing key
 is not committed, and its one length check is sound.** The next surfaces — the CLI parser and the pubsub dispatch —
 are where a defect would have to be, and they are the next two rounds.
+
+## Round 166: the CLI has no buffers, the shell is debug-only, and the release config audits itself
+
+**Question: is there a shell or argument-handling surface on the shipped image?**
+
+**`main_board/src/cli/cli.c` has no writable buffer of any kind:**
+
+```text
+char arrays / sprintf / strncpy / memcpy / memset in cli.c     0
+strtoul on argv[1]                                             after `if (argc < 2) return;`
+```
+**Every handler checks `argc` before touching `argv`, and the only conversions are `strtoul` with a NULL endptr.**
+There is nothing to overflow because nothing is copied.
+
+**The shell is confined to `debug.conf`:**
+
+```text
+main_board/debug.conf:67   CONFIG_SHELL=y
+main_board/debug.conf:68   CONFIG_SHELL_MINIMAL=y
+main_board/debug.conf:69   CONFIG_SHELL_PROMPT_UART="main:~$ "
+main_board/release.conf    no CONFIG_SHELL line at all - the shell is not part of a release build
+bootloader/release.conf:6  CONFIG_UART_CONSOLE=n
+```
+
+## And `release.conf` is the most informative file in the repository
+
+**It contains a security-hardening table with the team's own findings written into it:**
+
+```text
+#                        name   |  current | recommended ||  check result
+# CONFIG_LOG                    |     y    |      n      ||      FAIL: log through CAN backend
+# CONFIG_BUILD_OUTPUT_STRIPPED  |     n    |      y      ||      FAIL: useless, we ship stripped binaries
+# CONFIG_FAULT_DUMP             |     1    |      0      ||      FAIL: short dump sent through CAN
+# CONFIG_STACK_SENTINEL         |     n    |      y      ||      FAIL: HW_STACK_PROTECTION is used
+# CONFIG_UART_ASYNC_API         |     y    |      n      ||      FAIL: needed for Jetson->main mcu com
+```
+
+**Each `FAIL` carries the reason it was accepted.** A codebase that documents its own deviations from a hardening
+baseline, with the tradeoff named, is a codebase where the security work has been done and written down.
+
+**It also states what it does enable:** `CONFIG_STACK_CANARIES_STRONG=y`, `CONFIG_STACK_POINTER_RANDOM=64`,
+`CONFIG_OVERRIDE_FRAME_POINTER_DEFAULT=y`, `CONFIG_HW_STACK_PROTECTION`, and entropy wired up for the canaries.
+
+## One interaction worth naming, and it is not a bug
+
+**`CONFIG_ASSERT=n` in release means `ASSERT_SOFT(RET_ERROR_NO_MEM)` in the ISO-TP oversize branch compiles away.**
+So an oversize CAN message is truncated silently rather than flagged. **That is a robustness property, not a
+memory-safety one** — round 165 established the `memcpy` cannot run past the buffer, so removing the assertion
+removes a diagnostic and not a guard.
+
+## Where this leaves the target
+
+```text
+surfaces read       MCUboot config, OTA key handling, ISO-TP receive, CLI, shell/release config
+negatives           3
+signature check     ECDSA P-256, enabled
+signing key         generated locally, gitignored, not committed
+length guard        correct, and correct for a stated reason
+release hardening   self-audited with reasons
+```
+
+**`orb-firmware` is the most security-literate codebase this project has read** — more so than campfire, which was
+already the previous holder of that description. **That is a real result and it argues for reading the remaining
+surfaces as a completeness exercise rather than a hopeful one:** the pubsub dispatch, storage and the CAN log
+formatter are what is left.
