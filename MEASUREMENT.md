@@ -14904,3 +14904,45 @@ unmeasured  whether the kDrive server will deliver such a name in a listing
 **So `AC:H` still stands, and the report can now say something specific instead of hedging:** *the sink is
 demonstrated; only the server's validation stands between an attacker and it.* **That is a far better sentence than
 "reachability unmeasured" on its own.**
+
+## Round 123: pattern 3 across four Electron clients — one candidate, and three clean refutations
+
+**Refutation condition: if every privileged handler checks its sender/frame against a known window, or is
+reachable only from app-created content, the pattern yields nothing.**
+
+| target | handlers | with a sender check | verdict |
+|---|---:|---:|---|
+| **Signal** `5dad34a` | 104 | **0** | **refuted** — privileged SQL and attachment handlers have no sender auth, **but the window cannot navigate and cannot open popups** (`app/main.main.ts:546-554`) |
+| **Element** `264c591` | 18 | **0** | **refuted** — `ipcCall` unguarded including key/storage (`ipc.ts:48-55,110-152`), **but the window loads only the bundled bundle and denies external navigation** (`electron-main.ts:447-481`, `webcontents-handler.ts:277-284`) |
+| **Bitwarden** `258039a` | 51 | **0** | **refuted** — keytar unguarded (`desktop-credential-storage-listener.ts:15-38`), **but bundled-window confinement holds** (`window.main.ts:473-481,578-603`) |
+| **Mattermost** `6e8e9b0` | 151 | 33 bodies / 44 sites | **CANDIDATE** |
+
+**Three of four are refuted by the same control: the window cannot navigate away from bundled content.**
+**That is the answer to the pattern, and it is the answer in three codebases independently.**
+
+## Why Mattermost is different
+
+**Its server view loads content the vendor did not author** — that is what a chat client does. So the control that
+saves Signal, Element and Bitwarden **does not exist here**, and the 44 sender checks are the only barrier.
+
+```text
+callsWidgetWindow.ts:509   event.sender.id === mainView.webContentsId    <- identity
+                     :535   requestingUrl derived from stored server config, NOT senderFrame
+                     :539   screenShare permission granted on that URL
+externalAPI.ts:117         desktopAPI.getDesktopSources reachable from server content
+```
+
+**And kChat inherits this code.** The census run here found **153 IPC handlers and zero `senderFrame`** — the same
+architecture, with the same absence of frame-level distinction.
+
+## What is and is not a finding yet
+
+| claim | state |
+|---|---|
+| the handler authorises identity, then acts on a URL it did not derive from the sender | **measured-true, statically** |
+| a document in the server view can reach `getDesktopSources` | **measured-true, statically** |
+| it actually receives screen thumbnails | **unmeasured** — depends on the OS permission dialog |
+| Mattermost is in scope for anyone | **unknown — no programme was checked** |
+
+**That last row is the one that decides whether this is worth a round.** A candidate in a codebase with no open
+bounty is a note, exactly like `filebrowser` was.
