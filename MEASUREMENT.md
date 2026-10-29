@@ -16276,3 +16276,49 @@ schemas, locally built paths.
 
 **A ninth round of the same search would produce a tenth negative.** The objective needs either the gateway fact
 from the operator, or a different target class that this session can actually reach.
+
+## Round 155: my own measurement was wrong, and the error was caught by checking a constant
+
+**The harness hardcoded `https://api.infomaniak.com/1` as the base. `readEmail` does not use that base.**
+
+```ts
+mail-client.ts:5   const API_BASE = "https://mail.infomaniak.com/api";
+mail-client.ts:6   const MANAGER_API_V1_BASE = "https://api.infomaniak.com/1";
+```
+**I used the second one to model a function that uses the first.** Everything downstream of that — the claim that
+the traversal discards the `/1/` version prefix, the table showing `api.infomaniak.com/admin/v2/team`, the 7.8 —
+rested on it.
+
+## Measured again, on the real base
+
+```text
+CONTROL real uuid   https://mail.infomaniak.com/api/mail/<uuid>/folder/6/message/42   inside /api/
+ATTACK  ../..       https://mail.infomaniak.com/admin/v2/teams/folder/6/message/42    same host, outside /api/
+ATTACK  many ../    the same - the parser stops climbing at the root
+encoded, all cases  inside /api/mail/ every time
+```
+
+**So the escape exists, stays on the mail host, and reaches a path that host probably does not serve.**
+
+## What survives and what does not
+
+| | |
+|---|---|
+| **survives** | `readEmail` interpolates three unvalidated `z.string()` arguments with no encoding; its neighbour `downloadAttachment` encodes all four; the encoded form keeps every input inside `/api/mail/` |
+| **survives** | the three-way split across the family — kChat types `uuid`, kDrive types `number`, mail and calendar type nothing |
+| **withdrawn** | the 7.8, the CVSS vector, and the claim that a different API host is reachable |
+| **unknown** | whether `mail.infomaniak.com` serves anything outside `/api/` |
+
+## Why this is the round that mattered more than the finding
+
+**Eleven rounds of negatives were cheap to record because nothing was riding on them. This one had a score on it,
+and the score was the reason to look again.** The check that found it was reading two adjacent `const` lines —
+**which had been in front of me since the round that found the defect.**
+
+**A number that improves the story is the number to re-derive.** The 7.4 kDrive report carried the same risk and
+was re-derived before filing; this one was not, and it took a later round to catch.
+
+## Infomaniak: parked by the operator
+
+**Two reports in triage (932003 under_review, 932090 new), one finding corrected downward and withdrawn, six
+credits left.** Nothing further is submitted or investigated there until the operator says otherwise.
