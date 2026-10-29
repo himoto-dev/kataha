@@ -14746,3 +14746,40 @@ the same day it was filed.**
 **Every one of those admissions was written by choice.** They are the reason the report can be trusted on the
 parts that were measured — and the reason a triager's first question will be about the entry route rather than
 about whether the measurements happened.
+
+# Phase 10 — new hunting under a credit budget
+
+## What changed since phase 9
+
+**The chain is filed as report 932003.** That was the only entry in the stock that could reach the top of the
+€100–7000 band, and it is out.
+
+**And the form taught a constraint that no earlier document knew:**
+
+```text
+submission costs 2 credits    10 held, 8 left after report 932003
+= four submissions remain, in total, ever
+```
+
+**So this phase is not 'find things and file them'.** It is: **find something worth one of the four**, and
+**harden what is already found until it survives triage** — because a withdrawn report costs the same 2 credits as
+a good one.
+
+## The two things running
+
+| work | why it earns a credit |
+|---|---|
+| **harden `kdrive-macos-remote-name-removeall` (7.4)** | it is the only remaining stock entry inside the same programme, and its `AC:H` rests on an **unmeasured** assumption — that a separator-bearing name can survive the server's validation. **If that assumption is wrong the report is a withdrawn 2 credits.** |
+| **pattern 3 across Electron clients** | kChat produced three hits from one codebase with the same shape. **Five other Electron apps with IPC surfaces is the cheapest place to look for a fourth.** |
+
+## The patterns being applied, and what each predicts
+
+| # | shape | what a hit looks like |
+|---|---|---|
+| **3** | identity instead of capability | a handler registered globally whose sender check compares to *a* window rather than *the only* window |
+| **1** | tautological guard | a comparison of a value against itself, or against the same source twice |
+| **4** | guard in a dead branch | a check written and never reached on the path that matters |
+| **2** | missing sibling | one handler in a group without the check the others carry |
+| **5** | concatenation | a name joined to a path with an operator rather than resolved against a root |
+
+**kChat hit 1, 3 and 4 in one codebase.** The bet is that this is not unusual for Electron apps of that size.
