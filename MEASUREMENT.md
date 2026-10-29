@@ -17654,3 +17654,50 @@ diff the vendor's code against that upstream      2-5 rounds
 fork by metadata, because being a fork is exactly the thing the metadata does not say.**
 
 **The next step is not a query. It is a name.**
+
+## Round 186: 29 org-owned forks found, cross-referenced against 890 programmes, zero matches
+
+**The mechanical route was completed this time.** GitHub's `/forks` endpoint returns real forks, and
+`owner.type == "Organization"` isolates the ones a company owns:
+
+```text
+8 white-labelable upstreams x 2 pages x 100 forks   1,600 forks examined
+organisation-owned                                    29
+with any stars at all                                  1   (FilebrowserNext/filebrowserNEXT, 11)
+```
+
+**Then the decisive step — matching those 29 owners against all 890 programmes:**
+
+```text
+programmes matching a fork owner   0
+```
+
+## Why that number is the answer and not a setback
+
+**A company that forks an OSS product and ships it does not run a public bug bounty on the fork.** It runs one on
+its own product, under its own name, **and the fork never appears in the scope description — because the vendor
+does not advertise whose code it started from.**
+
+**So the two populations are disjoint by construction:**
+
+| population | findable by | has a bounty |
+|---|---|---|
+| public GitHub forks | **yes, mechanically** | **no** — 0 of 29 |
+| vendor-shipped white-labels | **no** — kChat does not say 'mattermost' anywhere in its metadata | **yes** |
+
+**That is the same wall from the other side.** Round 185 could not find a fork in the pool; round 186 found 29
+forks and could not find a programme. **Both directions are empty, and for the same reason.**
+
+## The measurement this phase finally delivers
+
+```text
+find a fork from the pool      42 keyword hits, 31 host hits, 0 real
+find a programme from a fork   29 org forks, 0 programmes
+find fixed siblings in scope   11 repos, 3 with a fix history, 0 live
+```
+
+**Three independent searches, three zeros, three different mechanisms — and one shared cause: the thing being
+looked for is deliberately not in the metadata being searched.**
+
+**That is a property of the problem, not of the effort.** It is also the reason the 9.6 came from a person naming a
+target rather than from a query.
