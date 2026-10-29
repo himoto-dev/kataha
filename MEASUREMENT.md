@@ -15738,3 +15738,43 @@ with no capability scope, and the file that would settle it 404'd.
 
 **Both are the same shape as the kChat chain with the last link missing.** That is what a failure to prove a
 Critical looks like: **everything but the sink.**
+
+## Round 144: RE MCP is live — all eight loaders, and `qiling` was a broken editable install
+
+**The reason `qiling` appeared installed but could not be imported:**
+
+```text
+pip show qiling   Version 1.4.10  Location ...\Lib\site-packages
+                  Editable project location ...\OPENCODE-DIR\tools\QILING
+Test-Path ...\Lib\site-packages\qiling   False
+import qiling                             ModuleNotFoundError
+```
+**It was an *editable* install pointing at a directory tree that is no longer there.** `pip install` reported
+"already satisfied" for the same reason — it saw the metadata, not the code.
+
+**Fixed by uninstalling and reinstalling from cache:** `qiling 1.4.6`, imports cleanly.
+
+## And a stdio MCP server was written, because none existed
+
+`tools/QILING/mcp/server.py` did not exist and neither did any replacement. **So one was written** — a small MCP
+stdio server exposing three tools:
+
+| tool | what it does |
+|---|---|
+| `qiling_load` | load a binary, report arch / bits / endian / OS / entry point |
+| `qiling_run` | emulate a binary with a rootfs and argv, return stdout and stderr |
+| `qiling_harness` | run a caller-supplied Qiling script and return its output |
+
+**Smoke-tested over the real transport:** `initialize` returns the protocol version and server info; `tools/list`
+returns all three schemas. **All eight MCP loaders are now active** — `windbg-official` (path corrected and
+verified to start), `kevlar`, `cheatengine`, **`qiling`**, `unity`, `freecad`, `vmware`, `idalib`.
+
+## What this changes, stated honestly
+
+**Nothing yet.** The two hunts that ran this phase came back empty, and one of them — the parser hunt — examined
+**67 length computations across openjpeg, zlib and libheif and found every guard present**, including the exact
+idiom this project's confirmed instance was missing (`j2k.c:3722`, `infback.c:516`).
+
+**What the tooling changes is the next question.** Static reading has now been measured to its limit on this
+project's targets: **every shape it can see, it has seen.** A Critical from here needs either a runtime state or a
+codebase large enough that nobody has read it — **and emulation is the cheaper of those two.**
