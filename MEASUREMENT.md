@@ -16707,3 +16707,71 @@ negatives      18
 refuted        1
 survivors      0
 ```
+
+## Round 164: the pool widens to three platforms, and a firmware target appears with its destination
+
+**The operator authorised HackerOne and Intigriti, and the pool snapshot already contains the aggregator that
+matters:** `arkadiyt/bounty-targets`, which mirrors every programme's scope daily.
+
+| platform | programmes | with `github.com` in scope | offers a bounty |
+|---|---|---|---|
+| HackerOne | **450** | **79** | 220 |
+| Intigriti | 143 | 8 | 0 in this dump |
+| Bugcrowd | 297 | 19 | 0 in this dump |
+
+**890 programmes, 106 naming a source repository.** That is a different order of input from the 118 this project
+has been reading, and the phase needed it: **seventeen negatives came from one pool.**
+
+## The target the pool was missing
+
+**`toolsforhumanity` → `worldcoin/orb-firmware`.** Four properties at once:
+
+```text
+public source          github.com/worldcoin/orb-firmware, 395 files, Zephyr RTOS
+a real destination     SECURITY.md: 'This repository is within scope for the bounty program',
+                       linking hackerone.com/toolsforhumanity
+small enough to read   114 files main_board, 46 lib, 32 bootloader, 7 drivers
+the class that was blocked   firmware - parked at round 149 for want of a bounty-eligible target
+```
+
+**Round 149 closed the firmware pivot with three intersecting constraints and no target that satisfied all three.
+This target satisfies all three**, and it did so because the pool was widened rather than because the constraints
+were relaxed.
+
+## First question asked of it, and the answer is correct
+
+**Firmware update is where a Critical lives: sign a malicious image and the device runs it.** So: is the update
+authenticated?
+
+```text
+lib/dfu/dfu.c:411-426    computed_crc = crc32_ieee_update(...)
+                         if (computed_crc != crc32) { ... }        <- CRC32, integrity not authenticity
+
+bootloader/prj.conf:14   CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y    <- MCUboot DOES verify
+bootloader/prj.conf:17   CONFIG_BOOT_SIGNATURE_KEY_FILE="orb/utils/ota/root-ec-p256.pem"
+
+main_board/prj.conf:127  CONFIG_MCUBOOT_ENCRYPTION_KEY_FILE="orb/utils/ota/enc-ec256-pub.pem"
+bootloader/prj.conf:20   CONFIG_BOOT_SWAP_SAVE_ENCTLV=n
+```
+
+**The CRC32 in `lib/dfu` is the tempting wrong answer.** It is an integrity check on a transfer, and it sits in front
+of MCUboot's ECDSA verification at boot. **Reporting the CRC as an authentication bypass would be a false positive**, and
+it is exactly the shape a reader wants to find.
+
+## And the key is not in the repository
+
+```bash
+# utils/ota/generate_dev_keys
+openssl ecparam -name prime256v1 -genkey -noout -out enc-ec256-priv.pem
+openssl ec -in enc-ec256-priv.pem -pubout -out enc-ec256-pub.pem
+openssl ecparam -name prime256v1 -genkey -noout -out root-ec-p256.pem   # the SIGNING key
+```
+
+**`.gitignore:40-42` lists all three.** A signing key generated locally, ignored, and never committed — **the
+obvious Critical (a private key in a public repo) is absent, and that was checked before anything else was read.**
+
+## Where this stands
+
+**A live target, a confirmed bounty destination, an enumerable codebase, and the two most obvious Criticals
+eliminated with evidence in the first round of contact.** The next questions are the custom code: the CLI, the CAN
+and UART messaging, and the pubsub layer — **the parts that are not Zephyr and not MCUboot.**
