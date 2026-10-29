@@ -16150,3 +16150,53 @@ the other direction.**
 
 **What it is:** the eleventh lead, the first that survives, and the first that could be demonstrated with a control
 on this machine rather than argued from a reading of someone else's handler.
+
+## Round 152: two escalations tested, both fail — and the failure is informative
+
+**The finding stands at 7.8. This round tried to make it Critical twice, and recorded why neither worked.**
+
+## Escalation 1 — a name inside the hostname
+
+**`kchat-client.ts:20` is the most dangerous-looking line in the five servers:**
+
+```ts
+`https://${this.teamName}.kchat.infomaniak.com/api/v4/teams/name/${this.teamName}`
+```
+
+**`teamName` is interpolated into the HOST.** If it were reachable, a value like `evil.example/` would move the
+request — **and therefore the Bearer token — to an attacker's host.** That would not be a 7.8 path traversal; it
+would be credential theft, and Critical.
+
+**It is not reachable:** `index.ts:13` reads `process.env.KCHAT_TEAM_NAME`, set by whoever installs the server,
+and the process refuses to start without it (`:15-17`). **Configuration, not input. Dead.**
+
+**But the same file shows the codebase knows how to validate:** `USERNAME_PATTERN` exists and is applied to
+`username` at `index.ts:199` and again at `kchat-client.ts:153`. **`channel_id`, `post_id`, `user_id` and
+`thread_id` get no such treatment and are interpolated raw** — so inside one file there is a validated id and four
+unvalidated ones. **That is the sibling asymmetry again, one level down.**
+
+## Escalation 2 — a value from the API response fed back into a URL
+
+**If a value the *server* returns were interpolated into a path, the attacker would be whoever sent the email** —
+`AC:L`, `UI:N`, and the score moves to 8.4 and beyond.
+
+**Checked all of them:**
+
+| response value | where it goes |
+|---|---|
+| `att.resource` (a URL) | returned to the agent as `url` (`mail-client.ts:520`), **never used to build a request** |
+| `att.resource` (as an id) | `att.resource.split("/").pop()` (`:516`) — **the separator is stripped** |
+| `payload.resource` | set to `/api/mail/${uuid}/draft/${draftUuid}` (`:819`, `:872`) — **built locally from ids already in hand** |
+| `contact-client` `path` | every call site passes a literal template, not a response value |
+
+**So no server-returned value reaches a URL path.** The attacker must get a value into the *agent's arguments*,
+and that is why `AC:H` is correct and this is not a Critical.
+
+## What this round is worth
+
+**Two escalations closed with evidence rather than abandoned, and a third instance of the project's own pattern
+found while doing it:** the validated `username` beside four unvalidated ids is *missing sibling* at the argument
+layer, not the URL layer.
+
+**The honest position: 7.8 High, measured with a control, on a programme that pays, needing one vendor request to
+close the last claim. That is a better asset than a hypothetical Critical.**
