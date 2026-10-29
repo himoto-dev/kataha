@@ -16639,3 +16639,71 @@ survivors      0
 **Four enumerable surfaces, four clean.** That is not a run of luck — **it is what shipping software looks like in
 2026, and the one success in this project came from a codebase that predates the practice by enough to have missed
 it.**
+
+## Round 163: RubyGems closed the deserialisation class with a parser, not a flag
+
+**`rubygems/rubygems` at `cd7536a`, VERSION 4.1.0.beta3.** The in-scope source is the **client**, and the client's
+job is to consume specs from a registry — **which is `Marshal` data from the network, and the class that produced
+multiple RubyGems CVEs.**
+
+**`Marshal.load` appears twice in `lib/`:**
+
+```ruby
+// lib/bundler.rb:630
+def load_marshal(data, marshal_proc: nil)
+  Marshal.load(data, marshal_proc)      // nil by default: unsafe if called directly
+end
+
+// lib/rubygems/safe_marshal/visitors/to_ruby.rb:121
+object = @objects[object_offset] = Marshal.load(marshal_string)   // inside the safe parser
+```
+
+**The first one looks like the bug: a default of `nil` on a function that loads network data.** Every call site
+goes through `safe_load_marshal` instead (`fetcher.rb:156`, `:163`, `fetcher/dependency.rb:55`,
+`rubygems_integration.rb:369`), and that function has **two** paths:
+
+```ruby
+def safe_load_marshal(data)
+  if Gem.respond_to?(:load_safe_marshal)
+    Gem::SafeMarshal.safe_load(data)          // a hand-written allowlist parser
+  else
+    load_marshal(data, marshal_proc: SafeMarshal.proc)   // filtered Marshal
+  end
+end
+```
+
+**`Gem::SafeMarshal` is not a filter bolted onto `Marshal` — it is a separate reader** (`safe_marshal/reader.rb`,
+`visitors/to_ruby.rb`) with an explicit allowlist:
+
+```ruby
+PERMITTED_CLASSES = %w[
+  Date Time Rational
+  Gem::Dependency Gem::NameTuple Gem::Platform Gem::Requirement
+  Gem::Specification Gem::Version Gem::Version::Requirement
+  YAML::Syck::DefaultKey YAML::PrivateType
+]
+PERMITTED_SYMBOLS = %w[development runtime name number platform dependencies ...]
+```
+
+**The `Marshal.load` inside `to_ruby.rb:121` is the safe parser re-loading a string it has already validated** —
+it is downstream of the allowlist, not a bypass of it.
+
+## Verdict
+
+**Not a vulnerability.** The class that made RubyGems a recurring CVE source is closed **by replacing the
+deserialiser rather than by adding a guard to it** — the strongest form this fix can take, because a guard can be
+bypassed by a class nobody thought of and an allowlist cannot.
+
+**And `load_marshal`'s `nil` default is worth naming as hardening, not as a finding:** it is `private`, every
+caller passes a proc, and the method exists only as the fallback branch. **A private method with a dangerous
+default and no unguarded caller is a latent hazard, not a vulnerability.**
+
+## The phase, closed
+
+```text
+rounds         8
+classes        Electron IPC, dApp browser isolation, browser extension, package registry deserialisation
+negatives      18
+refuted        1
+survivors      0
+```
