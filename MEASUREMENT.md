@@ -17355,3 +17355,39 @@ unfixed — and here the fix deleted the function, so there is none.
 
 **The next question for this repository is one grep:** does anything still call `QFileInfo::isJunction()` directly,
 bypassing the new helper?
+
+## Round 178: current code, not a diff — a case-sensitive check on a case-insensitive filesystem
+
+**`filesystembase.cpp:787`:**
+
+```cpp
+bool FileSystem::isLnkFile(const QString &filename) {
+    return filename.endsWith(QLatin1String(".lnk"));          // case-SENSITIVE
+}
+```
+
+**Four lines below it, `isExcludeFile` passes `Qt::CaseInsensitive` on every one of its four comparisons.**
+**Windows filesystems are case-insensitive, so `REPORT.LNK` is a shortcut to Windows and is not a `.lnk` to this
+code.**
+
+## Why it is a note and not a report
+
+**The security-relevant consumer was removed by the very fix that led here.** `03277e6a` rewrote `isSymLink` to test
+the reparse tag directly, **so symlink protection no longer consults `isLnkFile` at all.**
+
+**The 13 remaining call sites use it to select a *native Windows* path** — `fileExistsWin`, `isDirWin`,
+`filePermissionsWin`, `GetFileAttributesW`. **Missing the check means falling back to the Qt implementation, which
+follows the shortcut.**
+
+| consequence | measured? |
+|---|---|
+| `FOO.LNK` reported as its target, not as a link | plausible from the code, **not executed** |
+| a write escapes the sync root | **not established** — that was the `03277e6a` bug, and that path no longer uses this |
+
+**A real inconsistency in live code whose security consequence I cannot demonstrate.**
+
+## The method's second mode
+
+**Round 177 found the shape in a diff; this round found it in current code** — the sibling is four lines below and
+does it right. **The fix is one argument**, and the test that would settle the consequence is a Windows-only unit
+test comparing `isFile("X.LNK")` against `isFile("x.lnk")`.
