@@ -15398,3 +15398,44 @@ test that cannot be *run* against the real fixture would be a round spent on the
 
 **And the limits are written into the file itself:** every case carries the reason it exists, and the control
 carries the sentence that says why it is not optional.
+
+## Round 135: pattern 4 across the MCP servers — the check that runs after the thing it guards
+
+**Looking for a guard in a dead branch in the five MCP servers. The result is a shape worth naming, but not a
+finding.**
+
+## Token handling is clean, and that was worth checking
+
+```text
+console.error sites across all five servers   9
+of those, containing the token value          0
+token appearing in a URL                      0   (always the Authorization header)
+token in a returned tool body                 0
+```
+
+**Every `console.error` that mentions a token prints only the variable name** — *"Please set MAIL_TOKEN
+environment variable"*. **No server logs a credential, and none puts one in a query string where a proxy or a
+log aggregation service would see it.** For code written quickly against a new protocol, that is better than
+expected.
+
+## The dead-branch shape that does exist
+
+**`mail-client.ts:85` — `throw new Error("No mailboxes found. Check your MAIL_TOKEN.")`.** Read in context, this
+runs **after** the mailbox enumeration and **after** the cache is populated. **It is a diagnosis of an empty
+result, not a precondition of the call.**
+
+**So the ordering is: enumerate, take the first, act.** The `throw` is what happens when enumeration returned
+nothing — **it guards nothing, because by then the decision has already been made.**
+
+**That is pattern 4 in its ordinary form:** a check whose position makes it a post-mortem. **It is not a
+vulnerability** — the failure it reports is a misconfiguration, not an attack. **Recorded because the same shape
+in a security check would be one.**
+
+## Why the servers are otherwise defensible
+
+**The only real question in this codebase remains the one from round 130: does the API enforce per-resource
+authorisation?** Nothing in this round changes that. **The MCP servers are thin, honest API wrappers; their
+authorisation posture is entirely the API's.**
+
+**Which means the MCP surface is fully measured from here:** if the API enforces, all five are hardening-only;
+if it does not, all five are exploitable and the mail one is the sharpest. **One request decides five repos.**
