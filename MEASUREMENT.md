@@ -15990,3 +15990,51 @@ three defences is the *correct* version of a control that the Infomaniak finding
 capability-scoped lookup, an IP-pinned fetch that re-checks redirects, a proxy disabled for the reason that
 matters. **Modern, small, well-maintained Rails is not where a Critical is, and that is now measured rather than
 assumed.**
+
+## Round 149: pivoting the target class, and the toolchain that makes it possible
+
+**Six leads died in a row on well-maintained open-source applications. The conclusion is not that the method
+failed; it is that the class was wrong.**
+
+**A codebase that ships weekly, has a security team and takes a bounty is the most audited code in the world.**
+`campfire` proved it: capability-scoped lookups, an IP-pinned fetch with redirect re-checks, a proxy deliberately
+disabled with a comment explaining why. **That is what a mature codebase looks like, and it is not where a
+Critical is.**
+
+## The pivot: firmware
+
+| why firmware | consequence |
+|---|---|
+| **no CI on a binary blob** | nothing catches an integer wrap in a CGI handler |
+| **a web UI written by an embedded team** | not written by people who have read OWASP |
+| **unpackable without touching the vendor** | firmware is published for download; every byte of analysis is local |
+
+**And it is the one class where the new tools decide it:** `binwalk` finds the filesystem, `unsquashfs` extracts
+it, **`qiling` runs the MIPS/ARM CGI binary without owning the hardware.**
+
+## What was installed, and what is still missing
+
+```text
+lab venv          /home/dsh/fwenv   (PEP 668 forced this; system pip refuses)
+qiling 1.4.6      OK, imports
+binwalk           CLI installed, but its own import fails: no module named binwalk.core
+unsquashfs        OK (system)
+cpio, ar          OK (system)
+7z                absent
+```
+
+**binwalk's failure is a packaging problem, not a toolchain problem:** the console script imports `binwalk.core`
+and the installed distribution does not contain it. **`unsquashfs` and `cpio` cover the two formats most router
+firmware uses**, so the pivot continues and binwalk becomes optional rather than load-bearing.
+
+**Recording that distinction deliberately:** a broken tool must not look like a missing capability, and a missing
+capability must not look like a reason to stop. **`qiling` — the one that cannot be substituted — works.**
+
+## The target class, stated so it can be wrong
+
+**Consumer/SOHO router and NAS firmware where a bounty programme exists**, chosen because the surface is
+unauthenticated HTTP handlers reachable on the LAN and the payoff class is exactly Critical: unauth command
+injection, or memory corruption in `httpd`.
+
+**If three firmware images yield only well-formed handlers, the pivot is wrong too, and that gets recorded the
+same way the six dead leads were.**
