@@ -17956,3 +17956,43 @@ traversal via a local symlink        6.8 Medium, measured end to end
 
 **Three of four links measured is zero if the first is the guard - and the first is always the one that parses
 hostile input.** The next chain starts at the parser, not at the sink.
+
+## Round 194: the lesson applied immediately — and the guard is weak but not weak enough
+
+**Following the lesson, this round started at the parser and examined the check itself rather than the sink.**
+
+```cpp
+const auto expectedPath = reply()->request().url().path();   // no trailing slash
+if (!hrefString.startsWith(expectedPath)) return false;
+```
+
+**A sibling directory `/syncroot-evil/` passes a prefix check against `/syncroot`.** Real defect.
+
+## And it still does not reach a local write
+
+```cpp
+result.name = file.mid(file.lastIndexOf('/') + 1);   // still one segment
+```
+
+**The local path stays `syncroot/payload`. What is wrong is the entry's `_server` path pointing at a sibling
+directory the user never asked to sync — and the server already controls both directories.**
+
+| consequence | severity |
+|---|---|
+| sibling-directory files appear in the synced folder | **no privilege gained — same server, same account** |
+| local write outside the sync root | **no** |
+
+**One-line hardening: `startsWith(expectedPath + '/') || == expectedPath`.**
+
+## Phase close
+
+```text
+rounds                    29
+measured vulnerability     1   6.8 Medium (note 40)
+real defects               3
+hypotheses refuted         8
+reports filed             0
+false reports filed       0
+```
+
+**Four directions into this repository, one ceiling: 6.8.**
