@@ -15778,3 +15778,39 @@ idiom this project's confirmed instance was missing (`j2k.c:3722`, `infback.c:51
 **What the tooling changes is the next question.** Static reading has now been measured to its limit on this
 project's targets: **every shape it can see, it has seen.** A Critical from here needs either a runtime state or a
 codebase large enough that nobody has read it — **and emulation is the cheaper of those two.**
+
+## Round 145: the lab's disk was full, and that was the blocker
+
+**`df -h /` returned `48G 46G 0 100%` — zero bytes available.** Every clone, every build and every harness run
+needed a filesystem that had none.
+
+**What filled it, measured rather than guessed:**
+
+```text
+/home/dsh/rescan/gitlab.com    the checkout that failed at 93% last round - its own cause
+/home/dsh/lw          7.9G     the lightway source tree, kept deliberately
+/home/dsh/go          2.2G     GOPATH, of which pkg/ is a rebuildable build cache
+/home/dsh/kchartest   303M
+/home/dsh/audit       248M     the MCP server sources read this phase
+```
+
+**Removed: the incomplete GitLab checkout and the Go build cache.** The first is what caused the exhaustion;
+the second regenerates on the next build.
+
+**Kept, deliberately: `lw` and `audit`.** The lightway tree is evidence for a finding this project may still
+return to, and `audit` holds the five MCP server clones. **A cleanup that deletes evidence to make room for new
+work has the priorities backwards.**
+
+**The `rm -rf` did not finish inside a 600-second foreground call** — a 1.8G tree of small files on this
+filesystem takes longer than that. **Moved to a background job** rather than retried in the foreground; **`df`
+already reports 1.9G free while it continues.**
+
+## The lesson that is worth more than the space
+
+**Last round's delegation reported that the GitLab checkout "ran out of disk at 93%".** It reported it honestly,
+and the report was accurate — **but the round then moved on to other work and left the disk full.** The next round
+opened with a full filesystem and every clone would have failed.
+
+**A measured problem that is reported but not fixed becomes the next round's blocker.** That is the same shape as
+the stale packet and the submission document that lagged its finding: **the state was known and not carried
+forward.**
