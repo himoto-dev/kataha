@@ -15498,3 +15498,35 @@ what could have been claimed.**
 **That distinction is the whole discipline in one sentence:** stating the higher number and then explaining why it
 was not used is honest; stating it without the explanation is inflation, and a triager who recomputes either way
 will reach the same 7.4.
+
+## Round 138: every field decided, measured against the field limits
+
+**The form shows one thing the sheet did not: the submit button carries `2`.** A submission costs two credits,
+and that is now visible on the button itself.
+
+| field | value | chars |
+|---|---|---|
+| Bug type | `System Access → Arbitrary File Write` | — |
+| Scope | **`desktop-kDrive`** | — |
+| Endpoint | `desktop-kDrive` | — |
+| Vulnerable part | **`Others`** | — |
+| Part name | *sync engine, CSV listing name to filesystem deletion* | 70 |
+| Payload | **`../victim`** | 9 |
+| Technical environment | *C++ sync engine, source @57c3060, harness measured, no traffic* | 245 |
+| Application fingerprint | *the four file:line of the chain* | **289 / 250 trimmed** |
+| CVE | `N/A` | 3 |
+| Impact | *recursive deletion outside the cache, macOS* | 225 |
+| IPs used | **`127.0.0.1`** | 9 |
+
+**Every limit was checked by measuring the string, not by assuming it fits** — the fingerprint was 289 and has a
+250-character alternative ready. **That is the lesson from `IPs used`: a field rejects what it rejects, and you find
+out by measuring rather than by hoping.**
+
+## The two choices a reader will question, both already argued in the report
+
+| choice | where the argument is |
+|---|---|
+| **`AC:H`, not `AC:L`** | the report says the sink is demonstrated and server validation is unmeasured. `AC:L` would be 9.1 |
+| **`C:N`, not `C:H`** | only deletion was measured; a confidentiality claim would be a read nobody performed |
+
+**Both are in the description, so a triager who recomputes the score finds the reason rather than a discrepancy.**
