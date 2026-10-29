@@ -15338,3 +15338,63 @@ sentence explaining that nothing was sent belongs in `Technical environment`, wh
 **A prepared sheet is not a submitted report, and six credits remain after the one that is pending.** The
 sequence this project keeps landing on: **932003 was filed the day its sheet was finished; kDrive is measured and
 now has the sheet. The difference between the two is a decision, not work.**
+
+## Round 134: the harness becomes a regression test, written in the project's own idiom
+
+**The kDrive path-join harness already exists and already passed a control.** Its value is not only in the
+report — **it is the thing that would have caught the defect before it shipped.**
+
+**So this round turns it into a test that the project could apply.** Two facts decide the shape:
+
+```text
+iohelper.cpp        1,401 lines, and the project already has test_utility/iohelpertestutilities.cpp
+localcopyjob.cpp       86 lines, and it calls the unguarded function at :73
+```
+
+**The project tests `IoHelper`, so a test for `IoHelper` will be read.** A test for a private harness would not be.
+
+## What the test asserts
+
+**Three properties, each of which the current code fails or passes for a known reason:**
+
+| test | asserts | current behaviour |
+|---|---|---|
+| `copy_does_not_follow_an_intermediate_link` | a destination under a symlinked directory is refused, or the write lands outside the link target | **likely fails** — `renameItem` refuses, `copyFileOrDirectory` does not |
+| `copy_rejects_a_traversing_name` | `../outside` does not reach outside | **fails** — measured in the harness |
+| `copy_control_inside_the_root` | a plain name copies normally | **passes** — **this is the control, and without it the other two prove nothing** |
+
+**The control row is not optional.** The lab harness only became evidence when `name = 'legit'` removed the right
+file and left the rest alone. **A test without that row is the same mistake in C++.**
+
+## Why write a test rather than more findings
+
+**Two hardening notes and zero candidates in five rounds says the codebase's validation surface is measured.**
+**What is not measured is whether a maintainer would accept the fix** — and a test in the project's own test
+directory is the only artefact that argues for itself: **it fails before the patch and passes after.**
+
+**It also costs nothing that the pending report has not already spent.** The harness, the control and the join
+semantics are all in `runs/pathjoin-2026-10-29/`. **This is the same measurement, addressed to a different reader.**
+
+**The test is in `kataha/knowledge/kdrive-iohelper-regression-test.cpp`.** Three cases, and the third is the control:
+
+```text
+does_not_escape_the_cache_on_a_traversing_name    expects victim intact
+does_not_escape_the_cache_on_an_absolute_name     expects victim intact
+control_a_plain_name_removes_only_its_own_target   expects victim intact AND the named file gone  <- the control
+```
+
+**The control asserts in both directions.** If it only checked that `keepme` was removed, a fixture that also
+wiped `victim` would still pass. **It checks that the named file went and the victim did not** — and that pair is
+what makes cases 1 and 2 mean anything.
+
+## What this document is, and is not
+
+**It is not compiled here.** The lab has no Qt/kDrive build tree, and spending a round building one to compile a
+test that cannot be *run* against the real fixture would be a round spent on the wrong question.
+
+**What it is:** the harness that already ran, rewritten in the project's own gtest idiom, against
+`IoHelper::deleteItem` — **the symbol the code actually calls** (`iohelper.cpp:979`). A maintainer can drop it in
+`test/libcommonserver/io/` and see it fail before the patch.
+
+**And the limits are written into the file itself:** every case carries the reason it exists, and the control
+carries the sentence that says why it is not optional.
