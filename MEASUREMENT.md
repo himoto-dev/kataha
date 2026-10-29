@@ -15555,3 +15555,42 @@ classification in my own record and wrote a different one into the instructions.
 format limit wanted 250 characters, and now the bug-type list wanted a category that already existed in the
 finding. **In each case the field was right and my instruction was wrong** — which is the argument for reading the
 form before writing the sheet, not after.
+
+## Round 140: filed. Reference 932090.
+
+```text
+programme   Infomaniak Bug Bounty (YesWeHack)
+asset       desktop-kDrive (macOS)
+reference   932090
+url         https://yeswehack.com/reports/932090
+reported    2026-10-29
+severity    CVSS 3.1 7.4 high  (Path Traversal, CWE-22; AC:H, C:N)
+cost        2 credits - 6 remaining
+```
+
+**Six of the ten credits are spent, two reports are in triage, and both carry a real reference.**
+
+| report | severity | reference | state |
+|---|---|---|---|
+| kChat chain | **9.6** | **932003** | triage |
+| kDrive path join | **7.4** | **932090** | triage |
+
+## What the second report carried that the first did not
+
+**932003 was filed the day its numbers were settled. 932090 was filed after four additional artefacts existed:**
+
+```text
+a failure-capable harness whose control passed
+a corpus of four cases including one that was not predicted (empty name)
+a gtest regression test in the project's own idiom
+a corrected remediation, after finding that rename's guard would not fix copy
+```
+
+**None of that changed the score.** It changed what a maintainer can do with the report: **the fourth item means the
+fix suggestion is not merely plausible, it is the right primitive in the right file.**
+
+## And the record-keeping that was wrong twice
+
+**`xstream` and `marionnaud` were filed as `attested:YG:...` with no platform id** and could not be looked up
+afterwards. **Both of this project's YesWeHack filings were recorded with their reference the same day.**
+**That is the difference between a stock and an archive.**
