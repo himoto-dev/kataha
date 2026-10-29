@@ -17996,3 +17996,23 @@ false reports filed       0
 ```
 
 **Four directions into this repository, one ceiling: 6.8.**
+
+## Round 195: a paste-ready packet for the 6.8, and the one check left before filing
+
+**The goal is a submission-ready finding, not necessarily a High.** The nextcloud Medium is fully measured, so it
+was written up in the programme's format:
+
+```text
+title, summary, steps to reproduce, PoC with control, root cause,
+suggested fix, severity rationale, pre-submission checklist
+```
+
+**Every claim in it is a measurement that was actually run**, including the control that returned `rc=-1` on a
+bad path — which is what makes the success line evidence rather than an assertion.
+
+## The one gap, named in the packet itself
+
+**The duplicate check has not been done.** Searching Nextcloud's advisory history for `slotMkdir`,
+`PropagateRemoteMkdir` and `symlink rename` decides whether this packet is worth anything.
+
+**That is the next round, and it is one search.**
