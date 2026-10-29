@@ -17506,3 +17506,42 @@ what `safeResolveWithinBase` relies on. **`FilenameUtils.normalize` is a differe
 `startsWith("../")` test is a second independent line. **Redundant, harmless, and I had called it unreachable.**
 
 **Fifth hypothesis killed by measurement this project; third where the code looked worse than it is.**
+
+## Round 182: kubernetes-client/java swept — 25 security commits, three that matter, none with a live sibling
+
+| commit | what it fixed | sibling found? |
+|---|---|---|
+| `4830041e` copy path traversal | non-tar `ls -F` entries | **the tar path is safe** — `FilenameUtils.normalize` returns `null` (round 181) |
+| `b02272f4` int overflow in backoff | `1 << exp` overflows at exp 31 | **no** — `1L << exp` is the only shift in non-test code |
+| `23bb7ee1` paths containing `+` | `URLDecoder.decode` turned `+` into space | **no** — `URLDecoder` is now absent from non-test code entirely |
+
+**The other 22 are dependency bumps, CI path filters, thread leaks and test hygiene.**
+
+**Each of the three was checked the same way: find the fixed call site, then grep for every other caller of the same
+construct.** All three came back clean — **and the third one cleanly, because the fix removed the dangerous API
+rather than correcting its use.**
+
+## What the sweep establishes
+
+```text
+repositories triaged this phase     11
+with behavioural security fixes      3   elastic-agent, nextcloud/desktop, kubernetes-client/java
+siblings found                       1   elastic-agent WorkDirPath (note 33, fails closed)
+siblings that were real              0
+hypotheses refuted                   1   kubernetes-client Copy tar path (note 37)
+```
+
+**Three repositories that take security seriously enough to write fix commits, and all three turned out to have
+fixed their fixes properly.** That is a real result about the ecosystem and a bad result for the objective.
+
+## The honest reading of the phase
+
+**The method change was correct.** Seven rounds produced two genuine defects and one refuted hypothesis, against
+174 rounds of source reading that produced none. **The question is not whether the method works — it is whether
+this pool contains anything to find.**
+
+**Eleven repositories, three with a fix history, zero live findings.** The remaining six are SDKs and small
+libraries whose histories are shorter than their dependency lists.
+
+**What the evidence supports:** the bountied open-source repositories on this shortlist are maintained by teams
+that fix correctly, and a diff-based search finds only what they already fixed.
