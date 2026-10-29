@@ -18113,3 +18113,28 @@ class.
 
 **That is the difference between "you have no guard" and "your guard is one call frame above the operation that
 needs it" — and the second is much harder to argue with.**
+
+## Round 199: the session handed over in one page
+
+**`kataha/knowledge/NEXT.md` now holds everything a later session needs:**
+
+```text
+1  the packet, its score, its evidence, and the sentence that makes it hard to argue with
+2  why the pool is exhausted, measured across 17 repositories
+3  the five-step procedure, each step derived from a specific failure
+4  the open board: two filed, one paste-ready
+5  the two method corrections and which one is still untested
+```
+
+**The procedure is the real output of this phase.** Each of its five steps exists because a round failed without it:
+
+| step | the round that taught it |
+|---|---|
+| start at the parser | **eight refutations**, every one a guard upstream of the sink |
+| measure the semantics you assume | note 37 (`normalize`), note 38 (query mode) |
+| write the control that can fail | the nextcloud harness's `rc=-1` line |
+| count before theorising | note 39, found by counting 10 call sites against 1 absence |
+| let the precondition set the score | 6.8 rather than a false 8.1 |
+
+**And the honest note at the end of it: the second method correction is untested, because it was learned at the
+end and there is no target left in the pool to try it on.**
