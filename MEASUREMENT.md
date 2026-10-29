@@ -15814,3 +15814,43 @@ opened with a full filesystem and every clone would have failed.
 **A measured problem that is reported but not fixed becomes the next round's blocker.** That is the same shape as
 the stale packet and the submission document that lagged its finding: **the state was known and not carried
 forward.**
+
+## Round 146: the disk is fixed at the layer it was broken
+
+**207G became available and 18G of it was one directory.** The partition grow took four steps and each one was
+verified before the next:
+
+```text
+sda                    200G   the kernel saw it immediately
+sda3        98G -> 198G       growpart, not parted - it reported old/new extent counts
+PV          98G -> 198G       pvresize
+LV          49G -> 198G       lvextend -l +100%FREE
+filesystem  48G -> 195G       resize2fs, online, mounted
+now         195G total, 25G used, 162G free, 14%
+```
+
+## What was actually consuming it
+
+| | size | what it was |
+|---|---|---|
+| **`~/.conan2`** | **18G** | **the Conan cache from attempting to build kDrive.** One C++ project's dependency tree, materialised |
+| `~/lw` | 7.9G | the lightway source tree — **kept, it is evidence** |
+| `/usr` | 4.6G | system |
+| `/swap.img` | 4.1G | swap |
+| `~/.rustup` | 2.0G | toolchain — **kept** |
+| `~/go` | 1.6G | GOPATH — module cache cleared, toolchain kept |
+| `~/.cache` | 1.6G | pip/npm caches cleared |
+
+**The rule applied: delete what regenerates, keep what is evidence.** `.conan2`, `go/pkg/mod`, `.cargo/registry`,
+`pip` and `npm` caches all rebuild from a lockfile. **`lw`, `audit`, `kd`, `rescan` are the source trees this
+project's findings are pinned to** — deleting them to free space would be deleting the work to make room for
+more work.
+
+## And one operational lesson that cost two rounds
+
+**`rm -rf` on a large tree of small files does not finish inside a 600-second SSH call.** It timed out twice — once
+in the foreground, once through the harness's own read — **and each time the deletion had in fact continued on the
+remote host.** So the timeout was not a failure; it was the wrong shape of call.
+
+**Backgrounding it with `nohup` plus a status file is the correct pattern here**, and it is now the pattern for any
+destructive operation over ~1G: *start it detached, poll it, do not hold an SSH channel open for it.*
