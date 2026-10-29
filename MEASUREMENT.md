@@ -17467,3 +17467,42 @@ bounty-eligible       0 live
 because it failed, but because most repositories have no security-fix history to diff.**
 
 **The criterion to add: a repository that ships security fixes regularly.** That is what the shortlist lacked.
+
+## Round 181: the strongest-looking hypothesis of the phase, refuted in three lines of Java
+
+**`4830041e` in `kubernetes-client/java` is a real fix — *"prevent non-tar copy path traversal"*, from
+*"pod-controlled `ls -F` output"* — and it added `safeResolveWithinBase` with a proper containment check.**
+
+**130 lines below, the tar extraction consumes pod-controlled names and does not use it:**
+
+```java
+String normalName = FilenameUtils.normalize(entry.getName());
+if (normalName == null) { throw new IOException(...); }
+File f = new File(destination.toFile(), normalName);      // no containment check
+```
+
+**Then `normalize` was executed (JDK 21, commons-io 2.22.0, the version the repo pins):**
+
+```text
+good.txt          -> good.txt
+../../escape.txt  -> null
+a/../../b.txt     -> null
+..                -> null
+```
+
+**`FilenameUtils.normalize` returns `null` for anything that would leave its base.** The null check **is** the
+containment check, and it fires before `new File(...)`.
+
+## Where my reading went wrong
+
+**I read `normalize` as a normaliser that preserves `..`** — which is what `java.nio`'s `Path.normalize()` does, and
+what `safeResolveWithinBase` relies on. **`FilenameUtils.normalize` is a different function that refuses instead.**
+
+**Two similarly-named functions, one of which says no.** The hypothesis rested on conflating them.
+
+## And the 'dead code' was not dead
+
+**`sanitizeRelativeEntryName` rejects `/` and `\` first**, so `normalize` never sees a separator and the
+`startsWith("../")` test is a second independent line. **Redundant, harmless, and I had called it unreachable.**
+
+**Fifth hypothesis killed by measurement this project; third where the code looked worse than it is.**
