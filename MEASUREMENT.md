@@ -17616,3 +17616,41 @@ a vendor's modified version of a public product. **That is a name, and names com
 rounds 184   filed 2 (9.6, 7.4)   notes 39   false reports 0   live leads 0
 blocked on: a target name that is a vendor fork and pays a bounty
 ```
+
+## Round 185: searching the pool for a fork, mechanically, and failing
+
+**Criterion 2 says the target is a fork. So the pool was searched for one, three ways:**
+
+| query | result |
+|---|---|
+| 42 bountied programmes naming a known OSS product | **all keyword coincidences** — the product name appears in policy text, not in a product |
+| GitHub `fork:true` search for company-owned Mattermost forks | **returned the upstream repos themselves**; the qualifier did not do what it looked like |
+| 31 bountied programmes whose scope names a three-label product host | `app.insomnia.rest`, `cloud.konghq.com`, `downloads-global.3cx.com` — **all the vendor's own product, none a renamed OSS base** |
+
+**Every route came back empty, and each for a stated reason.**
+
+## Why the search cannot work from here
+
+**A fork is identified by a name that does not appear in its own metadata.** `kChat` does not contain the string
+`mattermost` in a way a keyword search finds — **it contains it only in the source, inside a repository the vendor
+may never have published.**
+
+**The only mechanical signal is the product's behaviour or its shipped artifact** — which is how `kChat` and
+`kDrive` were found in the first place: **by opening the app, not by querying a list.**
+
+## What that costs to do per candidate
+
+```text
+download the vendor's desktop or mobile build     1 round
+unpack asar / apk / ipa                           1 round
+identify the upstream base from the bundle        1 round
+diff the vendor's code against that upstream      2-5 rounds
+```
+**That is a real budget per vendor, and it needs a vendor to start from.**
+
+## The round's honest output
+
+**A negative result, and one that should have been recorded four rounds ago: the pool cannot be searched for a
+fork by metadata, because being a fork is exactly the thing the metadata does not say.**
+
+**The next step is not a query. It is a name.**
