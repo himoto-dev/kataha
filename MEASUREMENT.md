@@ -15262,3 +15262,47 @@ credits.**
 
 **So the round ends with a decision for the operator, not a submission:** the measurement is one request, and
 the request needs a token with two mailboxes.
+
+## Round 132: `getPathWithCanonicalParent` has one caller, and it is not the copy path
+
+**`getPathWithCanonicalParent` (`iohelper.cpp:1106-1122`)** canonicalises a path's parent and rejoins the
+filename — **exactly the containment primitive the unguarded `copyFileOrDirectory` would need.**
+
+```text
+definition   iohelper.cpp:1106
+call sites   1 — conflictingfilescorrector.cpp:101
+used by copyFileOrDirectory?   no
+```
+
+**So the project has the tool, uses it once, in a conflict-correction path, and not in the copy** — which is the
+one that takes a sync path and writes a file at the end of it.
+
+## Why `checkIfPathTraversesLink` is not the fix copy needs
+
+**Read it before recommending it (`iohelper.cpp:883-907`):**
+
+```cpp
+SyncPath tmpPath = path.parent_path();
+while (!tmpPath.empty() && tmpPath != tmpPath.parent_path()) {   // ancestors only
+    if (isLinkFollowedByDefault(itemType.linkType)) { traversesLink = true; ... }
+}
+```
+
+**The comment says it plainly: "The final component of the path is ignored."** So it refuses to *traverse through*
+a symlinked directory, **and does not refuse to write at a path that is itself a symlink.** For a move that is
+adequate — `rename` replaces the link. **For a copy that follows the link and writes through it, it is not.**
+
+**Which means recommending "add the same guard as rename" would be wrong.** The correct fix for copy is
+canonicalisation (`getPathWithCanonicalParent`), not link-traversal rejection.
+
+## What this changes
+
+| before | now |
+|---|---|
+| note 28: copy lacks rename's link guard | **still true, and the guard is the wrong one to copy** |
+| — | **the right primitive exists in the same file and has one caller** |
+| — | **a report that said "reuse rename's check" would have given the maintainer a fix that does not fix it** |
+
+**A wrong remediation in a report is worse than no remediation:** it invites a reply that says so, and the
+finding is then read as under-researched. **This is the second time a recommendation had to be withdrawn before
+shipping** — the first was the metadata-DoS suggestion that would have cost rounds for $0.
