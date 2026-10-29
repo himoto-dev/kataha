@@ -16986,3 +16986,40 @@ most likely to contain a memory-safety bug, and the three guards that matter are
 
 **It also closes the CAN and UART transport layer.** Round 165 covered the ISO-TP path, this round covers UART.
 **Both transports parse a length the peer chooses, and both bound it before use.**
+
+## Round 169: a real truncation, and the CRC that bounds it
+
+**`storage_write` stores a `size_t` into a `uint16_t`:**
+
+```c
+storage_header_t header = {.magic_state = RECORD_VALID,
+                           .record_size = size,     // size_t -> uint16_t
+```
+
+**A 65,537-byte record is stored with `record_size = 1`.** The write advances `wr_idx` by the real padded size;
+`storage_free` advances `rd_idx` by the truncated one. **`rd_idx` falls 65,535 bytes behind and the reader walks
+into the middle of a record.**
+
+## And then the CRC stops it
+
+```c
+if (header.crc16 != crc16_ccitt(0xffff, buffer, header.record_size)) {
+    err_code = RET_ERROR_INVALID_STATE;   // -> reset_area() wipes the partition
+}
+```
+
+**A record read from the wrong offset fails its CRC, and the handler wipes the partition rather than trusting
+it.** So the outcome is **lost stored records**, not a read that gets used.
+
+**Not filed, for two measured reasons:** the partition must exceed 64 KiB for the truncation to be reachable
+(the write path bounds against `fa_size`), and the consequence is a CRC failure whose handler is a wipe.
+
+## The comment disagrees with the code again
+
+```c
+// CRC computed over entire record in Flash, including padding
+uint16_t crc = crc16_ccitt(0xffff, record, size);      // over size, not size_in_flash
+```
+
+**Write and read agree, so it is not a bug — but the comment says the opposite of the code.** Same class as
+note 29: **an intention documented that the code does not implement.**
