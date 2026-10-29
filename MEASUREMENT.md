@@ -16462,3 +16462,43 @@ that this one was caught before filing rather than after.**
 
 **The harness is kept** (`_eltest_main.js`, Electron 43.8.1 on the lab) so the same question can be re-asked
 against any Electron app in this pool without rebuilding the method.
+
+## Round 159: Bitwarden is configured correctly, and the measurement yields a filter
+
+**`bitwarden/clients` at `d4141a4`, Electron 43.8.3:**
+
+```text
+nodeIntegration sites in apps/desktop/src    1
+  window.main.ts:476   nodeIntegration: false
+  window.main.ts:478   contextIsolation: true
+```
+
+**One site, and it is the safe value.** Negative, and cheap to establish — which is the point of checking the
+configured value before reading any handler.
+
+## The filter the measurement produces
+
+**Round 158 established that `webpreferences="nodeIntegration"` does nothing on Electron 43.** That is not just
+one refutation — **it dates the shape.**
+
+```text
+Electron >= 20   webpreferences=nodeIntegration is ignored; the guest is isolated regardless
+Electron <  20   the attribute worked, and contextIsolation defaulted to false before 12
+```
+
+**So the `webpreferences` shape can only be live on an app pinned to an old Electron** — and the two apps checked
+in this phase pin 43.8.1 and 43.8.3. **A programme whose desktop client ships Electron 43 cannot have this bug,
+and no amount of handler-reading will change that.**
+
+**That turns a class of search into a version check.** Before reading a webview for the kChat shape: read
+`package.json`, and if the pin is 20 or above, stop. **The remaining candidates in this pool are the ones on an
+old pin — and there are far fewer of those than there are Electron apps.**
+
+## Where the phase stands
+
+```text
+rounds this phase      3
+apps read              2   Rocket.Chat Electron, Bitwarden
+negatives              2   one measured on a real binary, one by configured value
+survivors              0
+```
