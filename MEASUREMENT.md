@@ -17915,3 +17915,44 @@ traced but the PROPFIND parse that fills `RemoteInfo::name` was not read.
 
 **Filing at 8.1 without it would be the overstatement this project withdrew a report for. Filing at 6.8 would file
 the weaker finding while the stronger is one grep away.**
+
+## Round 193: the chain is refuted at the parser, and the phase ceiling is 6.8
+
+**`networkjobs.cpp:229`:**
+
+```cpp
+QString hrefString = QUrl::fromLocalFile(QUrl::fromPercentEncoding(...))
+        .adjusted(QUrl::NormalizePathSegments)      // collapses '..'
+        .path();
+if (!hrefString.startsWith(expectedPath)) return false;   // rejects anything outside
+```
+
+| step | effect |
+|---|---|
+| percent-decode **first** | `%2F` cannot hide a separator |
+| `NormalizePathSegments` | **collapses `..`** |
+| `startsWith(expectedPath)` | **rejects the escaped path** |
+
+**So `RemoteInfo::name` is always one segment - never `..`, never containing `/` - and the downstream
+concatenation cannot be reached with a hostile name.**
+
+## What stays true
+
+**The downstream code is genuinely unguarded** - `pathAppend` concatenates, `fullLocalPath` joins without resolving,
+`slotMkdir` renames without `localPathContainsSymlink`. **All three measured; the harness that replaced
+`authorized_keys` was real.**
+
+**What the guard removes is the server's ability to put a traversal into that name. The rest is defence-in-depth
+debt, not a remotely reachable bug.**
+
+## Phase ceiling
+
+```text
+traversal via server-supplied name   REFUTED at the parser
+traversal via a local symlink        6.8 Medium, measured end to end
+```
+
+## The lesson
+
+**Three of four links measured is zero if the first is the guard - and the first is always the one that parses
+hostile input.** The next chain starts at the parser, not at the sink.
