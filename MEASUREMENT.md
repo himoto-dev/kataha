@@ -16775,3 +16775,58 @@ obvious Critical (a private key in a public repo) is absent, and that was checke
 **A live target, a confirmed bounty destination, an enumerable codebase, and the two most obvious Criticals
 eliminated with evidence in the first round of contact.** The next questions are the custom code: the CLI, the CAN
 and UART messaging, and the pubsub layer — **the parts that are not Zephyr and not MCUboot.**
+
+## Round 165: the sum-wrap pattern, in firmware, written correctly
+
+**`lib/can_messaging/canbus_rx_isotp.c:128` is the exact shape this project has hunted 67 times:**
+
+```c
+static uint8_t buffer[CONFIG_CAN_ISOTP_MAX_SIZE_BYTES];
+size_t wr_idx = 0;
+
+wr_idx = 0;                              // reset per message
+do {
+    rem_len = isotp_recv_net(&rx_ctx[app_id], &buf, K_FOREVER);
+    if (wr_idx + buf->len <= sizeof(buffer)) {      // <- a sum used as the only bound
+        memcpy(&buffer[wr_idx], buf->data, buf->len);
+        wr_idx += buf->len;
+    } else {
+        ASSERT_SOFT(RET_ERROR_NO_MEM);
+        LOG_ERR("CAN message too long: %u", wr_idx + buf->len);
+    }
+    net_buf_unref(buf);
+} while (rem_len > 0);
+```
+
+**An ISO-TP block from the Jetson lands in a fixed buffer, bounded only by `wr_idx + buf->len`.** That is a
+`memcpy` whose length check is a sum — the pattern that produced the project's confirmed instance and that
+openjpeg, zlib and libheif each guarded correctly.
+
+## Why it does not wrap
+
+| invariant | why it holds |
+|---|---|
+| `wr_idx` starts at 0 for every message | `wr_idx = 0;` before the loop (`:111`) |
+| `wr_idx` only grows when the check passed | so `wr_idx <= sizeof(buffer)` always |
+| `buf->len` is one ISO-TP block, not the whole message | bounded by the transport, tens of bytes |
+| therefore `wr_idx + buf->len <= 2 * sizeof(buffer)` | **no overflow is reachable for any buffer size** |
+
+**The sum cannot wrap, because neither term can approach `SIZE_MAX`.** The guard is correct, and correct for the
+reason that matters: the bound is on a value that is itself bounded.
+
+## What the failure branch does, and why it is not a finding either
+
+**When the check fails the loop does not break** — it keeps draining the ISO-TP message, discarding blocks, and
+then processes with `rx_message.size = wr_idx`, the truncated length. **That is a silent truncation of an oversize
+message, which is a robustness question rather than a memory-safety one.** The buffer is never written past its end,
+and the length handed downstream is the length actually written.
+
+## Verdict
+
+**Not a vulnerability.** Nineteenth negative, and the most informative kind: **the shape this project knows best,
+found in code nobody has audited, written the way it should be.**
+
+**That is worth stating plainly because it is evidence about the target rather than about the hunt:** `orb-firmware`
+is a small, recently written, carefully reviewed codebase. **Its MCUboot configuration is correct, its signing key
+is not committed, and its one length check is sound.** The next surfaces — the CLI parser and the pubsub dispatch —
+are where a defect would have to be, and they are the next two rounds.
