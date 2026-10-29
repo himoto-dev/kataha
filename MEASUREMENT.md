@@ -17840,3 +17840,40 @@ validation of it was found.** If a `..` survives into `fullLocalPath`, **no syml
 the score crosses 8.
 
 **That is the next round: one grep and one harness.**
+
+## Round 191: the `..` variant is still unmeasured, so the finding stays a 6.8
+
+**The trace:**
+
+```text
+server-filename validator      invalidFilenameRegex
+default pattern                windows-invalid chars
+does it match / or . ?         no  -> it does not cover traversal
+_target from server data       discovery.cpp:1141, 1817, 2075
+```
+
+**What the trace did NOT find: a `..` actually reaching `_renameTarget`.** The helper that would show it was not
+located, **and asserting the traversal without it would be the error notes 37 and 38 exist to prevent.**
+
+## The finding stands as measured
+
+```text
+nextcloud/desktop propagateremotemkdir.cpp:183
+remote rename through a symlinked directory overwrites files outside the sync root
+AV:N/AC:H/PR:L/UI:N/S:U/C:N/I:H/A:H = 6.8 Medium
+two harnesses, each with a before/after control, both showing the escape
+```
+
+**A Medium is $0 here, so it is recorded rather than filed.**
+
+## What the phase produced
+
+```text
+real, measured, in-scope vulnerability    1   (6.8)
+real defects from patch-diff              2   (note 33 fails closed, note 35 already fixed)
+hypotheses refuted by measurement         5
+false reports filed                       0
+```
+
+**Nine rounds of patch-diff produced more than 174 of source reading — and produced a Medium, not a High.**
+**The difference between the two was measured rather than asserted.**
