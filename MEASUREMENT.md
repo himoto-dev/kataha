@@ -17060,3 +17060,58 @@ moment a sequence format is added whose product exceeds the proto array.
 
 **That is a more useful result than a fourth negative would have been.** It says what to review in this repository
 and what question to ask: **what is this comparison actually bounding?**
+
+## Round 171: the strncpy looked wrong, and the measurement says it is not
+
+**`gnss.c:186` is the most suspicious line in the repository so far:**
+
+```c
+size_t len = strlen(nmea_str);
+size_t min = MIN(len, sizeof msg.nmea_part - 1);
+memcpy(msg.nmea_part, nmea_str, min);            // first publish
+
+if (ret == RET_SUCCESS) {
+    strncpy(msg.nmea_part, nmea_str + min, sizeof msg.nmea_part - 1);   // <- the length is NOT len - min
+```
+
+**The copy starts at `nmea_str + min`, so only `len - min` bytes remain — and the length passed is
+`sizeof - 1`, a different number.** That reads as an over-read of up to `sizeof - 1 - (len - min)` bytes, and I
+wrote a harness to prove it.
+
+## The harness, with a control that could have failed
+
+```text
+CONTROL exactly  total=15 min=15 remaining= 0 -> []
+TREATMENT 16     total=16 min=15 remaining= 1 -> [A]
+TREATMENT 20     total=20 min=15 remaining= 5 -> [AAAAA]
+TREATMENT 40     total=40 min=15 remaining=25 -> [AAAAAAAAAAAAAAA]
+```
+
+**No ASan report, in any case.** The treatment cases have 1, 5 and 25 bytes left where 15 were requested, and
+**`strncpy` stops at the NUL terminator.** `strncpy` copies until NUL *or* `n`, whichever comes first — so it reads
+`remaining + 1` bytes (the terminator included) and never touches the bytes past it.
+
+**My reading was wrong, and the wrong reading was the one that made it a finding.**
+
+## What the line does do, and it is a different defect
+
+**The second part is copied without the source offset being tracked in the length**, so:
+
+| case | what is sent |
+|---|---|
+| `len <= sizeof - 1` | nothing — `nmea_str + min` is the terminator, so the second publish carries an empty string |
+| `len > sizeof - 1` | `min(len - min, sizeof - 1)` bytes — **which is the right content, because the destination is `sizeof - 1` and the source has more than that left** |
+
+**So the content is correct in both cases and the wrong-looking length is harmless** — the only cost is that when
+`len - min < sizeof - 1` the copy stops early at the NUL, which is exactly what it should do.
+
+## And a third part is never sent
+
+**A message longer than `2 * (sizeof - 1)` is silently truncated after two publishes**, and `counter` advances by
+2 with no indication that bytes were dropped. **That is a correctness observation, not a security one** — the
+receiving side gets a short NMEA sentence and the parser above it is Zephyr's.
+
+## Verdict
+
+**Not a vulnerability.** Twenty-first negative, and the one that keeps the method honest: **the harness was written
+expecting a crash, produced none, and the expectation was recorded as the thing that was wrong.**
