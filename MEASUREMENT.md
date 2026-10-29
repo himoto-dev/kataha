@@ -15156,3 +15156,66 @@ process.** Anything that becomes the page inherits the credential flow by constr
 One navigation replaces the sender, and the bridge does the rest.
 
 **Recorded as context for 932003, not as a second finding.** It is the same defect, understood better.
+
+## Round 130: the MCP servers — a boundary that the code crosses, and an API that may refuse
+
+**Refutation condition: if caller IDs are account-bound, or the API enforces per-resource authorisation, this
+pattern yields nothing.** → **the client side yields a candidate; the API side is unmeasured.**
+
+**Verified myself at `/home/dsh/audit/mcp-server-mail`:**
+
+```ts
+// src/index.ts:263-285  mail_read_email
+mailbox_uuid: z.string().describe("Mailbox UUID (optional, uses primary if omitted)").optional(),
+    ...
+const uuid = mailbox_uuid || await mailClient.getMailboxUuid();
+const email = await mailClient.readEmail(uuid, folder_id, message_id);
+
+// src/mail-client.ts:497-499
+`/mail/${mailboxUuid}/folder/${folderId}/message/${messageId}?...`
+```
+
+**And the decisive negative, also verified:** `getMailboxInfo` — the one function that checks a UUID against the
+token's mailbox list — **is called at `mail-client.ts:685` only**, on a completely different path. **It is not
+called by `readEmail`.**
+
+## Why this is a different kind of finding from everything else in the stock
+
+**Every previous finding is a defect in a client the user runs. This one is a defect in a boundary:**
+
+```text
+the user  installs the MCP server and gives it a token
+the agent reaches the tools
+a third party influences the agent  (a poisoned document, a web page, another MCP server)
+the agent calls mail_read_email with an attacker-chosen mailbox_uuid
+the MCP server forwards it with the user's Bearer token
+```
+
+**The MCP server is the only component in that chain that could have refused, and it does not check.** An MCP
+client is designed to take ids from a model; a model is designed to take text from anywhere. **That is the whole
+point of the protocol, and it is why the server carries the responsibility.**
+
+## What stops this from being a report today
+
+| claim | state |
+|---|---|
+| the tool accepts a mailbox UUID the token's mailbox list does not contain | **measured-true in source** |
+| no local check ties the UUID to the token | **measured-true — `getMailboxInfo` is on another path** |
+| the API refuses a foreign mailbox UUID | **unmeasured — and this is the whole question** |
+
+**Infomaniak's mail API is a mature service with per-account authorisation.** It is entirely likely that
+`/mail/{uuid}/...` returns 403 for a mailbox the token cannot see — **in which case the server's missing check is
+defence in depth, not a vulnerability.**
+
+**Do not file this without that measurement.** Two credits, and the answer is one request away for someone with a
+second mailbox — **but that request goes to Infomaniak, so it is the operator's to make, not mine.**
+
+## The measurement that would settle it, written out
+
+```text
+precondition  a token whose account has TWO mailboxes (or access to one it should not)
+request       GET /2/mail/{OTHER_MAILBOX_UUID}/folder/{id}/message/{id}
+               Authorization: Bearer <token>
+outcome A     403 / 404  ->  the API enforces it; the MCP gap is hardening only; do not file
+outcome B     200 + message body  ->  cross-mailbox read through an MCP tool; that is a report
+```
