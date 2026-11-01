@@ -90,3 +90,28 @@ def test_unblocked_by_is_empty_when_other_links_remain(tmp_path):
     store.put_chain(Chain("f1", "t").add(U("entry.a"), Role.ENTRY).add(U("sink.b"), Role.SINK))
     assert scanner.unblocked_by(store, "entry.a") == []
     store.close()
+
+
+def test_next_measurements_puts_entry_links_before_sinks(tmp_path):
+    """The ordering is the lesson: the sink reading is worthless until the entry is known."""
+    store = ChainStore(tmp_path / "c.db")
+    sink = U("sink.later")
+    entry = U("entry.first")
+    store.put_link(sink)
+    store.put_link(entry)
+    store.put_chain(Chain("f1", "t").add(sink, Role.SINK).add(entry, Role.ENTRY))
+    order = [k for k, _ in store.next_measurements()]
+    assert order == ["entry.first", "sink.later"]
+    store.close()
+
+
+def test_dependents_counts_chains_not_scoreability(tmp_path):
+    store = ChainStore(tmp_path / "c.db")
+    shared = U("entry.shared")
+    store.put_link(shared)
+    store.put_link(U("sink.other"))
+    store.put_chain(Chain("f1", "t").add(shared, Role.ENTRY).add(U("sink.other"), Role.SINK))
+    store.put_chain(Chain("f2", "t").add(shared, Role.ENTRY))
+    assert scanner.dependents(store, "entry.shared") == 2
+    assert scanner.unblocked_by(store, "entry.shared") == ["f2"]
+    store.close()

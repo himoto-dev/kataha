@@ -135,6 +135,19 @@ def record(store, key: str, state: LinkState, evidence: str, measured_at: str = 
     return updated
 
 
+def dependents(store, key: str) -> int:
+    """How many chains reference this link at all.
+
+    `unblocked_by` answers whether measuring this link would make a finding
+    scoreable right now, which is almost always no while other links remain.
+    This answers the weaker and more useful question: how much depends on it.
+    """
+    row = store.conn.execute(
+        "SELECT COUNT(DISTINCT finding_id) AS n FROM chain_links WHERE link_key=?", (key,)
+    ).fetchone()
+    return int(row["n"]) if row else 0
+
+
 def unblocked_by(store, key: str) -> list[str]:
     """Which findings would become scoreable if this link were measured true.
 

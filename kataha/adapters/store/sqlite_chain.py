@@ -206,9 +206,10 @@ class ChainStore:
         Ordered by how many chains would be unblocked, then by key. A link that
         blocks four findings is worth measuring before one that blocks none.
         """
-        sql = ("SELECT l.key, l.statement, COUNT(cl.finding_id) AS chains "
+        sql = ("SELECT l.key, l.statement, COUNT(cl.finding_id) AS chains, "
+               "MIN(CASE cl.role WHEN 'entry' THEN 0 WHEN 'middle' THEN 1 ELSE 2 END) AS rank "
                "FROM links l LEFT JOIN chain_links cl ON cl.link_key = l.key "
                "WHERE l.state = ? GROUP BY l.key "
-               "ORDER BY chains DESC, l.key ASC LIMIT ?")
+               "ORDER BY rank ASC, chains DESC, l.key ASC LIMIT ?")
         rows = self.conn.execute(sql, (LinkState.UNMEASURED.value, limit))
         return [(r["key"], r["statement"]) for r in rows]
