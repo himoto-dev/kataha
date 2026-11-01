@@ -363,3 +363,5 @@ _verify*/
 # source checkouts left by hunting subagents
 _p3_sources/
 _p*_sources/
+
+surface.json
