@@ -185,3 +185,19 @@ def test_next_measurements_prefers_the_link_that_unblocks_most(tmp_path):
     assert order[0] == "entry.blocks-three"
     assert order[1] == "entry.blocks-one"
     store.close()
+
+
+def test_a_chain_without_a_sink_is_not_scoreable():
+    """Found in practice: entry and middle measured true, and the gate said True."""
+    c = Chain("f", "t").add(T("entry.a"), Role.ENTRY).add(T("middle.b"), Role.MIDDLE)
+    ok, why = c.scoreable()
+    assert not ok
+    assert "no sink link" in why
+
+
+def test_a_chain_with_a_sink_and_no_gaps_is_scoreable():
+    c = (Chain("f", "t")
+         .add(T("entry.a"), Role.ENTRY)
+         .add(T("middle.b"), Role.MIDDLE)
+         .add(T("sink.c"), Role.SINK))
+    assert c.scoreable() == (True, "")

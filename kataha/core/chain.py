@@ -146,6 +146,15 @@ class Chain:
         """
         if not self.links:
             return False, "the chain has no links, so there is nothing to score"
+        # A chain must reach a sink. Without this, a chain of two measured entry
+        # links reports itself scoreable because nothing is unmeasured — and the
+        # damage was never described. Found while measuring the external-storage
+        # chain, where entry and middle were true and the sink was missing.
+        if not any(cl.role is Role.SINK for cl in self.links):
+            return False, (
+                "the chain has no sink link, so nothing describes the damage; "
+                "a measured path to nowhere is not a finding"
+            )
         if self.broken:
             names = ", ".join(cl.link.key for cl in self.broken)
             return False, f"the chain is broken at: {names}"
