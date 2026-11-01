@@ -18216,3 +18216,40 @@ the chain           rejected
 3 hardening items   under internal review
 the 9.6             wrong, replaced with unscored
 ```
+
+## 2026-11-01: 932090 closed Informative, and it is the same link as 932003
+
+**The kDrive backend turns a slash into a colon.** Infomaniak supplied the client's own sync log:
+
+```text
+localfilesystemobserverworker.cpp:128
+  1 Item removed from local snapshot: path='.../kDrive clem_test 11/..:test_traversal.txt'
+```
+
+**And they quoted my refutation condition back:** *if the name were sanitised before the join, this finding is dead.*
+It is. **The sanitiser runs upstream, before any listing reaches the probe.**
+
+## The record already knew
+
+**`not_established`, first item, written before submission** named the exact link they closed - and the vector still
+said `AV:N/AC:H/PR:N`.
+
+## Two reports, one error
+
+| report | the unmeasured link | who closed it |
+|---|---|---|
+| 932003 | the route by which a foreign page reaches the server view | the triager, quoting my own `not_established` |
+| 932090 | whether the server accepts a name containing a slash | the triager, with one log line |
+
+**And it is the same error as this phase's eight refutations:**
+
+```text
+8 refutations    guard found upstream, by reading it
+2 informative    guard exists upstream, unseen, and the score ignored that
+```
+
+**Eleven times the answer was upstream.** The lesson was available from the first refutation and I did not apply it to
+what I filed.
+
+**Both should have been hardening notes - and both vendors said so, in the same paragraph where they called the
+suggestion fair.**
