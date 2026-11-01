@@ -18253,3 +18253,34 @@ what I filed.
 
 **Both should have been hardening notes - and both vendors said so, in the same paragraph where they called the
 suggestion fair.**
+
+## Rebuild: chain store, scanner, and an audit that finds twelve
+
+**Storage rebuilt from three unlinked SQLite files into one schema where a link is measured once and referenced by
+every chain.** The enforcement is in `save_finding`: a vector is refused when the chain is not scoreable, and the
+reason is stored beside the finding.
+
+**The scanner emits one action at a time — the most upstream unmeasured link — and every action carries a
+mandatory refutation condition.** Its entry guidance is the previous phase compressed: *read the parser before any
+consumer; if the parser rejects or sanitises the hostile input, the chain has no start.*
+
+## The audit
+
+```text
+findings on disk           20
+  scored and consistent     4
+  scored but contradicted  12
+  already unscored          4
+```
+
+**Twelve of sixteen scored findings contradict their own `not_established`.** The two Informative outcomes were not an
+anomaly; they were the first two to reach a triager.
+
+## The limit, stated
+
+**It is a triage prompt, not a verdict.** `xstream-record-converter` is flagged because *the report can be located
+again* was listed as unmeasured — an administrative gap, not a missing entry link. **So 12 findings need a human read
+of their first unmeasured item; the gate says look, not guilty.**
+
+**And the four that pass are not necessarily sound — they could have an unmeasured entry that was never written
+down, which is worse.**
