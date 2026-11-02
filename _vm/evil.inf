@@ -1,0 +1,14 @@
+; crafted INF - tests whether InstallDrivers honours CopyFiles as SYSTEM
+[Version]
+Signature="$Windows NT$"
+
+[DefaultInstall]
+CopyFiles=KrispProbe
+
+[DestinationDirs]
+KrispProbe=11
+
+[KrispProbe]
+krispprobe.txt,,,32
+
+[Strings]
