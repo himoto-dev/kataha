@@ -1,0 +1,27 @@
+[Version]
+Signature="$Windows NT$"
+Class=System
+ClassGuid={4D36E97D-E325-11CE-BFC1-08002BE10318}
+Provider=%Mfg%
+DriverVer=10/16/2026,1.0.1899
+[Manufacturer]
+%Mfg%=Kontron,NTamd64
+[Kontron.NTamd64]
+%KtapiDesc%=Ktapi_Install, ROOT\Ktapi
+[Ktapi_Install]
+CopyFiles=Ktapi.CopyFiles
+[Ktapi.CopyFiles]
+ktapi.sys,,,32
+[DestinationDirs]
+Ktapi.CopyFiles=12
+[Ktapi_Install.Services]
+AddService=ktapi,0x00000002,Ktapi.Service
+[Ktapi.Service]
+DisplayName=%KtapiDesc%
+ServiceType=1
+StartType=3
+ErrorControl=1
+ServiceBinary=%12%\ktapi.sys
+[Strings]
+Mfg="Kontron"
+KtapiDesc="Kontron API Driver"
