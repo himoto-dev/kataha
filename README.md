@@ -1,145 +1,143 @@
 # kataha
 
-脆弱性リサーチのエンジン。**標的を持ち帰って読み、主張する前に測る**ための道具と記録。
+A vulnerability research engine built around one rule: **nothing is claimed until it has been measured.**
 
-- 依存パッケージゼロ（Python 3.11+ 標準ライブラリのみ）
-- すべての主張は引用かログで裏づける。**三状態**（真／偽／未測定）を潰さない
-- 標的インフラへは通信しない。実験室のループバック内で完結させる
-
-> **このファイルは 2026-10-28 に書き直された。** 以前の内容は `h1ops`（HackerOne 運用ツール）の
-> 説明で、リポジトリの実体と一致していなかった。`h1ops` のエントリポイントは今も `pyproject.toml` に
-> 残っているが、**現在の主対象ではない**。
+Most vulnerability research produces prose. This produces a ledger. Every finding is a *chain* of
+links, each link carries a state — `measured_true`, `measured_false`, or **`unmeasured`** — and a
+chain is not scoreable while any link is unmeasured. A link is only marked false when a measurement
+shows that it fails. Absence of evidence is recorded as absence of evidence.
 
 ---
 
-## 1. セットアップ
+## Why
 
-```powershell
+Two reports closed as *Informative* on the same programme changed how this works. Both had plausible
+prose. Both had a link the author never tested. The rule since then is absolute: **a finding that
+cannot point at a measurement is not a finding.** The engine exists to make that rule mechanical
+rather than a matter of discipline.
+
+---
+
+## Concepts
+
+### The chain
+
+A finding is a chain of links, ordered from the attacker's starting position to the thing that
+actually matters:
+
+```text
+ENTRY  ──►  MIDDLE  ──►  SINK
+```
+
+- **ENTRY** — what the attacker can already do, with no assumptions. Usually "a standard user can
+  perform action X". This is measured first, always.
+- **MIDDLE** — the step the vulnerability contributes. A privilege boundary crossed, a file replaced,
+  a check skipped.
+- **SINK** — the consequence: code executed, data read, a decision influenced.
+
+Each link has a state and an evidence record. `chain.scoreable()` is false until every link is true.
+
+### Entry-first
+
+The entry link is measured before the sink is even described. This is not stylistic. If the entry is
+false, everything downstream is fiction, and the cheapest way to avoid writing fiction is to test the
+entry first.
+
+### Controls
+
+Every measurement is paired with a control that *can fail*. Replacing a file is meaningless unless
+the same replacement fails when the precondition is removed. A measurement without a control is an
+anecdote.
+
+### Three states, never two
+
+`unmeasured` is a first-class value. It is not a polite way of saying false, and it is not a
+placeholder to be filled in with reasoning. It means: nobody has looked, or looking was not possible.
+
+---
+
+## Install
+
+Python 3.11 or newer. No third-party dependencies.
+
+```bash
 pip install -e .
-python -m kataha.cli.main --version
-python -m pytest tests/unit -q          # 111 ファイル。commit 前に 100% を通す
-```
-
-実験室（SSH 越しのビルド・実行・ファイル転送）は `kataha/lab.py` を通す。
-
-```python
-from kataha.lab import run, put, get
-out, err, status = run("uname -a", timeout=60)
+kataha --version
+python -m pytest tests -q
 ```
 
 ---
 
-## 2. コマンド
+## Commands
 
-```powershell
-python -m kataha.cli.main <command> ...
+```text
+kataha chain       chains of measured links: add, measure, next, audit, show
+kataha cve         advisory corpus: ingest, inspect, analog
+kataha enum        passive host enumeration and takeover assessment
+kataha hunt        scope-driven reconnaissance
+kataha store       findings ledger: import, curate, status
+kataha surface     attack surface extraction (subdomains, endpoints, JS)
+kataha probe       individual probe descriptions, run individually
+kataha pipeline    finding stages and the evidence gate
+kataha firmdiff    firmware / artifact diffing
 ```
 
-| コマンド | 役割 |
-|---|---|
-| `hunt` | プログラム・スコープの取得と立案 |
-| `surface` | 攻撃面の列挙（サブドメイン、エンドポイント、JS 資産） |
-| `probe` | 個別の仮説を不活性に測る |
-| `enum` | 列挙のやり直しと突き合わせ |
-| `cve` | CVE・アドバイザリの照合 |
-| `firmdiff` | ファームウェア／出荷物の差分 |
-| `pipeline` | 発見を stage に沿って進める（採択ゲート） |
-| `store` | ローカルの記録の状態確認 |
+`h1ops` is a separate entry point for the HackerOne workflow layer.
+
+### Working with chains
+
+```bash
+kataha chain add   --id example --entry "standard user can create the staging directory"
+kataha chain measure --id example --link entry --state measured_true --evidence "…"
+kataha chain show  --id example
+kataha chain audit --id example          # refuses to score while anything is unmeasured
+```
 
 ---
 
-## 3. 構成
+## Layout
 
 ```text
 kataha/
-  cli/         8 サブコマンド。薄く保ち、ロジックはサービスへ
-  core/        cvss / findings / exclusions / policy / taxonomy / budget など 13 モジュール
-  services/    約 50 モジュール。検出・測定・採点・記録の実体
-  ports/       外部との境界
-  adapters/    外部ツールの接続
-  knowledge/   発見・パケット・提出文書・教訓・在庫（下記）
-  lab.py       実験室への入口
-tests/unit/    111 ファイル
+  core/        domain model: chain, findings, cvss, policy, taxonomy, budget
+  ports/       interfaces: feed, platform, sandbox, store
+  adapters/    implementations of those ports
+  services/    orchestration: scanner, pipeline, reporting
+  cli/         command-line entry points
+  tools/       shared utilities
+  util/        small helpers
+  knowledge/   lessons learned, encoded so they can be applied rather than remembered
+  lab.py       execution against an isolated lab host over SSH
+h1ops/         HackerOne workflow layer
+tests/         unit and integration tests
+docs/          architecture, measurement rules, policy, lab setup
 ```
 
----
-
-## 4. 発見の流れ
-
-```text
-観測 -> 仮説 -> 測定 -> 修正検証 -> 採点 -> 描画 -> 提出
-        discovered  hypothesised  measured  remediated  scored  rendered  submitted
-```
-
-`kataha/core/findings.py` の `Stage` がこの順序を持ち、**飛ばせない**。
-`kataha/services/pipeline.py` の `gate()` が各段階で止める理由を返す。
-
-```powershell
-python -m kataha.cli.main pipeline --help
-```
-
-**採択基準**（これを通ったものだけを「発見」と呼ぶ）:
-
-1. 攻撃者が入力を制御できる（別の信頼主体が起点）
-2. 到達経路が実験室内で再現できる（コード読解だけでは不可）
-3. 影響が機密性・完全性・可用性のいずれかに及ぶ
-4. プログラムのポリシーで in-scope
-5. `kataha/core/cvss.py` で採点できる
+The dependency direction is `core ← ports ← adapters`, with `services` composing them and `cli`
+exposing them. `core` imports nothing from the rest of the package.
 
 ---
 
-## 5. knowledge/ — 記録の置き場
+## Measurement rules
 
-| 場所 | 内容 |
-|---|---|
-| `findings/*.json` | 発見 17 件。主張・証拠・反証条件・未測定項目・ベクタ |
-| `packets/*.md` | 宛先のフィールドに合わせた生成物 |
-| `submissions/*.md` | **貼れる提出文書 18 件**。`INDEX.md` が順序と関係を説明 |
-| `stock.md` | 未提出の在庫。**唯一のリスト** |
-| `lessons.yaml` | 教訓 37 件。間違えた記録を含む |
-| `advisories/` | 照合用のアドバイザリ |
-| `NEXT.md` | 現在地と、次に何が解錠するか |
+The full set is in [docs/measurement.md](docs/measurement.md). The three that matter most:
+
+1. **Record the source address before every outbound request.** If a report needs to state where a
+   request came from, it must have been written down before the request, not reconstructed after.
+2. **Every probe needs a control that can fail.** If the control cannot fail, the probe proves
+   nothing.
+3. **Do not read other people's data.** Stop at the proof, not at the demonstration.
 
 ---
 
-## 6. 方針文書
+## Scope
 
-| ファイル | 何を決めるか |
-|---|---|
-| `POLICY.md` | 提出の可否。**いまは本人確認待ちで、全件ストック** |
-| `RESCAN.md` | 5 つの探索型（恒真ガード／兄弟の欠落／同一性と権能／死んだ枝／連結）を**機械的な手順**として |
-| `MSRC.md` | Azure で報酬に届く条件と、$0 になる除外クラス |
-| `AZURE.md` | クラウド標的を通信なしで監査する方法と、その限界 |
-| `MEASUREMENT.md` | ラウンドごとの測定記録。**訂正も残す** |
-| `ARCHITECTURE.md` / `LAB.md` / `MODELS.md` / `NOTIFY.md` | 構成・実験室・モデル割当・通知 |
+This is a research framework. It performs no scanning, probing or testing on its own. Targets,
+credentials and authorisation are supplied by the operator, and using it against systems without
+permission is neither supported nor intended.
 
 ---
 
-## 7. 規律
+## Licence
 
-| 規則 | 理由 |
-|---|---|
-| **測定前に反証条件を書く** | 反証できない主張は測れない。信じるしかない |
-| **「X の証拠が無い」と「X が無い証拠」を区別する** | 探索の不在を不在の証明にしない |
-| **脆弱性ではないと結論するのは成功** | 陰性も数字とともに記録する |
-| **標的インフラへ通信しない** | 実験室のループバックで完結させる |
-| **他者のデータを読まない** | 同上 |
-| **pytest を commit の前に通す** | 赤で push しない |
-
----
-
-## 8. 拡張
-
-- 検出器を足す → `kataha/services/` に 1 モジュール。`measure.py` の形に合わせる
-- 採択基準を変える → `kataha/services/pipeline.py` の `gate()`
-- 新しい宛先 → `pipeline.TARGETS` に `Target` を足す。**フォームを見ていないなら足さない**（推測で埋めない）
-- 教訓を足す → `knowledge/lessons.yaml`。**間違えた内容を消さずに追記する**
-
----
-
-## 9. 既知の限界
-
-- **提出は本人確認待ちで止まっている**（`POLICY.md`）。在庫は増えるが、出ていない
-- **`h1ops` は遺物**。`pyproject.toml` にエントリポイントが残っているだけで、現行の流れからは使わない
-- **パスポート取得後、在庫を古い順に出す**。Intigriti は同時 1 件まで
-- ルート直下の `*.py` は過去ラウンドの使い捨てスクリプト。**現行の道具は `kataha/` の下だけ**
+MIT. See [LICENSE](LICENSE).
